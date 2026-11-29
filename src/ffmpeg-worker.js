@@ -410,10 +410,15 @@ function seekVideoToOffset(video, offset, abortSignal) {
     let timer = null;
     let frameCallbackId = null;
     let frameCallbackKind = null;
+    let videoFrameFallbackTimer = null;
     const cleanup = (error = null) => {
       if (handled) return;
       handled = true;
       clearTimeout(timer);
+      if (videoFrameFallbackTimer !== null) {
+        clearTimeout(videoFrameFallbackTimer);
+        videoFrameFallbackTimer = null;
+      }
       // Abort may happen after seeked but before the decoded frame/paint callback.
       // Cancel that pending callback too, rather than retaining a stale export closure.
       if (frameCallbackId !== null) {
@@ -455,10 +460,33 @@ function seekVideoToOffset(video, offset, abortSignal) {
         try {
           frameCallbackKind = 'video';
           frameCallbackId = video.requestVideoFrameCallback(() => {
+            if (videoFrameFallbackTimer !== null) {
+              clearTimeout(videoFrameFallbackTimer);
+              videoFrameFallbackTimer = null;
+            }
             frameCallbackId = null;
             frameCallbackKind = null;
             cleanup();
           });
+          // Some embedded browsers expose requestVideoFrameCallback but never
+          // invoke it after seeking. Fall back to the next paint quickly rather
+          // than forcing a full three-second timeout for every exported frame.
+          videoFrameFallbackTimer = setTimeout(() => {
+            if (handled || frameCallbackKind !== 'video') return;
+            try { video.cancelVideoFrameCallback?.(frameCallbackId); } catch (_) {}
+            frameCallbackId = null;
+            frameCallbackKind = null;
+            try {
+              frameCallbackKind = 'animation';
+              frameCallbackId = requestAnimationFrame(() => {
+                frameCallbackId = null;
+                frameCallbackKind = null;
+                cleanup();
+              });
+            } catch (error) {
+              cleanup(error);
+            }
+          }, 250);
           return;
         } catch (_) {
           frameCallbackKind = null;
