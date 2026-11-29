@@ -33,4 +33,12 @@ assert.ok(
   'audio handoff must use a finally cleanup path'
 );
 
+
+const decodeAttempt = worker.match(/const clip = audioClips\[i\];([\s\S]*?)\n  \}\n\n  if \(decodedCount === 0\)/);
+assert.ok(decodeAttempt, 'each source audio decode attempt must remain identifiable');
+assert.match(decodeAttempt[1], /let arrayBuffer = null;\s*try \{/,
+  'source bytes must be declared in the scope shared with their cleanup handler');
+assert.match(decodeAttempt[1], /finally \{[\s\S]*?arrayBuffer = null;/,
+  'source ArrayBuffer must be released even when decoding or cancellation fails');
+
 console.log('Decoded audio source memory budget tests passed.');
