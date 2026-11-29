@@ -135,12 +135,6 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
     if (isRateLimited(clientKey)) return sendJson(res, 429, { success: false, error: 'Too many requests; try again later' });
     try {
       const body = await readJson(req);
-      if (route === 'merchant-script') {
-        const messages = createMerchantScriptMessages(body.brief || {});
-        const result = await callBailianChat({ messages, model: body.model || 'qwen3.7-plus', maxTokens: 1000 });
-        const script = parseMerchantScriptResponse(result.content);
-        return sendJson(res, 200, { success: true, model: result.model, script });
-      }
       const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
