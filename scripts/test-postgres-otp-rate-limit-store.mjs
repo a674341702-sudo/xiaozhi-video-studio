@@ -38,6 +38,7 @@ const denied = await createPostgresOtpRateLimitStore({ async connect() { return 
 });
 assert.deepEqual(denied, { allowed: false });
 await assert.rejects(() => store.consumeAttemptAtomic({ phoneKey: 'bad', challengeId: 'challenge_123456789012' }), /Invalid OTP rate-limit input/);
+await assert.rejects(() => store.consumeAttemptAtomic({ phoneKey, challengeId: 'challenge_123456789012' }), /Invalid OTP rate-limit input/, 'missing trusted IP digest must fail closed');
 assert.throws(() => createPostgresOtpRateLimitStore({}), /Pool-compatible/);
 
 let rolledBack = false, releasedAfterError = false;
