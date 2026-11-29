@@ -50,3 +50,38 @@ MOSS-TTS-Nano 值得继续做独立实验，但目前不能直接放进小智视
 当前可说：“支持生成配音稿、手机录音和导入已有中文配音文件。”
 
 当前不可说：“已经支持自动 AI 配音”“无需网络即可直接生成普通话”“已通过中国大陆网络测试”。
+
+
+## 第二轮核验：官方 ONNX 浏览器路线（2026-11-29）
+
+本轮核验了官方 ONNX 模型卡与 MOSS-TTS-Nano-Reader 仓库，结论比“只有 Android 示例”更进一步，但仍不足以直接接入小智视频。
+
+### 已确认
+
+- 官方 ONNX 模型卡明确列出 ONNX Runtime Web 浏览器后端，且模型卡标注 Apache-2.0。
+- TTS ONNX 仓库不只是一个模型文件：包括 prefill、decode-step、local decoder、cached-step、fixed sampled frame 多个 ONNX 图，另有 global/local external weight、SentencePiece 的 tokenizer.model、浏览器元数据和 PoC manifest。
+- 主 TTS 仓库要求同时准备 TTS ONNX 仓库和独立的 MOSS-Audio-Tokenizer-Nano-ONNX 仓库；后者负责音频 codec 的 waveform encode/decode。只镜像主 TTS 权重是不完整的。
+- 官方 Nano Reader 提供浏览器端 ONNX PoC / Chrome、Edge 扩展路线；其 README 的快速路径建议把两个 ONNX 仓库预下载到扩展 models 目录，也提供自动下载准备流程。
+- Nano Reader 的常规扩展使用说明仍包含本地 Python 服务、桌面 Reader 和 Chrome/Edge 扩展工作流。不能将它描述成已经验证可直接嵌入手机网页的纯前端 SDK。
+- 官方文档说明 Android ONNX 示例目前使用预先 token 化的短文本；这不是商家任意中文文案输入的完整移动端产品实现。
+
+### 对小智视频的技术判断
+
+1. **路线可行性提高，但国内交付仍未解决。** 官方存在浏览器 ONNX PoC，证明方向值得做；其模型仓库仍是 Hugging Face 下载来源。必须先验证可信国内镜像或由项目自有、可持续且免费额度明确的静态资源分发，禁止把客户端首启下载指向 Hugging Face。
+2. **不能把 0.1B 参数当作总下载体积。** TTS 图与 external data、tokenizer、音频 codec 模型必须一起盘点。拿到完整文件列表、每个文件字节数和 SHA-256 后才能给商家显示下载大小。
+3. **先移植最小 PoC，不复制整套 Reader。** Reader 面向桌面 Chrome/Edge 扩展，且仓库 README 对许可证表述为跟随根 LICENSE、尚未发布 LICENSE 时不应视为已获再分发许可。可研究其技术实现，但不直接复制其 UI/代码进入产品，除非逐项核对实际 LICENSE、子模块和第三方资产许可。
+4. **浏览器模型加载必须全本地。** Worker、ONNX Runtime Web WASM、模型 ONNX 图、external data、tokenizer、音频 codec 都要同源部署；测试需拦截非本站请求并在断网后重复加载。不能把“本地推理”误写成“无需联网下载”。
+5. **手机端另设门槛。** 至少验证 Android Chrome 和微信内置浏览器：模型下载/缓存、OPFS 或 IndexedDB 配额、内存峰值、连续生成、音频播放与导出。桌面扩展或 Android 原生 smoke test 均不能替代这两项验收。
+
+### 更新后的下一步顺序
+
+1. 从官方 PoC manifest 读取全部资源路径、模型输入输出和 external data 关系；先只读清单，不下载大权重。
+2. 核验 TTS 与 Audio Tokenizer 两个 ONNX 仓库的完整文件列表、许可证、总字节数、量化变体与 SHA-256。
+3. 评估可持续的国内免费分发路径；若没有明确可用方案，继续暂停模型下载和正式集成。
+4. 在独立实验目录实现同源资源加载与网络拦截，不改现有商家生产工作流。
+5. 只有桌面浏览器 PoC、安卓 Chrome、微信浏览器和中文试听全部过关，才考虑开放产品入口。
+
+参考：
+- https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
+- https://github.com/OpenMOSS/MOSS-TTS-Nano
+- https://github.com/OpenMOSS/MOSS-TTS-Nano-Reader
