@@ -2,9 +2,19 @@ import assert from 'node:assert/strict';
 import { ClipboardManager } from '../src/clipboard.js';
 
 globalThis.window = { addEventListener() {} };
+const createdMediaElements = [];
 globalThis.document = {
   getElementById() { return null; },
-  createElement(type) { return { tagName: type.toUpperCase(), src: '', preload: '' }; }
+  createElement(type) {
+    const element = {
+      tagName: type.toUpperCase(), src: '', preload: '', paused: false, removedSource: false, loadCount: 0,
+      pause() { this.paused = true; },
+      removeAttribute(name) { if (name === 'src') { this.src = ''; this.removedSource = true; } },
+      load() { this.loadCount++; }
+    };
+    createdMediaElements.push(element);
+    return element;
+  }
 };
 globalThis.Image = class { constructor() { this.src = ''; } };
 globalThis.Audio = class { constructor(src) { this.src = src; } };
@@ -61,5 +71,9 @@ failedManager.clipboardData = { ...sourceClip };
 assert.throws(() => failedManager.paste(), /simulated insertion failure/);
 assert.equal(failedRegistrationCount, 0, 'failed clip insertion must not leave a phantom URL registry owner');
 assert.equal(failedBatchCancelled, true, 'failed paste must close its history batch');
+const failedMediaElement = createdMediaElements.at(-1);
+assert.equal(failedMediaElement.paused, true, 'failed paste must stop the media element it created');
+assert.equal(failedMediaElement.removedSource, true, 'failed paste must detach the temporary source URL');
+assert.equal(failedMediaElement.loadCount, 1, 'failed paste must reset the temporary decoder');
 
 console.log('Clipboard media URL ownership tests passed.');
