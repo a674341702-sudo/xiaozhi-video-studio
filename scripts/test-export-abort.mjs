@@ -49,6 +49,10 @@ assert.equal(callbackCalls.length, 1,
   'all progress notifications must pass through the guarded callback wrapper');
 assert.match(workerSource, /reportFFmpegProgress\(onProgress, 100\)/,
   'shared and newly loaded FFmpeg instances must use guarded progress reporting');
-assert.match(initializationBlock[1], /reportFFmpegProgress\(onProgress, 100\)/,
+assert.doesNotMatch(initializationBlock[1], /onProgress|reportFFmpegProgress/,
+  'shared initialization must not retain an individual caller progress callback');
+assert.match(workerSource, /reportFFmpegProgress\(onProgress, 0\);[\s\S]*?const pending = loadFFmpegInternal\(\);/,
+  'each caller receives its own guarded loading progress notification');
+assert.match(workerSource, /reportFFmpegProgress\(onProgress, 100\)/,
   'successful FFmpeg loading must use guarded completion progress reporting');
 console.log('Shared FFmpeg initialization cleanup and callback guards tests passed.');
