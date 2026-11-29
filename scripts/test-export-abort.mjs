@@ -32,23 +32,23 @@ assert.match(workerSource, /if \(!\(Math\.abs\(video\.currentTime - safeOffset\)
 assert.match(workerSource, /const onSeeked = \(\) => \{\s*\/\/ loadeddata and canplay may both fire[\s\S]*?if \(handled \|\| frameCallbackId !== null\) return;/,
   'multiple readiness events must not schedule duplicate frame callbacks for one seek');
 
-const initializationBlock = workerSource.match(/async function loadFFmpegInternal\\(onProgress\\) \\{([\\s\\S]*?)\\n\\}/);
+const initializationBlock = workerSource.match(/async function loadFFmpegInternal\(onProgress\) \{([\s\S]*?)\n\}/);
 assert.ok(initializationBlock, 'shared FFmpeg initialization must be identifiable');
 assert.doesNotMatch(initializationBlock[1], /abortSignal|terminateOnAbort/,
   'shared initialization must not be owned by an individual export cancellation signal');
-assert.match(initializationBlock[1], /try \\{[\\s\\S]*?instance\\.on\\('log'/,
+assert.match(initializationBlock[1], /try \{[\s\S]*?instance\.on\('log'/,
   'FFmpeg log listener registration must be protected by initialization cleanup');
-assert.match(initializationBlock[1], /instance\\.on\\('log'[\\s\\S]*?reportFFmpegProgress\\(onProgress, 0\\);[\\s\\S]*?try \\{/,
+assert.match(initializationBlock[1], /instance\.on\('log'[\s\S]*?reportFFmpegProgress\(onProgress, 0\);[\s\S]*?try \{/,
   'initial progress reporting must remain inside initialization cleanup');
-assert.match(initializationBlock[1], /catch \\(err\\) \\{[\\s\\S]*?instance\\.terminate\\(\\)/,
+assert.match(initializationBlock[1], /catch \(err\) \{[\s\S]*?instance\.terminate\(\)/,
   'failed shared initialization must terminate its partial FFmpeg instance');
-assert.match(workerSource, /function reportFFmpegProgress\\(onProgress, \.\.\.args\\)[\\s\\S]*?try \\{\\s*onProgress\\(\.\.\.args\\);\\s*\\} catch \\(error\\)/,
+assert.match(workerSource, /function reportFFmpegProgress\(onProgress, \.\.\.args\)[\s\S]*?try \{\s*onProgress\(\.\.\.args\);\s*\} catch \(error\)/,
   'a faulty UI progress callback must not invalidate a healthy FFmpeg instance');
-const callbackCalls = [...workerSource.matchAll(/onProgress\\s*\\(/g)];
+const callbackCalls = [...workerSource.matchAll(/onProgress\s*\(/g)];
 assert.equal(callbackCalls.length, 1,
   'all progress notifications must pass through the guarded callback wrapper');
-assert.match(workerSource, /reportFFmpegProgress\\(onProgress, 100\\)/,
+assert.match(workerSource, /reportFFmpegProgress\(onProgress, 100\)/,
   'shared and newly loaded FFmpeg instances must use guarded progress reporting');
-assert.match(initializationBlock[1], /reportFFmpegProgress\\(onProgress, 100\\)/,
+assert.match(initializationBlock[1], /reportFFmpegProgress\(onProgress, 100\)/,
   'successful FFmpeg loading must use guarded completion progress reporting');
 console.log('Shared FFmpeg initialization cleanup and callback guards tests passed.');
