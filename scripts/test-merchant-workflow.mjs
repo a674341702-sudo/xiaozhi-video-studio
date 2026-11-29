@@ -12,6 +12,21 @@ assert.equal(getMerchantRequirementStats('要求一；要求二', 16).omitted, 0
 assert.equal(isRestrictionRequirement('不要出现其他品牌'), true);
 assert.equal(isRestrictionRequirement('禁止使用未经授权的音乐'), true);
 assert.equal(isRestrictionRequirement('重点突出招牌产品'), false);
+assert.deepEqual(getMerchantAudioMix(), {
+  video: 0, music: 0.28, voice: 1
+}, 'music-only exports should use a moderate background level with camera audio muted');
+assert.deepEqual(getMerchantAudioMix({ hasVoice: true }), {
+  video: 0, music: 0.12, voice: 1
+}, 'background music must duck automatically when narration is present');
+assert.deepEqual(getMerchantAudioMix({ hasVoice: true, keepOriginalAudio: true }), {
+  video: 0.12, music: 0.12, voice: 1
+}, 'camera audio must remain quiet when narration is present');
+assert.deepEqual(getMerchantAudioMix({
+  hasVoice: true, musicVolume: 0.2, voiceVolume: 1.2, keepOriginalAudio: false
+}), {
+  video: 0, music: 0.2, voice: 1.2
+}, 'manual audio levels should override safe defaults');
+console.log('配音与背景音乐自动混音默认值测试通过');
 console.log('商家需求拆解与禁止项规则测试通过');
 assert.equal(mergeCaptionRequirements('招牌牛肉面，香气十足！', ['招牌牛肉面香气十足', '到店尝鲜']), '招牌牛肉面，香气十足！ · 到店尝鲜');
 assert.equal(mergeCaptionRequirements('到店体验 · 环境舒适', ['环境舒适', '环境舒适', '']), '到店体验 · 环境舒适');
