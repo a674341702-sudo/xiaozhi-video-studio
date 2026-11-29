@@ -45,3 +45,31 @@ Kokoro 是目前值得继续验证的中文端侧 TTS 候选，但**尚不能接
 ## 当前执行策略
 
 先做独立、可删除的浏览器 spike，不碰主工作流；先解决“模型文件如何被本地加载”这个技术门槛，再讨论模型托管。ModelScope 中文镜像尚未建立，不能把 Hugging Face 当成商家运行时依赖。任何需要付费的云存储、CDN、推理API或账号升级，都必须先征得项目所有者明确同意。
+
+
+## 第二轮源码核验：本地加载与断网保护
+
+这次进一步逐行检查了 `src/kokoro.js`、`src/voices.js` 和上游 `demo/src/worker.ts`，发现几个会直接影响小智视频能否在大陆可靠运行的细节：
+
+- `KokoroTTS.from_pretrained()` 接受本地模型目录作为 model_id；上游 demo 使用 `/kokoro` 并设置 `env.allowLocalModels = true`。
+- 但封装导出的 `env` 只暴露 `allowLocalModels`、`cacheDir`、`wasmPaths`，**没有暴露 Transformers.js 的 `allowRemoteModels`**。如果只照抄上游 demo，不能证明运行时绝不会尝试访问 Hugging Face。
+- 因此正式实验必须从 `@huggingface/transformers` 单独导入其 `env`，在 Worker 初始化最早阶段设置 `allowRemoteModels = false`、`localModelPath` 为站点本地模型目录，并把 ONNX Runtime WASM 文件路径指向同源静态资源。还要在浏览器网络面板/自动化拦截中断言没有任何非本站请求。
+- 上游的 voice loader 使用相对路径 `/kokoro/voices/{voice}.bin`，并通过 Cache Storage 缓存；部署在子路径（GitHub Pages 项目路径）时，这个根路径可能指错位置。必须改为基于站点 `BASE_URL` 的绝对资源路径，不能硬编码根目录。
+- 上游示例默认 `dtype: "fp32"`。封装声明可用值为 `fp32/fp16/q8/q4/q4f16`；Transformers.js 文档另有 `int8` dtype 名称。仓库里叫 `model_int8.onnx` 的文件不代表把 `dtype: "q8"` 或 `"int8"` 直接传入就一定能正确匹配。必须读取模型仓库的实际文件名/配置，验证 `subfolder`、`model_file_name` 和 dtype 组合；不要把“127MB文件存在”误写成“int8已经能加载”。
+- `model_file_name` 的官方语义是自定义 ONNX 文件基本名（不含 dtype 和 `.onnx` 后缀），而且模型特定限制需要确认；Kokoro 属于 StyleTTS2 结构，不能未经测试就认定这个覆盖参数对它有效。
+- 当前 wrapper 的 `from_pretrained` 并未把 `local_files_only` 参数显式传入；断网保证应通过 Transformers.js 的全局远程禁用开关和网络请求拦截共同实现，而不是只依赖“给了本地目录”。
+
+### 最小实验配置（待执行，不是已验证结果）
+
+Worker 初始化逻辑的目标顺序：
+
+1. 先导入 `env` from `@huggingface/transformers`，设置本地模型目录和 `allowRemoteModels = false`。
+2. 设置 ONNX Runtime WASM 的同源路径。
+3. 检查所需模型文件、tokenizer/config、voice 文件存在；缺文件立即报出具体文件名，不允许自动联网补齐。
+4. 再调用 `KokoroTTS.from_pretrained(本地模型目录, ...)`。
+5. 生成短句后把 WAV/PCM 返回主线程；主线程负责试听、保存和接入原有音轨。
+6. 用自动化请求拦截断言只访问本站静态资源；模拟离线重开和缓存命中。
+
+### 目前结论修正
+
+“可用本地目录加载”已从上游源码确认；“严格离线、精确 int8 文件匹配、GitHub Pages 子路径兼容、Android/微信性能”仍未验证。所以下一步应先做不包含真实权重的配置/资源路径测试，再进行模型加载测试。不得将 Kokoro 入口开放给商家。
