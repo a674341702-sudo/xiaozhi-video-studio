@@ -9,7 +9,7 @@ const calls = [];
 const revoked = new Set();
 const sessionStore = { async isRevoked(id) { return revoked.has(id); }, async revoke(id) { revoked.add(id); } };
 const quotaStore = {
-  async reserveAtomic(input) { calls.push(['reserve', input]); return { allowed: true, reservationId: 'reservation-http' }; },
+  async reserveAtomic(input) { calls.push(['reserve', input]); return { allowed: true, requestId: input.requestId, reservationId: 'reservation-http' }; },
   async settleAtomic(input) { calls.push(['settle', input]); return { settled: true }; },
   async releaseAtomic(input) { calls.push(['release', input]); return { released: true }; }
 };
