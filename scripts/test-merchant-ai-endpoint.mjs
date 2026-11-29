@@ -25,6 +25,7 @@ process.env.AI_GATEWAY_ACCESS_TOKEN = 'test-ai-endpoint-access-token-32-bytes';
 process.env.DASHSCOPE_API_KEY = 'test-provider-key';
 process.env.BAILIAN_BASE_URL = 'https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1';
 let upstreamCalls = 0;
+let upstreamContent = JSON.stringify(validScript);
 globalThis.fetch = async (url, options) => {
   upstreamCalls += 1;
   assert.match(url, /chat\/completions$/);
@@ -32,7 +33,7 @@ globalThis.fetch = async (url, options) => {
   const request = JSON.parse(options.body);
   assert.equal(request.messages[0].role, 'system');
   assert.match(request.messages[1].content, /昆明咖啡小店/);
-  return { ok: true, json: async () => ({ model: 'qwen-plus', choices: [{ message: { content: JSON.stringify(validScript) } }] }) };
+  return { ok: true, json: async () => ({ model: 'qwen-plus', choices: [{ message: { content: upstreamContent } }] }) };
 };
 const server = startAiGateway({ port: 0, host: '127.0.0.1' });
 await new Promise((resolve) => server.once('listening', resolve));
@@ -57,6 +58,16 @@ try {
   });
   assert.equal(invalidBrief.status, 400);
   assert.equal(upstreamCalls, 1);
+
+  upstreamContent = 'not-json';
+  const invalidModelOutput = await nativeFetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ brief: { name: '昆明咖啡小店', industry: '咖啡店' } })
+  });
+  assert.equal(invalidModelOutput.status, 502);
+  assert.equal((await invalidModelOutput.json()).error, 'AI provider request failed');
+  assert.equal(upstreamCalls, 2);
 } finally {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   process.env.AI_GATEWAY_ENABLED = previous.enabled ?? '';
