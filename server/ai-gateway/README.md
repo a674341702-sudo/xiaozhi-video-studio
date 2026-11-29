@@ -131,3 +131,10 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 `merchant-auth-handlers.mjs` 新增框架无关的 `handleMerchantLogin` 与 `handleMerchantLogout`。登录在调用 OTP 身份提供方之前要求持久化 session store 同时具备 `isRevoked` 和 `revoke` 能力；成功响应仅设置 HttpOnly/Secure/SameSite=Strict cookie，并返回 CSRF token 和过期时间，不向浏览器返回商家 ID。登录/登出响应均设置 `Cache-Control: no-store`。登出必须提交 cookie 与 CSRF token，只有数据库持久化撤销成功后才清除 cookie；存储不可用或 CSRF 不匹配时不会假装登出成功。
 
 这是可由后续 HTTP server adapter 调用的组合层，不是已开放的登录 API：没有短信发送/挑战创建端点、没有真实 OTP provider、没有线上 session store，也没有在 `server.mjs` 注册路由。调用方仍必须从可信反向代理解析 `clientIp`，并正确处理 cookie 与 CSRF token。商家 AI 路由保持关闭。
+
+
+### 商家登录到配额请求的端到端组合测试
+
+`scripts/test-merchant-auth-flow.mjs` 使用模拟 OTP 身份提供方、模拟持久化会话撤销存储和模拟原子配额账本，验证完整顺序：验证码身份验证 → 签发安全会话 → 会话认证 → 配额原子预留 → 模拟模型响应 → 按实际 Token 结算 → 持久化登出撤销 → 同一会话再次请求被拒绝，且不会触碰配额账本。该测试已加入构建链。
+
+**测试边界：** 这是本地模拟的模块组合测试，不代表真实短信、真实 PostgreSQL、真实百炼调用或生产 HTTP 路由已打通。当前 `server.mjs` 仍未注册这些登录/登出/商家配额组合处理器；商家脚本路由继续固定返回 503。部署、迁移、短信服务和任何付费模型调用均未执行。
