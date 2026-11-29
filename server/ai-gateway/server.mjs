@@ -1,9 +1,13 @@
 import { createServer } from 'node:http';
 
 const MAX_BODY_BYTES = 64 * 1024;
-const UPSTREAM_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation';
+const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 'qwen3.8-max'];
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT = 10;
+const requestBuckets = new Map();
 
-export function createChatPayload({ messages, model = 'qwen-plus' }) {
+export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
     throw new Error('messages must contain between 1 and 30 items');
   }
@@ -16,30 +20,31 @@ export function createChatPayload({ messages, model = 'qwen-plus' }) {
     }
     return { role: item.role, content: item.content };
   });
-  if (!['qwen-plus', 'qwen-turbo', 'qwen-max'].includes(model)) {
-    throw new Error('Unsupported model');
-  }
-  return { model, input: { messages: normalized }, parameters: { result_format: 'message' } };
+  const allowedModels = (env.BAILIAN_ALLOWED_MODELS || DEFAULT_MODELS.join(',')).split(',').map((value) => value.trim()).filter(Boolean);
+  if (!allowedModels.includes(model)) throw new Error('Unsupported model');
+  const boundedMaxTokens = Number.isInteger(maxTokens) ? Math.min(Math.max(maxTokens, 1), 1000) : 1000;
+  return { model, messages: normalized, max_tokens: boundedMaxTokens, stream: false };
 }
 
-export async function callDashScopeChat({ messages, model, env = process.env, fetchImpl = fetch }) {
+export async function callBailianChat({ messages, model, maxTokens, env = process.env, fetchImpl = fetch }) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('AI gateway is not configured: DASHSCOPE_API_KEY is missing');
-  const payload = createChatPayload({ messages, model });
-  const response = await fetchImpl(UPSTREAM_URL, {
+  const baseUrl = (env.BAILIAN_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/compatible-mode\/v1$/i.test(baseUrl)) {
+    throw new Error('BAILIAN_BASE_URL must be an HTTPS OpenAI-compatible v1 base URL');
+  }
+  const payload = createChatPayload({ messages, model, maxTokens, env });
+  const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(60000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = typeof data?.message === 'string' ? data.message : `Upstream request failed (${response.status})`;
-    throw new Error(message);
-  }
-  const content = data?.output?.choices?.[0]?.message?.content;
+  if (!response.ok) throw new Error(`Bailian upstream request failed (${response.status})`);
+  const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('AI provider returned an empty response');
-  return { content, model: data?.output?.choices?.[0]?.message?.model || model };
+  return { content, model: data?.model || model };
 }
 
 function sendJson(res, status, body) {
@@ -56,26 +61,47 @@ async function readJson(req) {
   return JSON.parse(raw || '{}');
 }
 
-export function startAiGateway({ port = Number(process.env.PORT) || 9000 } = {}) {
+function isRateLimited(key, now = Date.now()) {
+  const current = requestBuckets.get(key);
+  if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
+    requestBuckets.set(key, { startedAt: now, count: 1 });
+    return false;
+  }
+  current.count += 1;
+  return current.count > RATE_LIMIT;
+}
+
+export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/ai/health') {
-      return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', configured: Boolean(process.env.DASHSCOPE_API_KEY) });
+      return sendJson(res, 200, {
+        success: true,
+        provider: 'aliyun-bailian',
+        configured: Boolean(process.env.DASHSCOPE_API_KEY && process.env.BAILIAN_BASE_URL),
+        protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN)
+      });
     }
     if (req.method !== 'POST' || req.url !== '/api/ai/chat') {
       return sendJson(res, 404, { success: false, error: 'Not found' });
     }
+    const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
+    if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
+    const authorization = req.headers.authorization || '';
+    if (authorization !== `Bearer ${accessToken}`) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
+    const clientKey = req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientKey)) return sendJson(res, 429, { success: false, error: 'Too many requests; try again later' });
     try {
       const body = await readJson(req);
-      const result = await callDashScopeChat(body);
+      const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
       const status = /too large/i.test(error.message) ? 413
         : /missing|not configured/i.test(error.message) ? 503
-        : /messages|message content|unsupported model/i.test(error.message) ? 400 : 502;
-      return sendJson(res, status, { success: false, error: error.message || 'AI request failed' });
+        : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502;
+      return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
-  return server.listen(port);
+  return server.listen(port, host);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
