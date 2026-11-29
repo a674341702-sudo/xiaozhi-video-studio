@@ -22,7 +22,9 @@ const source = readFileSync(new URL('../src/media-manager.js', import.meta.url),
 assert.ok(source.includes("validateImageDimensions(img.naturalWidth, img.naturalHeight, maxDecodePixels)"));
 assert.ok(source.includes("validateImageDimensions(vW, vH, maxDecodePixels)"));
 assert.ok(source.includes("isMobileMediaDevice() ? MAX_MOBILE_DECODE_PIXELS : MAX_IMAGE_PIXELS"));
-assert.ok(source.includes("import { cleanupFailedMediaElement, addMediaClipSafely } from './media-element-cleanup.js'"));
+assert.ok(source.includes("import { cleanupFailedMediaElement, createMediaElementSafely, addMediaClipSafely } from './media-element-cleanup.js'"));
+assert.equal((source.match(/createMediaElementSafely\(/g) || []).length, 3,
+  'video, image and audio constructors must release their URLs if element creation throws');
 assert.ok(source.includes("addMediaClipSafely(this.comp, {"), 'video, image and audio imports must clean up resources if clip insertion fails');
 assert.ok(source.includes("cleanupFailedMediaElement(img, objectUrl, 'image')"));
 assert.ok(source.includes('图片分辨率过高'));
