@@ -105,5 +105,25 @@ await assert.rejects(() => createPostgresQuotaStore(invalidLimitsPool).reserveAt
 }), /Quota limits are invalid/);
 assert.equal(invalidLimitsPool.calls.at(-1).sql, 'ROLLBACK');
 
+const settledRetryPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, actual_tokens: 250, status: 'settled' }] };
+  return { rows: [] };
+});
+const settledRetryStore = createPostgresQuotaStore(settledRetryPool);
+assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: 'reservation-1', actualTokens: 250 }), { settled: true, alreadySettled: true });
+assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: 'reservation-1', actualTokens: 251 }), { settled: false, reason: 'settlement_payload_conflict' });
+assert.equal(settledRetryPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'settlement retries must not double-count tokens');
+
+const releasedRetryPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, release_reason: 'upstream_failed', status: 'released' }] };
+  return { rows: [] };
+});
+const releasedRetryStore = createPostgresQuotaStore(releasedRetryPool);
+assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: 'reservation-1', reason: 'upstream_failed' }), { released: true, alreadyReleased: true });
+assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: 'reservation-1', reason: 'client_cancelled' }), { released: false, reason: 'release_payload_conflict' });
+assert.equal(releasedRetryPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'release retries must not decrement counters twice');
+
 assert.throws(() => createPostgresQuotaStore({}), /Pool-compatible/);
 console.log('PostgreSQL quota store adapter contract tests passed');
