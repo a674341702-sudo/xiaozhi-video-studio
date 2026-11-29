@@ -720,7 +720,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       mediaRoleByFile.clear();
       renderMediaMapping();
       $('xzw-narration').value = adapted.narration;
-      $('xzw-captions').value = adapted.captions.join('\\n');
+      $('xzw-captions').value = adapted.captions.join('\n');
       $('xzw-cta').value = adapted.cta;
       captionsManuallyEdited = false;
       invalidateProductionPreview();
