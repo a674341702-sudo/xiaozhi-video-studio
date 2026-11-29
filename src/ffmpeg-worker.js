@@ -395,10 +395,25 @@ function seekVideoToOffset(video, offset, abortSignal) {
     }
     let handled = false;
     let timer = null;
+    let frameCallbackId = null;
+    let frameCallbackKind = null;
     const cleanup = (error = null) => {
       if (handled) return;
       handled = true;
       clearTimeout(timer);
+      // Abort may happen after seeked but before the decoded frame/paint callback.
+      // Cancel that pending callback too, rather than retaining a stale export closure.
+      if (frameCallbackId !== null) {
+        try {
+          if (frameCallbackKind === 'video' && typeof video.cancelVideoFrameCallback === 'function') {
+            video.cancelVideoFrameCallback(frameCallbackId);
+          } else if (frameCallbackKind === 'animation') {
+            cancelAnimationFrame(frameCallbackId);
+          }
+        } catch (_) {}
+        frameCallbackId = null;
+        frameCallbackKind = null;
+      }
       video.removeEventListener('seeked', onSeeked);
       video.removeEventListener('error', onError);
       abortSignal?.removeEventListener('abort', onAbort);
@@ -410,9 +425,19 @@ function seekVideoToOffset(video, offset, abortSignal) {
     const onSeeked = () => {
       // Wait for a decoded frame where supported, otherwise wait one paint.
       if (typeof video.requestVideoFrameCallback === 'function') {
-        video.requestVideoFrameCallback(() => cleanup());
+        frameCallbackKind = 'video';
+        frameCallbackId = video.requestVideoFrameCallback(() => {
+          frameCallbackId = null;
+          frameCallbackKind = null;
+          cleanup();
+        });
       } else {
-        requestAnimationFrame(() => cleanup());
+        frameCallbackKind = 'animation';
+        frameCallbackId = requestAnimationFrame(() => {
+          frameCallbackId = null;
+          frameCallbackKind = null;
+          cleanup();
+        });
       }
     };
     video.addEventListener('seeked', onSeeked, { once: true });
