@@ -34,3 +34,9 @@ console.log('MP4 output handoff memory tests passed.');
 assert.match(workerSource, /assertMp4OutputPeakMemoryBudget\(totalFrameBytes, mp4Data\.byteLength, maxFrameBytes\)/,
   'MP4 readback and Blob creation must share the export peak-memory guard');
 console.log('MP4 output handoff integration tests passed.');
+
+assert.match(workerSource, /if \(!hasAudio\) audioBuffer = null;/,
+  'unused short audio buffers must be released before video frame rendering');
+assert.match(workerSource, /const outputBlob = createMp4Blob\(mp4Data\);\s*\/\/ Blob owns the finished output; drop the JS readback view before cleanup\.\s*mp4Data = null;\s*return \{ blob: outputBlob, ext: 'mp4' \};/,
+  'MP4 JS readback bytes must be released after Blob handoff');
+console.log('Export handoff reference-release integration tests passed.');
