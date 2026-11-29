@@ -21,9 +21,10 @@ assert.match(css, /\.export-download-fallback\s*\{/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 console.log('Mobile export download fallback tests passed.');
 
-const fallbackExpiryCleanup = main.match(/downloadFallback\.removeAttribute\('href'\);\s*downloadFallback\.removeAttribute\('download'\);\s*downloadFallback\.onclick = null;/g) || [];
-assert.equal(fallbackExpiryCleanup.length, 2,
-  'both the initial fallback and a retried fallback must release the Blob-holding click handler when their URL expires');
+assert.equal((main.match(/cleanupExportDownloadFallback\\(downloadFallback\\)/g) || []).length, 2,
+  'both initial and retried fallback expiry paths must use the resilient cleanup helper');
+assert.match(fallbackCleanup, /try \\{ element\\.onclick = null; \\} catch \\(_\\) \\{\\}/,
+  'the Blob-holding click closure must be released even if another DOM cleanup operation fails');
 
 
 assert.match(main, /let exportDownloadFallbackTimer = null/);
