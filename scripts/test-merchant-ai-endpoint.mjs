@@ -33,7 +33,8 @@ globalThis.fetch = async (url, options) => {
   const request = JSON.parse(options.body);
   assert.equal(request.messages[0].role, 'system');
   assert.match(request.messages[1].content, /昆明咖啡小店/);
-  return { ok: true, json: async () => ({ model: 'qwen-plus', choices: [{ message: { content: upstreamContent } }] }) };
+  assert.equal(request.model, 'qwen3.7-plus');
+  return { ok: true, json: async () => ({ model: 'qwen3.7-plus', choices: [{ message: { content: upstreamContent } }] }) };
 };
 const server = startAiGateway({ port: 0, host: '127.0.0.1' });
 await new Promise((resolve) => server.once('listening', resolve));
@@ -47,7 +48,7 @@ try {
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.equal(data.success, true);
-  assert.equal(data.model, 'qwen-plus');
+  assert.equal(data.model, 'qwen3.7-plus');
   assert.deepEqual(data.script, validScript);
   assert.equal(upstreamCalls, 1);
 
