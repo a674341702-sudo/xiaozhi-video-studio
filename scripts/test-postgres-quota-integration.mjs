@@ -244,6 +244,85 @@ if (!connectionString) {
       'reservation should remain safely releasable after transaction rollback'
     );
 
+    // Simulate a lost COMMIT acknowledgement: PostgreSQL commits, but the
+    // application sees a connection error. Retrying must detect the final state
+    // and must not apply quota counters a second time.
+    function poolWithLostCommitAcknowledgement(basePool) {
+      let loseNextCommit = true;
+      return {
+        async connect() {
+          const client = await basePool.connect();
+          return {
+            async query(sql, params) {
+              const result = await client.query(sql, params);
+              if (sql === 'COMMIT' && loseNextCommit) {
+                loseNextCommit = false;
+                throw new Error('simulated lost COMMIT acknowledgement');
+              }
+              return result;
+            },
+            release() { client.release(); }
+          };
+        }
+      };
+    }
+
+    const ambiguousSettlePrincipal = 'ambiguous-settle-' + randomBytes(6).toString('hex');
+    const ambiguousSettleReservation = await store.reserveAtomic({
+      principalId: ambiguousSettlePrincipal,
+      requestId: 'ambiguous_settle_request_01',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 275,
+      limits: { dailyRequests: 10, dailyTokens: 2000 }
+    });
+    assert.equal(ambiguousSettleReservation.allowed, true);
+    const ambiguousSettleStore = createPostgresQuotaStore(poolWithLostCommitAcknowledgement(testPool));
+    await assert.rejects(
+      () => ambiguousSettleStore.settleAtomic({ reservationId: ambiguousSettleReservation.reservationId, actualTokens: 190 }),
+      /simulated lost COMMIT acknowledgement/
+    );
+    assert.deepEqual(
+      await store.settleAtomic({ reservationId: ambiguousSettleReservation.reservationId, actualTokens: 190 }),
+      { settled: true, alreadySettled: true },
+      'retry after an ambiguous successful commit must be idempotent'
+    );
+    const ambiguousSettleBucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [ambiguousSettlePrincipal, dayKey]
+    );
+    assert.equal(Number(ambiguousSettleBucket.rows[0].request_count), 1);
+    assert.equal(Number(ambiguousSettleBucket.rows[0].used_tokens), 190, 'ambiguous settlement must count actual usage once');
+    assert.equal(Number(ambiguousSettleBucket.rows[0].pending_tokens), 0);
+
+    const ambiguousReleasePrincipal = 'ambiguous-release-' + randomBytes(6).toString('hex');
+    const ambiguousReleaseReservation = await store.reserveAtomic({
+      principalId: ambiguousReleasePrincipal,
+      requestId: 'ambiguous_release_request_01',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 225,
+      limits: { dailyRequests: 10, dailyTokens: 2000 }
+    });
+    assert.equal(ambiguousReleaseReservation.allowed, true);
+    const ambiguousReleaseStore = createPostgresQuotaStore(poolWithLostCommitAcknowledgement(testPool));
+    await assert.rejects(
+      () => ambiguousReleaseStore.releaseAtomic({ reservationId: ambiguousReleaseReservation.reservationId, reason: 'ambiguous_commit_test' }),
+      /simulated lost COMMIT acknowledgement/
+    );
+    assert.deepEqual(
+      await store.releaseAtomic({ reservationId: ambiguousReleaseReservation.reservationId, reason: 'ambiguous_commit_test' }),
+      { released: true, alreadyReleased: true },
+      'retry after an ambiguous release commit must be idempotent'
+    );
+    const ambiguousReleaseBucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [ambiguousReleasePrincipal, dayKey]
+    );
+    assert.equal(Number(ambiguousReleaseBucket.rows[0].request_count), 0);
+    assert.equal(Number(ambiguousReleaseBucket.rows[0].used_tokens), 0);
+    assert.equal(Number(ambiguousReleaseBucket.rows[0].pending_tokens), 0);
+
     console.log('Real PostgreSQL quota integration tests passed');
   } finally {
     if (testPool) await testPool.end();
