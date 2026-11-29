@@ -363,7 +363,8 @@ export class Composition {
     };
   }
 
-  async fromJSON(data, resolveSrcUrl) {
+  async fromJSON(data, resolveSrcUrl, { isCurrent = () => true } = {}) {
+    if (!isCurrent()) return false;
     this.width = data.width || 1920;
     this.height = data.height || 1080;
     this.tracks = data.tracks ? JSON.parse(JSON.stringify(data.tracks)) : this.tracks;
@@ -382,8 +383,11 @@ export class Composition {
 
       if (clip.src && resolveSrcUrl) {
         clip.src = await resolveSrcUrl(clip.src, clip.type);
+        // A newer project may have replaced this one while URL resolution awaited.
+        if (!isCurrent()) return false;
       }
 
+      if (!isCurrent()) return false;
       if (clip.src) {
         if (clip.type === 'video') {
           const video = document.createElement('video');
@@ -409,6 +413,7 @@ export class Composition {
     this._batchSnapshot = null;
     this._batchName = null;
     this._pushSnapshot('load project');
+    return true;
   }
 
   startBatch(name) {
