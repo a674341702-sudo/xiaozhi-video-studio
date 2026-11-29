@@ -124,3 +124,10 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 `authenticateMerchantWithOtp` 会明确要求身份提供方以 `consumeChallenge: true` 验证挑战，并且只有提供方返回 `verified: true`、`consumed: true`、可信商家 ID 和匹配手机号时才签发会话。仅返回“验证码正确”而没有确认挑战已原子消费的提供方会被拒绝。这样重复提交同一 challenge 的防重放责任明确落在身份提供方的原子存储操作中，而不是依赖应用进程内存。
 
 身份提供方仍必须实现：挑战绑定规范化手机号、服务端生成不可预测 challenge ID、验证码安全哈希存储、短有效期（建议 5 分钟）、单次成功消费、最多 5 次错误尝试、过期清理，以及发送端按手机号/IP限流。验证码明文不得写日志或持久化；挑战 ID 不能由客户端任意生成。当前仓库没有短信发送/挑战创建接口，也没有身份提供方实现，因此这只是强制接口契约，不代表真实短信登录已经可用。
+
+
+### 登录/登出 handler 组合层（尚未注册 HTTP 路由）
+
+`merchant-auth-handlers.mjs` 新增框架无关的 `handleMerchantLogin` 与 `handleMerchantLogout`。登录在调用 OTP 身份提供方之前要求持久化 session store 同时具备 `isRevoked` 和 `revoke` 能力；成功响应仅设置 HttpOnly/Secure/SameSite=Strict cookie，并返回 CSRF token 和过期时间，不向浏览器返回商家 ID。登录/登出响应均设置 `Cache-Control: no-store`。登出必须提交 cookie 与 CSRF token，只有数据库持久化撤销成功后才清除 cookie；存储不可用或 CSRF 不匹配时不会假装登出成功。
+
+这是可由后续 HTTP server adapter 调用的组合层，不是已开放的登录 API：没有短信发送/挑战创建端点、没有真实 OTP provider、没有线上 session store，也没有在 `server.mjs` 注册路由。调用方仍必须从可信反向代理解析 `clientIp`，并正确处理 cookie 与 CSRF token。商家 AI 路由保持关闭。
