@@ -25,5 +25,6 @@ assert.match(app, /ALLOWED_VOICES = \{"hojo_zh_f_01", "hojo_zh_f_02"\}/);
 assert.doesNotMatch(app, /hojo_zh_m_01|hojo_zh_m_02/);
 assert.match(requirements, /onnxruntime==1\.21\.1/);
 assert.match(requirements, /WeTextProcessing/);
+assert.match(requirements, /httpx==0\\.28\\.1/);
 assert.match(license, /Apache License/);
 console.log('统一 TTS 后端部署配置契约测试通过');
