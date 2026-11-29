@@ -14,6 +14,7 @@
 - Vanilla JavaScript + Vite
 - 多轨视频/图片/文字/音频编辑器
 - Canvas 预览与基础素材处理
+- 大视频代理转码暂不自动启动：当前预览/导出链路尚未消费代理媒体，避免无收益地占用设备 CPU、内存和存储
 - FFmpeg WASM 浏览器端导出
 - IndexedDB 本机项目保存
 - PWA 手机桌面安装入口
