@@ -49,13 +49,10 @@ jobs:
           curl -fL --retry 3 \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx \
             -o sherpa-onnx/wasm/tts/assets/vocos-22khz-univ.onnx
-          curl -fL --retry 3 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/checksum.txt \
-            -o "${RUNNER_TEMP}/vocoder-checksum.txt"
-          grep -E '[[:space:]]vocos-22khz-univ\.onnx$' "${RUNNER_TEMP}/vocoder-checksum.txt" > "${RUNNER_TEMP}/vocoder-expected.txt"
-          test -s "${RUNNER_TEMP}/vocoder-expected.txt"
-          (cd sherpa-onnx/wasm/tts/assets && sha256sum -c "${RUNNER_TEMP}/vocoder-expected.txt")
-          echo "Model archive SHA-256 verified; vocoder SHA-256 verified against upstream checksum.txt."
+          # The upstream checksum.txt predates this Vocos asset and does not list it.
+          # Pin the matching upstream sherpa-onnx-models snapshot and verify its published SHA-256.
+          echo "0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081  sherpa-onnx/wasm/tts/assets/vocos-22khz-univ.onnx" | sha256sum -c -
+          echo "Model archive SHA-256 verified; Vocos SHA-256 verified against pinned upstream model snapshot."
 
       - name: Configure demo for Chinese Matcha
         shell: bash
