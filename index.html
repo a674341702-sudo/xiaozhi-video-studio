@@ -97,52 +97,225 @@
     .xh-foot{margin:22px 4px 8px;color:#8793a5;font-size:11px;line-height:1.7;text-align:center}
     @media(min-width:700px){#xiaozhi-home{padding:28px 24px 48px}.xh-wrap{max-width:760px}.xh-case-art{height:130px}}
     @media(max-width:380px){.xh-case-art{height:88px}.xh-case-copy{padding:10px}.xh-case-copy strong{font-size:13px}}
+  
+    /* Phone-first home: prioritize one clear action and thumb-friendly controls. */
+    @media(max-width:600px){
+      #xiaozhi-home{
+        min-height:100svh;
+        padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+        background:#f5f7fb;
+      }
+      .xh-wrap{max-width:480px}
+      .xh-top{margin:0 2px 14px;gap:8px}
+      .xh-brand{font-size:21px}
+      .xh-tag{font-size:10px;padding:6px 9px}
+      .xh-hero{padding:19px 18px;border-radius:18px;box-shadow:none}
+      .xh-hero h1{font-size:23px;line-height:1.28;margin-bottom:6px}
+      .xh-hero p{font-size:13px;line-height:1.55}
+      .xh-section-head{margin:20px 2px 9px}
+      .xh-section-title{font-size:16px}
+      .xh-section-note{font-size:10px}
+      .xh-card{min-height:70px;padding:12px;border-radius:15px;gap:11px;margin-bottom:8px}
+      .xh-card.primary{min-height:82px;background:#fff;border:1px solid #d9e7fa;box-shadow:0 5px 18px #245b9910}
+      .xh-icon{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:21px}
+      .xh-card strong{font-size:14px;margin-bottom:3px}
+      .xh-card small{font-size:11px;line-height:1.4}
+      .xh-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .xh-grid .xh-card{min-height:86px;padding:11px 10px;gap:8px;align-items:center}
+      .xh-grid .xh-icon{width:34px;height:34px;flex-basis:34px;font-size:17px;border-radius:11px}
+      .xh-grid .xh-card strong{font-size:13px}
+      .xh-grid .xh-card small{font-size:10px;line-height:1.35}
+      .xh-arrow{font-size:20px}
+      .xh-link-panel{padding:13px;border-radius:14px}
+      .xh-link-panel p{font-size:11px}
+      .xh-link-input,.xh-link-notes{font-size:13px}
+      .xh-link-submit{min-height:46px}
+      .xh-case-grid{gap:8px}
+      .xh-case-art{height:82px;padding:9px;font-size:23px}
+      .xh-case-copy{padding:9px}
+      .xh-case-copy strong{font-size:12px}
+      .xh-case-copy small{font-size:10px}
+      .xh-case-use{font-size:11px;margin-top:7px}
+      .xh-foot{margin:17px 3px 5px;font-size:10px}
+    }
+    @media(max-width:360px){
+      #xiaozhi-home{padding-left:11px;padding-right:11px}
+      .xh-brand{font-size:19px}
+      .xh-hero{padding:16px}
+      .xh-hero h1{font-size:21px}
+      .xh-grid{gap:7px}
+      .xh-grid .xh-card{padding:9px 8px}
+      .xh-grid .xh-card small{font-size:9px}
+    }
+
+
+    /* Mobile-native home v2: one primary task, progressive disclosure for everything else. */
+    #xiaozhi-home .xh-home-v2{max-width:560px}
+    #xiaozhi-home .xh-hero-v2{padding:24px 20px 25px;border-radius:22px;background:linear-gradient(145deg,#194b8b,#3478d0);box-shadow:0 10px 24px #245b9920}
+    #xiaozhi-home .xh-eyebrow{font-size:11px;font-weight:750;letter-spacing:1px;color:#d8e9ff;margin-bottom:10px}
+    #xiaozhi-home .xh-hero-v2 h1{font-size:clamp(24px,6vw,30px);font-weight:850;letter-spacing:-.5px}
+    #xiaozhi-home .xh-start-button{width:100%;min-height:90px;margin:16px 0 14px;padding:15px 17px;border:0;border-radius:19px;background:#fff;color:#183b68;display:flex;align-items:center;gap:13px;text-align:left;box-shadow:0 7px 22px #1e4f8d16;font:inherit;cursor:pointer}
+    #xiaozhi-home .xh-start-button:active{transform:scale(.99)}
+    #xiaozhi-home .xh-start-icon{width:48px;height:48px;flex:0 0 48px;border-radius:15px;background:#e7f1ff;color:#2368b8;display:grid;place-items:center;font-size:30px;font-weight:400}
+    #xiaozhi-home .xh-start-copy{display:block;min-width:0}
+    #xiaozhi-home .xh-start-copy strong{display:block;font-size:17px;font-weight:850;margin-bottom:5px}
+    #xiaozhi-home .xh-start-copy small{display:block;color:#78879b;font-size:12px;line-height:1.45}
+    #xiaozhi-home .xh-start-arrow{margin-left:auto;font-size:28px;color:#8ba2bf}
+    #xiaozhi-home .xh-steps{display:flex;align-items:center;justify-content:space-between;padding:13px 12px;background:#eaf1fa;border-radius:15px}
+    #xiaozhi-home .xh-step{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+    #xiaozhi-home .xh-step span{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:#d3e5fb;color:#245f9f;font-size:12px;font-weight:800}
+    #xiaozhi-home .xh-step strong{font-size:12px;color:#30445f}
+    #xiaozhi-home .xh-step small{font-size:10px;color:#8794a7}
+    #xiaozhi-home .xh-steps>i{height:1px;flex:1;margin:0 9px;background:#cbd8e8}
+    #xiaozhi-home .xh-home-section{margin-top:20px}
+    #xiaozhi-home .xh-home-section .xh-section-head{margin:0 2px 9px}
+    #xiaozhi-home .xh-more{margin-top:20px;border:1px solid #e1e8f1;border-radius:16px;background:#fff;overflow:hidden}
+    #xiaozhi-home .xh-more>summary{list-style:none;display:flex;flex-direction:column;gap:4px;padding:15px 16px;color:#273b56;font-size:14px;font-weight:800;cursor:pointer}
+    #xiaozhi-home .xh-more>summary::-webkit-details-marker{display:none}
+    #xiaozhi-home .xh-more>summary:after{content:"＋";position:absolute;right:32px;color:#71849c;font-size:19px}
+    #xiaozhi-home .xh-more[open]>summary:after{content:"−"}
+    #xiaozhi-home .xh-more>summary span{font-size:11px;font-weight:400;color:#8794a7}
+    #xiaozhi-home .xh-more-content{padding:0 13px 14px;border-top:1px solid #edf1f6}
+    #xiaozhi-home .xh-more-content .xh-section-head{margin-top:17px}
+    #xiaozhi-home .xh-foot{margin-top:18px}
+    @media(max-width:600px){
+      #xiaozhi-home{padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+      #xiaozhi-home .xh-wrap{max-width:480px}
+      #xiaozhi-home .xh-top{margin-bottom:14px}
+      #xiaozhi-home .xh-brand{font-size:21px}
+      #xiaozhi-home .xh-tag{font-size:10px}
+      #xiaozhi-home .xh-hero-v2{padding:22px 18px;border-radius:19px;box-shadow:none}
+      #xiaozhi-home .xh-hero-v2 h1{font-size:24px}
+      #xiaozhi-home .xh-hero-v2 p{font-size:13px}
+      #xiaozhi-home .xh-start-button{min-height:88px;margin-top:13px}
+      #xiaozhi-home .xh-start-copy strong{font-size:16px}
+      #xiaozhi-home .xh-steps{padding:12px 8px}
+      #xiaozhi-home .xh-step small{font-size:9px}
+      #xiaozhi-home .xh-more>summary:after{right:28px}
+    }
+    @media(max-width:360px){
+      #xiaozhi-home{padding-left:11px;padding-right:11px}
+      #xiaozhi-home .xh-steps>i{margin:0 5px}
+      #xiaozhi-home .xh-step strong{font-size:11px}
+    }
+
+    /* Mobile viewport safety: many Android in-app browsers report 600–820 CSS px. */
+    @media(max-width:820px){
+      #xiaozhi-home{padding:calc(12px + env(safe-area-inset-top)) 14px calc(22px + env(safe-area-inset-bottom))}
+      #xiaozhi-home .xh-wrap{width:100%;max-width:560px}
+      #xiaozhi-home .xh-home-v2{max-width:560px}
+      #xiaozhi-home .xh-hero-v2{padding:20px 17px;border-radius:18px}
+      #xiaozhi-home .xh-hero-v2 h1{font-size:clamp(22px,4.5vw,26px)}
+      #xiaozhi-home .xh-start-button{min-height:78px}
+      #xiaozhi-home .xh-steps{gap:4px}
+      #xiaozhi-home .xh-step strong{font-size:11px}
+      #xiaozhi-home .xh-step small{font-size:9px}
+      #xiaozhi-home .xh-more-content{padding-left:10px;padding-right:10px}
+      #xiaozhi-home .xh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #xiaozhi-home .xh-case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:420px){
+      #xiaozhi-home{padding-left:12px;padding-right:12px}
+      #xiaozhi-home .xh-steps{padding:10px 5px}
+      #xiaozhi-home .xh-steps>i{margin:0 3px}
+      #xiaozhi-home .xh-step strong{font-size:10px}
+    }
+
+    /* Mobile viewport safety for Android browsers reporting 600–820 CSS px. */
+    @media(max-width:820px){
+      #xiaozhi-home{padding:calc(12px + env(safe-area-inset-top)) 14px calc(22px + env(safe-area-inset-bottom))}
+      #xiaozhi-home .xh-wrap{width:100%;max-width:560px}
+      #xiaozhi-home .xh-home-v2{max-width:560px}
+      #xiaozhi-home .xh-hero-v2{padding:20px 17px;border-radius:18px}
+      #xiaozhi-home .xh-hero-v2 h1{font-size:clamp(22px,4.5vw,26px)}
+      #xiaozhi-home .xh-start-button{min-height:78px}
+      #xiaozhi-home .xh-steps{gap:4px}
+      #xiaozhi-home .xh-step strong{font-size:11px}
+      #xiaozhi-home .xh-step small{font-size:9px}
+      #xiaozhi-home .xh-more-content{padding-left:10px;padding-right:10px}
+    }
+    @media(max-width:420px){
+      #xiaozhi-home{padding-left:12px;padding-right:12px}
+      #xiaozhi-home .xh-steps{padding:10px 5px}
+      #xiaozhi-home .xh-steps>i{margin:0 3px}
+      #xiaozhi-home .xh-step strong{font-size:10px}
+    }
+    /* Final home polish: predictable disclosure affordance and accessible touch states. */
+    #xiaozhi-home .xh-more>summary{position:relative;padding-right:48px;min-height:54px;justify-content:center;touch-action:manipulation}
+    #xiaozhi-home button,#xiaozhi-home input,#xiaozhi-home textarea,#xiaozhi-home summary{-webkit-tap-highlight-color:transparent}
+    #xiaozhi-home button:focus-visible,#xiaozhi-home summary:focus-visible,#xiaozhi-home input:focus-visible,#xiaozhi-home textarea:focus-visible{outline:3px solid #8db9ed;outline-offset:2px}
+    #xiaozhi-home .xh-start-button{transition:transform .12s ease,box-shadow .12s ease}
+    #xiaozhi-home .xh-start-button:active{box-shadow:0 3px 10px #1e4f8d18}
+    #xiaozhi-home .xh-more-content{padding-top:1px}
+    @media(prefers-reduced-motion:reduce){#xiaozhi-home *{scroll-behavior:auto!important;transition:none!important}}
   </style>
   <section id="xiaozhi-home" aria-label="小智视频主页">
-    <div class="xh-wrap">
-      <header class="xh-top"><div class="xh-brand">✦ 小智视频</div><span class="xh-tag">商家宣传助手</span></header>
-      <div class="xh-hero"><h1>让宣传视频，制作更简单</h1><p>有想法，自己创作；没灵感，挑个案例。上传店铺素材，开始制作属于你的宣传视频。</p></div>
+    <div class="xh-wrap xh-home-v2">
+      <header class="xh-top">
+        <div class="xh-brand">✦ 小智视频</div>
+        <span class="xh-tag">商家宣传助手</span>
+      </header>
 
-      <div class="xh-section-head"><h2 class="xh-section-title">开始创作</h2><span class="xh-section-note">选择适合你的方式</span></div>
-      <button class="xh-card primary" type="button" data-home-action="smart"><span class="xh-icon">✨</span><span><strong>开始制作视频</strong><small>上传店铺照片或视频，进入制作流程</small></span><span class="xh-arrow">›</span></button>
-      <button class="xh-card" type="button" data-home-action="viral"><span class="xh-icon">✍️</span><span><strong>我有自己的文案和想法</strong><small>填写宣传重点，按自己的思路制作</small></span><span class="xh-arrow">›</span></button>
-
-      <div class="xh-section-head"><h2 class="xh-section-title">我的工具</h2></div>
-      <div class="xh-grid">
-        <button class="xh-card" type="button" data-home-action="materials"><span class="xh-icon">🖼️</span><span><strong>商家素材</strong><small>添加照片和视频</small></span></button>
-        <button class="xh-card" type="button" data-home-action="projects"><span class="xh-icon">📁</span><span><strong>我的作品</strong><small>打开本机项目库</small></span></button>
-        <button class="xh-card" type="button" data-home-action="document"><span class="xh-icon">📄</span><span><strong>商家需求文档</strong><small>导入 Word 或粘贴要求</small></span></button>
-        <button class="xh-card" type="button" data-home-action="editor"><span class="xh-icon">🛠️</span><span><strong>专业编辑</strong><small>进入完整剪辑工作台</small></span></button>
-      </div>
-
-      <div class="xh-section-head"><h2 class="xh-section-title">热门视频链接拆解</h2><span class="xh-section-note">抖音 / 小红书</span></div>
-      <section class="xh-link-panel" aria-label="热门视频链接拆解">
-        <strong>看到喜欢的视频？把分享链接粘贴到这里</strong>
-        <p>先识别平台并整理拆解任务，再结合商家自己的素材创作。</p>
-        <input class="xh-link-input" id="xh-reference-url" type="url" inputmode="url" placeholder="粘贴抖音或小红书分享链接" aria-label="抖音或小红书分享链接">
-        <textarea class="xh-link-notes" id="xh-reference-notes" placeholder="可选：粘贴视频标题、文案，或描述你喜欢它的地方（例如开头、镜头节奏、字幕风格）"></textarea>
-        <button class="xh-link-submit" id="xh-reference-submit" type="button">识别链接，整理拆解任务</button>
-        <small class="xh-link-foot">说明：当前版本只识别分享链接的平台，不会自动读取或下载链接中的视频。请补充标题/文案，或在制作工作台上传你有权使用的视频、截图作为分析素材。</small>
+      <section class="xh-hero xh-hero-v2">
+        <div class="xh-eyebrow">门店短视频 · 一键制作</div>
+        <h1>把门店照片，变成宣传视频</h1>
+        <p>上传几张门店照片，开始制作你的商家宣传视频。</p>
       </section>
 
-      <div class="xh-section-head"><h2 class="xh-section-title">灵感案例库</h2><span class="xh-section-note">选一个喜欢的，套用制作方案</span></div>
-      <input class="xh-case-search" id="xh-case-search" type="search" placeholder="搜索案例：酒店、餐饮、美容、零售……" aria-label="搜索案例库">
-      <div class="xh-case-grid" id="xh-case-grid">
-        <button class="xh-case" type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感">
-          <div class="xh-case-art">🏨</div><div class="xh-case-copy"><strong>酒店民宿 · 高级感展示</strong><small>客房环境、配套设施、入住体验</small><span class="xh-case-use">使用这个案例 →</span></div>
-        </button>
-        <button class="xh-case" type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店">
-          <div class="xh-case-art">🍜</div><div class="xh-case-copy"><strong>餐饮美食 · 探店种草</strong><small>招牌菜品、用餐氛围、到店理由</small><span class="xh-case-use">使用这个案例 →</span></div>
-        </button>
-        <button class="xh-case" type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草">
-          <div class="xh-case-art">💇</div><div class="xh-case-copy"><strong>美容美发 · 门店引流</strong><small>门店环境、服务项目、体验亮点</small><span class="xh-case-use">使用这个案例 →</span></div>
-        </button>
-        <button class="xh-case" type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化">
-          <div class="xh-case-art">🛍️</div><div class="xh-case-copy"><strong>实体零售 · 商品促销</strong><small>商品特色、活动信息、购买引导</small><span class="xh-case-use">使用这个案例 →</span></div>
+      <button class="xh-start-button" type="button" data-home-action="smart">
+        <span class="xh-start-icon">＋</span>
+        <span class="xh-start-copy"><strong>上传照片，开始制作</strong><small>从手机相册选择门店照片或视频</small></span>
+        <span class="xh-start-arrow">›</span>
+      </button>
+
+      <section class="xh-steps" aria-label="制作步骤">
+        <div class="xh-step"><span>1</span><strong>上传素材</strong><small>选择门店照片</small></div>
+        <i></i>
+        <div class="xh-step"><span>2</span><strong>智能制作</strong><small>进入视频制作</small></div>
+        <i></i>
+        <div class="xh-step"><span>3</span><strong>预览导出</strong><small>保存成片</small></div>
+      </section>
+
+      <div class="xh-home-section">
+        <div class="xh-section-head"><h2 class="xh-section-title">其他创作方式</h2></div>
+        <button class="xh-card" type="button" data-home-action="viral">
+          <span class="xh-icon">✍️</span><span><strong>我有文案或具体想法</strong><small>填写宣传重点，按自己的思路制作</small></span><span class="xh-arrow">›</span>
         </button>
       </div>
-      <div class="xh-empty" id="xh-case-empty">暂时没有匹配的案例，换个关键词试试。</div>
-      <p class="xh-foot">案例库首批为可套用的制作方案，后续将逐步增加 AI 案例分析与搜索能力。素材和项目目前保存在当前浏览器中，请定期导出备份。</p>
+
+      <details class="xh-more">
+        <summary>更多工具和灵感 <span>素材管理、作品、专业编辑、案例</span></summary>
+        <div class="xh-more-content">
+          <div class="xh-section-head"><h2 class="xh-section-title">我的内容</h2></div>
+          <div class="xh-grid">
+            <button class="xh-card" type="button" data-home-action="materials"><span class="xh-icon">🖼️</span><span><strong>商家素材</strong><small>管理照片和视频</small></span></button>
+            <button class="xh-card" type="button" data-home-action="projects"><span class="xh-icon">📁</span><span><strong>我的作品</strong><small>查看已保存项目</small></span></button>
+            <button class="xh-card" type="button" data-home-action="document"><span class="xh-icon">📄</span><span><strong>需求文档</strong><small>导入 Word 或粘贴要求</small></span></button>
+            <button class="xh-card" type="button" data-home-action="editor"><span class="xh-icon">🛠️</span><span><strong>专业编辑</strong><small>进入完整剪辑工作台</small></span></button>
+          </div>
+
+          <div class="xh-section-head"><h2 class="xh-section-title">热门视频链接拆解</h2><span class="xh-section-note">抖音 / 小红书</span></div>
+          <section class="xh-link-panel" aria-label="热门视频链接拆解">
+            <strong>粘贴你喜欢的视频分享链接</strong>
+            <p>整理视频特点，再结合商家自己的素材创作。</p>
+            <input class="xh-link-input" id="xh-reference-url" type="url" inputmode="url" placeholder="粘贴抖音或小红书分享链接" aria-label="抖音或小红书分享链接">
+            <textarea class="xh-link-notes" id="xh-reference-notes" placeholder="可选：补充视频标题、文案或喜欢的风格"></textarea>
+            <button class="xh-link-submit" id="xh-reference-submit" type="button">识别链接，整理拆解任务</button>
+            <small class="xh-link-foot">当前只识别分享链接的平台，不会自动读取或下载视频。请使用自己有权使用的素材。</small>
+          </section>
+
+          <div class="xh-section-head"><h2 class="xh-section-title">灵感案例</h2><span class="xh-section-note">选择行业参考</span></div>
+          <input class="xh-case-search" id="xh-case-search" type="search" placeholder="搜索：酒店、餐饮、美容、零售……" aria-label="搜索案例库">
+          <div class="xh-case-grid" id="xh-case-grid">
+            <button class="xh-case" type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感"><div class="xh-case-art">🏨</div><div class="xh-case-copy"><strong>酒店民宿 · 高级感</strong><small>客房环境、配套设施、入住体验</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+            <button class="xh-case" type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店"><div class="xh-case-art">🍜</div><div class="xh-case-copy"><strong>餐饮美食 · 探店种草</strong><small>招牌菜品、用餐氛围、到店理由</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+            <button class="xh-case" type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草"><div class="xh-case-art">💇</div><div class="xh-case-copy"><strong>美容美发 · 门店引流</strong><small>门店环境、服务项目、体验亮点</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+            <button class="xh-case" type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化"><div class="xh-case-art">🛍️</div><div class="xh-case-copy"><strong>实体零售 · 商品促销</strong><small>商品特色、活动信息、购买引导</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+          </div>
+          <div class="xh-empty" id="xh-case-empty">暂时没有匹配的案例，换个关键词试试。</div>
+        </div>
+      </details>
+      <p class="xh-foot">素材和项目目前保存在当前浏览器中，请定期导出备份。</p>
     </div>
   </section>
   <div id="app">
