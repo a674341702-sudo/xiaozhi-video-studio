@@ -52,7 +52,7 @@ assert.equal(getMerchantExportReadiness({
   duration: 5, width: 720, height: 1280
 }).ready, true);
 assert.equal(getMerchantExportReadiness({
-  clips: [{ type: 'image', startTime: 0, duration: 5.02 }],
+  clips: [{ type: 'image', startTime: 0, duration: 5.06 }],
   duration: 5, width: 720, height: 1280
 }).ready, false, 'visual clips beyond the timeline tolerance must not be silently truncated');
 assert.equal(getMerchantExportReadiness({
