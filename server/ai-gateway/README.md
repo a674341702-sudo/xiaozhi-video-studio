@@ -151,3 +151,7 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 
 `handleMerchantAuthHttpRequest` 将 POST `/api/merchant/login` 与 POST `/api/merchant/logout` 映射到既有组合处理器。登录请求先经过 8 KiB 有界 JSON reader，再从 Node socket 的 TCP 对端提取 IP；不接受客户端转发头作为 IP。登出从 `x-csrf-token` 和 Cookie 请求头读取凭据。未知方法/路径返回 404，输入错误使用明确状态码，处理器异常统一 fail closed 为 503。该函数只返回标准化的 statusCode/headers/body，不直接写 socket、不创建 HTTP server，也没有接入 `server.mjs`，所以当前仍不是可公网访问的登录接口。部署接入前还必须完成可信反向代理策略、Origin/Fetch Metadata 防跨站请求验证、持久化存储真实集成测试及运维审计。
 
+
+### 商家认证请求的同源保护
+
+HTTP 适配器现在要求部署方显式注入精确的 `allowedOrigin`（必须是规范化 origin，例如 `https://studio.example.com`），并要求请求 `Origin` 与之完全一致；若浏览器提供 `Sec-Fetch-Site`，只接受 `same-origin`。缺少配置、缺少 Origin、Origin 不匹配或 Fetch Metadata 显示跨站/仅同站时均返回 403。该策略不替代 Cookie 的 SameSite 属性、CSRF 双提交验证、CSP 或反向代理配置；部署时必须将 allowedOrigin 固定为真实前端 origin，不能从请求头动态推导，也不能使用通配符。测试覆盖跨源 Origin 与非 same-origin Fetch Metadata 拒绝。
