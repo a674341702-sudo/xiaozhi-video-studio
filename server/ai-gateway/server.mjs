@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { createMerchantScriptMessages, parseMerchantScriptResponse } from './merchant-script.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
@@ -107,7 +108,8 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
     if (req.method === 'GET' && req.url === '/api/ai/health') {
       return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', enabled: process.env.AI_GATEWAY_ENABLED === 'true', configured: Boolean(process.env.DASHSCOPE_API_KEY), protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN) });
     }
-    if (req.method !== 'POST' || req.url !== '/api/ai/chat') return sendJson(res, 404, { success: false, error: 'Not found' });
+    const route = req.url === '/api/ai/chat' ? 'chat' : req.url === '/api/ai/merchant-script' ? 'merchant-script' : null;
+    if (req.method !== 'POST' || !route) return sendJson(res, 404, { success: false, error: 'Not found' });
     if (process.env.AI_GATEWAY_ENABLED !== 'true') return sendJson(res, 503, { success: false, error: 'AI gateway is disabled' });
     const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
     if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
@@ -122,10 +124,16 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
     if (isRateLimited(clientKey)) return sendJson(res, 429, { success: false, error: 'Too many requests; try again later' });
     try {
       const body = await readJson(req);
+      if (route === 'merchant-script') {
+        const messages = createMerchantScriptMessages(body.brief || {});
+        const result = await callBailianChat({ messages, model: body.model || 'qwen-plus', maxTokens: 1000 });
+        const script = parseMerchantScriptResponse(result.content);
+        return sendJson(res, 200, { success: true, model: result.model, script });
+      }
       const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
-      const status = error.statusCode || (/too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502);
+      const status = error.statusCode || (/too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL|merchant name|industry|script response|script contains|script must|script is missing/i.test(error.message) ? 400 : 502);
       return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
