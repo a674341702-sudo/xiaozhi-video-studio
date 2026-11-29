@@ -41,7 +41,7 @@ export async function handleMerchantAiHttpRequest(request, dependencies = {}) {
   }
   let dayKey;
   try { dayKey = await getDayKey(); } catch { return json(503, { success: false, error: 'merchant_ai_unavailable' }); }
-  if (typeof dayKey !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey)) {
+  if (typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
     return json(503, { success: false, error: 'merchant_ai_unavailable' });
   }
   const result = await runAuthenticatedMerchantAiRequest({
