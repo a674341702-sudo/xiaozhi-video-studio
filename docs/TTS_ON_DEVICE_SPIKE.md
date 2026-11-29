@@ -279,3 +279,18 @@ MOSS-TTS-Nano 暂不进入商家主流程；它的参考音频/声音克隆能�
 5. APK 的中国用户镜像链接与浏览器模型资源是两条不同下载链路。APK 下载成功不能替代浏览器模型资源验收；反之亦然。
 
 当前仍未完成：APK 真机试听、镜像文件校验、浏览器端到端生成、Android Chrome/微信浏览器测试及中国大陆网络实测。本次更新只修正了验证路线和验收边界，不改变商家工作台现有行为。
+
+
+## 2026-11-29：Sherpa Matcha 中文 Worker 接口封装
+
+新增 `src/tts/sherpa-matcha-zh-client.js`，按固定上游 sherpa-onnx Worker 的真实消息协议建立浏览器客户端：
+- 等待 `sherpa-onnx-tts-ready`，并强制确认 `modelType=2`，避免误加载成其他语言模型；
+- 通过 Worker 的 `generate` 消息发送中文文本、speaker ID 和语速；
+- 接收 `sherpa-onnx-tts-result` 中的 Float32Array 与采样率；
+- 复用 `createTtsVoiceFile` 生成 PCM16 WAV File，后续可交给现有配音文件/时间线流程；
+- 加入模型初始化超时、生成超时、单任务并发保护、错误/消息解码失败处理和 Worker 释放；
+- 不允许静默失败：模型初始化错误、非中文模型、空音频、无效采样率和静音输出都会明确报错。
+
+新增 `scripts/test-sherpa-matcha-zh-client.mjs`，用 Fake Worker 覆盖 ready、中文生成消息、Float32 WAV 结果、错误模型拦截、初始化错误、参数校验和资源释放；并加入构建回归测试。
+
+**集成边界：** 目前只是经过自动化测试的 Worker 客户端与 WAV 适配层，尚未把 WASM/模型二进制放入产品，也未在商家工作台显示 AI 生成按钮或自动写入 `pendingVoiceFile`。原因是手动 WASM 构建尚未运行，国内模型资源、许可证和 Android 真机性能仍未验收。只有这些门槛通过后，才会接入 UI，避免出现点击后实际没有语音的假功能。
