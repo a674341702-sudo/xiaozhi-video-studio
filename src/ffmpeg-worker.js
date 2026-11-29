@@ -18,7 +18,7 @@ import { trackExportFile } from './export-file-tracker.js';
 import { assertFrameMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
-import { getAudioExportPeakMemoryEstimate } from './audio-render-memory.js';
+import { getAudioRenderMemoryEstimate, getAudioExportPeakMemoryEstimate } from './audio-render-memory.js';
 import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget, getDecodedAudioMemoryBudget } from './audio-decode-memory.js';
 
 let ffmpeg = null;
@@ -547,8 +547,9 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     });
     let decodedAudioMemoryBudget = 0;
     if (mayRenderAudio) {
-      const estimatedAudioBytes = getAudioExportPeakMemoryEstimate(duration);
-      assertFrameMemoryBudget(0, estimatedAudioBytes, maxFrameBytes);
+      const estimatedAudioBytes = getAudioRenderMemoryEstimate(duration);
+      const estimatedAudioPeakBytes = getAudioExportPeakMemoryEstimate(duration);
+      assertFrameMemoryBudget(0, estimatedAudioPeakBytes, maxFrameBytes);
       // Reserve the OfflineAudioContext output first; decoded source buffers
       // must fit in the remaining share of this same audio memory budget.
       decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioBytes);
