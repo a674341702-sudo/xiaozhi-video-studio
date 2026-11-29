@@ -15,7 +15,7 @@ assert.match(main, /downloadFallback\.hidden = false/);
 assert.match(main, /5 \* 60 \* 1000/);
 assert.match(worker, /export \{ downloadBlob \} from '\.\/download-blob\.js'/);
 assert.match(downloader, /return url;/);
-assert.match(worker, /5 \* 60 \* 1000/);
+assert.match(downloader, /5 \* 60 \* 1000/);
 assert.match(css, /\.export-download-fallback\s*\{/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 console.log('Mobile export download fallback tests passed.');
