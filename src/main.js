@@ -19,7 +19,7 @@ import { getClipPlaybackState, getMediaElementVolume, isTrackAudioEnabled } from
 import { LiveAudioMixer } from './live-audio-mixer.js';
 import { initAutoWorkflow } from './auto-workflow.js';
 import { initSubtitleStudio } from './subtitle-studio.js';
-import { saveLocalProject, loadLocalProject, loadLastActiveLocalProject, listLocalProjects, deleteLocalProject, createLocalProjectId, stripTemporaryMediaUrls } from './local-project-store.js';
+import { saveLocalProject, loadLocalProject, loadLastActiveLocalProject, listLocalProjects, deleteLocalProject, createLocalProjectId, setLastActiveLocalProject, stripTemporaryMediaUrls } from './local-project-store.js';
 import { createProjectBundle, readProjectBundle } from './project-bundle.js';
 import { sanitizeProjectDocument, MAX_PROJECT_DOCUMENT_BYTES } from './project-validation.js';
 import { createSerialTaskQueue } from './serial-task-queue.js';
@@ -1203,6 +1203,14 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
         console.warn('[小智恢复素材]', clip.name, error);
       }
     }
+    try {
+      await setLastActiveLocalProject(record.id || 'last-open-project', {
+        shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
+      });
+    } catch (error) {
+      console.warn('[小智项目恢复] 无法更新最近打开项目指针', error);
+    }
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
     activeProjectId = record.id || 'last-open-project';
     updateHeaderProjectName(record.name || record.project.name || '已恢复项目');
     onCompositionChanged();
