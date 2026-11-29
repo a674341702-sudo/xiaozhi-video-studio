@@ -415,6 +415,8 @@ function seekVideoToOffset(video, offset, abortSignal) {
         frameCallbackKind = null;
       }
       video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('loadeddata', onDataReady);
+      video.removeEventListener('canplay', onDataReady);
       video.removeEventListener('error', onError);
       abortSignal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
@@ -422,6 +424,13 @@ function seekVideoToOffset(video, offset, abortSignal) {
     };
     const onError = () => cleanup(new Error('视频定位失败，请检查视频文件是否损坏或格式是否受支持。'));
     const onAbort = () => cleanup(new DOMException('Export aborted', 'AbortError'));
+    const onDataReady = () => {
+      // Setting currentTime to its existing value may not emit "seeked".
+      // A decoded-data event must therefore also be able to finish the wait.
+      if (Math.abs(video.currentTime - safeOffset) <= 0.01 && video.readyState >= 2) {
+        onSeeked();
+      }
+    };
     const onSeeked = () => {
       // Wait for a decoded frame where supported, otherwise wait one paint.
       // Some embedded/mobile browsers expose the API but fail to schedule it;
@@ -452,11 +461,17 @@ function seekVideoToOffset(video, offset, abortSignal) {
       }
     };
     video.addEventListener('seeked', onSeeked, { once: true });
+    video.addEventListener('loadeddata', onDataReady);
+    video.addEventListener('canplay', onDataReady);
     video.addEventListener('error', onError, { once: true });
     abortSignal?.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(() => cleanup(new Error('等待视频画面定位超时，请尝试更短或更兼容的 MP4 素材。')), 3000);
     try {
-      video.currentTime = safeOffset;
+      // Avoid assigning the same timestamp while metadata is ready but the
+      // first decoded frame is not: some browsers then never emit "seeked".
+      if (!(Math.abs(video.currentTime - safeOffset) <= 0.01 && video.readyState < 2)) {
+        video.currentTime = safeOffset;
+      }
     } catch (error) {
       cleanup(error);
     }
