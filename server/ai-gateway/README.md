@@ -146,3 +146,8 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 `scripts/test-merchant-auth-flow.mjs` 使用模拟 OTP 身份提供方、模拟持久化会话撤销存储和模拟原子配额账本，验证完整顺序：验证码身份验证 → 签发安全会话 → 会话认证 → 配额原子预留 → 模拟模型响应 → 按实际 Token 结算 → 持久化登出撤销 → 同一会话再次请求被拒绝，且不会触碰配额账本。该测试已加入构建链。
 
 **测试边界：** 这是本地模拟的模块组合测试，不代表真实短信、真实 PostgreSQL、真实百炼调用或生产 HTTP 路由已打通。当前 `server.mjs` 仍未注册这些登录/登出/商家配额组合处理器；商家脚本路由继续固定返回 503。部署、迁移、短信服务和任何付费模型调用均未执行。
+
+### 登录/登出 HTTP 适配器（仍未注册到公网 server 路由）
+
+`handleMerchantAuthHttpRequest` 将 POST `/api/merchant/login` 与 POST `/api/merchant/logout` 映射到既有组合处理器。登录请求先经过 8 KiB 有界 JSON reader，再从 Node socket 的 TCP 对端提取 IP；不接受客户端转发头作为 IP。登出从 `x-csrf-token` 和 Cookie 请求头读取凭据。未知方法/路径返回 404，输入错误使用明确状态码，处理器异常统一 fail closed 为 503。该函数只返回标准化的 statusCode/headers/body，不直接写 socket、不创建 HTTP server，也没有接入 `server.mjs`，所以当前仍不是可公网访问的登录接口。部署接入前还必须完成可信反向代理策略、Origin/Fetch Metadata 防跨站请求验证、持久化存储真实集成测试及运维审计。
+
