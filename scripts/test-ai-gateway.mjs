@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { callBailianChat, createChatPayload, isRateLimited, startAiGateway } from '../server/ai-gateway/server.mjs';
 
 const messages = [{ role: 'user', content: '写一句咖啡店宣传语' }];
-const payload = createChatPayload({ model: 'qwen-plus', messages });
-assert.equal(payload.model, 'qwen-plus');
+const payload = createChatPayload({ messages });
+assert.equal(payload.model, 'qwen3.7-plus');
+assert.equal(createChatPayload({ model: 'qwen4-max', messages }).model, 'qwen4-max');
+assert.throws(() => createChatPayload({ model: 'qwen-plus', messages }), /Unsupported model/);
 assert.equal(payload.messages[0].role, 'user');
 assert.equal(payload.max_tokens, 1000);
 assert.equal(payload.stream, false);
@@ -26,13 +28,14 @@ const result = await callBailianChat({
   },
   fetchImpl: async (url, options) => {
     captured = { url, options };
-    return { ok: true, json: async () => ({ model: 'qwen-plus', choices: [{ message: { content: '你好，欢迎光临！' } }] }) };
+    return { ok: true, json: async () => ({ model: 'qwen3.7-plus', choices: [{ message: { content: '你好，欢迎光临！' } }] }) };
   }
 });
 assert.equal(result.content, '你好，欢迎光临！');
 assert.equal(captured.options.headers.Authorization, 'Bearer test-only-key');
 assert.equal(captured.url, 'https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions');
 assert.equal(JSON.parse(captured.options.body).max_tokens, 1000);
+assert.equal(JSON.parse(captured.options.body).model, 'qwen3.7-plus');
 
 await assert.rejects(
   callBailianChat({
