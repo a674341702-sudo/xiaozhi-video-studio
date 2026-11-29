@@ -3,8 +3,6 @@
  * Handles loading & adding Video, Image, Text, and Audio elements into the multi-track composition.
  */
 import { validateFile, showToast } from './utils.js';
-import { generateProxy, getProxyStatus } from './proxy.js';
-import { applyGeneratedProxy } from './media-proxy-lifecycle.js';
 import { getPreciseMediaDuration, isUsableMediaDuration } from './media-duration.js';
 import { takeSelectedFiles } from './media-file-selection.js';
 import { createImportGeneration } from './media-import-generation.js';
@@ -207,27 +205,9 @@ export class MediaManager {
       showToast('视频解码失败，请尝试转换为 H.264 编码的 MP4 后重新上传。', 'error');
     });
 
-    // Generate proxy asynchronously for smooth editing
-    const proxyEnabled = this.store ? this.store.get('proxyEnabled') !== false : true;
-    if (proxyEnabled && file.size > 50 * 1024 * 1024) {
-      generateProxy(file, objectUrl, 540, (pct) => {
-        // Proxy progress could be shown in UI
-        console.log(`Proxy generation: ${pct}%`);
-      }).then((proxyUrl) => {
-        applyGeneratedProxy(
-          this.comp,
-          clip.id,
-          objectUrl,
-          proxyUrl,
-          this.onCompositionChanged,
-          getProxyStatus(objectUrl).state
-        );
-      }).catch((e) => {
-        console.warn('Proxy failed:', e);
-        const currentClip = this.comp.getClip(clip.id);
-        if (currentClip?.src === objectUrl) currentClip.proxyState = 'failed';
-      });
-    }
+    // Desktop proxy transcoding stays disabled until the preview pipeline
+    // consumes proxy media elements. Generating unused proxy Blobs wastes CPU,
+    // memory and storage without improving the visible preview or export.
 
     showToast(`已添加视频： ${file.name}`, 'success');
     if (this.onCompositionChanged) this.onCompositionChanged();
