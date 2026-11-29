@@ -26,5 +26,7 @@ assert.equal(adapted.totalPlannedSeconds, 18);
 assert.deepEqual(adapted.narrationLines, [source.narration]);
 assert.throws(() => adaptMerchantAiScript({ ...source, shots: [] }), /3 to 8 shots/);
 assert.throws(() => adaptMerchantAiScript({ ...source, title: '' }), /missing required text/);
+assert.throws(() => adaptMerchantAiScript({ ...source, title: '超'.repeat(81) }), /overlong text field/);
+assert.throws(() => adaptMerchantAiScript({ ...source, shots: [{ ...source.shots[0], caption: '超'.repeat(49) }, ...source.shots.slice(1)] }), /overlong shot field/);
 assert.throws(() => adaptMerchantAiScript({ ...source, shots: [{ ...source.shots[0], durationSeconds: 99 }, ...source.shots.slice(1)] }), /invalid shot/);
 console.log('Merchant AI script adapter tests passed');
