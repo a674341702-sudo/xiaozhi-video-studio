@@ -73,6 +73,13 @@ export async function handleMerchantAuthHttpRequest(request, dependencies = {}) 
   }
   const method = request?.method;
   const path = request?.url;
+  const knownPaths = new Set(['/api/merchant/login', '/api/merchant/logout']);
+  if (knownPaths.has(path) && method !== 'POST') {
+    return {
+      ...errorResponse(405, 'method_not_allowed'),
+      headers: { ...errorResponse(405, 'method_not_allowed').headers, Allow: 'POST' }
+    };
+  }
   if (method === 'POST' && path === '/api/merchant/login') {
     const parsed = await readMerchantAuthJsonBody(request);
     if (!parsed.success) return errorResponse(parsed.statusCode, parsed.error);
