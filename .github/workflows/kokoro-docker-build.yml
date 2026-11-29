@@ -72,7 +72,8 @@ jobs:
               width = wav.getsampwidth()
               frames = wav.getnframes()
               raw = wav.readframes(frames)
-          duration = frames / rate\nassert rate >= 16000 and 1.0 < duration < 90.0, f"audio duration is invalid: {duration:.2f}s"
+          duration = frames / rate
+          assert rate >= 16000 and 1.0 < duration < 90.0, f"audio duration is invalid: {duration:.2f}s"
           assert width == 2, f"expected 16-bit PCM WAV, got {width * 8}-bit"
           samples = struct.unpack("<" + "h" * (len(raw) // 2), raw)
           peak = max(abs(value) for value in samples)
