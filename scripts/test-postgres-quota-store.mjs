@@ -16,14 +16,14 @@ function makePool(handler) {
 
 const pool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
-  if (sql.startsWith('SELECT id, status')) return { rows: [] };
+  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
   if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: 'reservation-1' }] };
   return { rows: [] };
 });
 const store = createPostgresQuotaStore(pool);
 const reserved = await store.reserveAtomic({
   principalId: 'merchant-1', requestId: 'request_000000000001', dayKey: '2026-11-29',
-  model: 'qwen-plus', maxTokens: 400,
+  model: 'qwen3.7-plus', maxTokens: 400,
   limits: { dailyRequests: 20, dailyTokens: 12000 }
 });
 assert.deepEqual(reserved, { allowed: true, requestId: 'request_000000000001', reservationId: 'reservation-1' });
@@ -35,7 +35,7 @@ assert.equal(pool.released, 1);
 
 const duplicatePool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 1, used_tokens: 100, pending_tokens: 400 }] };
-  if (sql.startsWith('SELECT id, status')) return { rows: [{ id: 'reservation-existing', status: 'pending' }] };
+  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [{ id: 'reservation-existing', day_key: '2026-11-29', model: 'qwen3.7-plus', reserved_tokens: 400, status: 'pending' }] };
   return { rows: [] };
 });
 const duplicate = await createPostgresQuotaStore(duplicatePool).reserveAtomic({
@@ -45,6 +45,8 @@ const duplicate = await createPostgresQuotaStore(duplicatePool).reserveAtomic({
 assert.deepEqual(duplicate, { allowed: true, requestId: 'request_000000000001', reservationId: 'reservation-existing' });
 assert.equal(duplicatePool.calls.some((call) => call.sql.startsWith('INSERT INTO xz_ai_quota_reservations')), false, 'idempotent retry must not create a second reservation');
 assert.equal(duplicatePool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'idempotent retry must not reserve quota twice');
+
+const conflictingRetryPool = makePool((sql) => {\n  if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 1, used_tokens: 100, pending_tokens: 400 }] };\n  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [{ id: 'reservation-existing', day_key: '2026-11-29', model: 'qwen3.7-plus', reserved_tokens: 400, status: 'pending' }] };\n  return { rows: [] };\n});\nconst conflictingRetry = await createPostgresQuotaStore(conflictingRetryPool).reserveAtomic({\n  principalId: 'merchant-1', requestId: 'request_000000000001', dayKey: '2026-11-29',\n  model: 'qwen4-max', maxTokens: 900, limits: { dailyRequests: 20, dailyTokens: 12000 }\n});\nassert.deepEqual(conflictingRetry, { allowed: false, reason: 'request_id_payload_conflict' }, 'same request ID with different model/token payload must fail closed');
 
 const settledPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
