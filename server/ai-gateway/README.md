@@ -6,7 +6,7 @@
 
 - `AI_GATEWAY_ENABLED`：必须显式设置为 `true` 才会开放聊天路由；默认关闭，即使误配置 API Key 和访问令牌也不会调用模型。
 - `DASHSCOPE_API_KEY`：与 Base URL 对应的百炼 API Key。
-- `BAILIAN_BASE_URL`：OpenAI 兼容 Base URL，必须使用 HTTPS，格式为 `https://<API-Host>/compatible-mode/v1`。未设置时仅为兼容测试回退到旧的 DashScope Host；生产建议配置业务空间专属 Host。网关只允许 `dashscope.aliyuncs.com` 或 `*.maas.aliyuncs.com`，避免把 API Key 发往任意第三方地址。
+- `BAILIAN_BASE_URL`：必须显式配置与 API Key 所属地域/业务空间匹配的 OpenAI 兼容 Base URL，格式为 `https://<WorkspaceId>.<region>.maas.aliyuncs.com/compatible-mode/v1`。未配置时网关拒绝请求，不再回退到旧 DashScope Host；只允许 HTTPS 的阿里云 `*.maas.aliyuncs.com` 业务空间域名，避免把 API Key 发往任意第三方地址。
   - 北京按量计费生产环境优先使用业务空间专属 Host：`https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`。
   - 仅在确认 Key 类型、地域和计费方案匹配时才使用对应 Base URL。Token Plan、Coding Plan 和按量计费 Key 的地址不能混用。
 - `AI_GATEWAY_ACCESS_TOKEN`：至少 32 字节的高强度随机网关访问令牌。未配置或长度不足时，聊天接口关闭；令牌只保存在服务端，不得写进前端代码、网页配置或公开仓库。
