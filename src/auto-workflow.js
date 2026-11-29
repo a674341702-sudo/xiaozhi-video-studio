@@ -15,6 +15,7 @@ import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { generateMerchantProductionPlan } from './merchant-production-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
@@ -862,9 +863,41 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const dims = { '9:16':[720,1280], '4:5':[720,900], '1:1':[720,720], '16:9':[1280,720] }[ratio];
     const targetSeconds = Number(profile.length) || 30;
     const perShot = Math.max(2.5, targetSeconds / files.length);
+    let remoteProductionPlan = null;
+    if (isRemoteTtsConfigured()) {
+      setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
+      try {
+        remoteProductionPlan = await generateMerchantProductionPlan({
+          brief: {
+            shop: profile.shop || '',
+            industry: profile.industry || '其他门店',
+            product: profile.product || '',
+            address: profile.address || '',
+            offer: profile.offer || '',
+            selling_points: getMerchantContentPoints(profile),
+            requirements: splitMerchantRequirements(profile.brief || '', 12),
+            cta: $('xzw-cta').value.trim() || '欢迎到店了解',
+            tone: profile.style || '自然亲切'
+          },
+          assets: files.map(file => ({
+            name: file.name,
+            media_type: isVideoMediaFile(file) ? 'video' : 'image',
+            size: file.size
+          })),
+          targetSeconds
+        });
+        assertGenerationCurrent();
+      } catch (planError) {
+        if (generationVersion !== productionGeneration) throw planError;
+        console.warn('[小智商家生产计划] 远程计划暂不可用，回退本地规则：', planError);
+        setStatus('统一制作计划服务暂不可用，正在使用本地规则继续制作：' + (planError?.message || '未知错误'));
+      }
+    }
     if (!$('xzw-narration').value.trim()) {
-      const draft = makeScript(profile);
-      $('xzw-narration').value = draft.join('\n');
+      const remoteNarration = remoteProductionPlan?.content?.narration;
+      $('xzw-narration').value = typeof remoteNarration === 'string' && remoteNarration.trim()
+        ? remoteNarration.trim()
+        : makeScript(profile).join('\n');
     }
     // Captions are generated independently from the narration field: a merchant
     // may paste their own voiceover while still expecting on-screen copy from
@@ -872,7 +905,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     if (!captionsManuallyEdited) {
       // Refresh auto-generated captions from the current merchant profile and copy.
       // Preserve the textarea only when the merchant has deliberately edited it.
-      $('xzw-captions').value = makeCaptions(profile, files.length).join('\n');
+      const remoteCaptions = remoteProductionPlan?.content?.captions;
+      $('xzw-captions').value = Array.isArray(remoteCaptions) && remoteCaptions.length
+        ? remoteCaptions.join('\n')
+        : makeCaptions(profile, files.length).join('\n');
     }
     const script = $('xzw-narration').value.trim().split(/[。！？!?；;\n]+/).map(s=>s.trim()).filter(Boolean);
     const customCaptions = $('xzw-captions').value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean);
