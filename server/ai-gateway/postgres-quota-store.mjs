@@ -178,10 +178,13 @@ export function createPostgresQuotaStore(pool, options = {}) {
         if (bucketUpdate.rowCount === 0) {
           throw new Error('Quota bucket is missing or its counters cannot safely settle this reservation');
         }
-        await client.query(
-          "UPDATE xz_ai_quota_reservations SET status = 'settled', actual_tokens = $2, finalized_at = NOW() WHERE id = $1",
+        const reservationUpdate = await client.query(
+          "UPDATE xz_ai_quota_reservations SET status = 'settled', actual_tokens = $2, finalized_at = NOW() WHERE id = $1 AND status = 'pending'",
           [reservationId, actualTokens]
         );
+        if (reservationUpdate.rowCount !== 1) {
+          throw new Error('Quota reservation changed before settlement could be finalized');
+        }
         return { settled: true };
       }, transactionTimeouts);
     },
@@ -221,10 +224,13 @@ export function createPostgresQuotaStore(pool, options = {}) {
         if (bucketUpdate.rowCount === 0) {
           throw new Error('Quota bucket is missing or its counters cannot safely release this reservation');
         }
-        await client.query(
-          "UPDATE xz_ai_quota_reservations SET status = 'released', release_reason = $2, finalized_at = NOW() WHERE id = $1",
+        const reservationUpdate = await client.query(
+          "UPDATE xz_ai_quota_reservations SET status = 'released', release_reason = $2, finalized_at = NOW() WHERE id = $1 AND status = 'pending'",
           [reservationId, reason]
         );
+        if (reservationUpdate.rowCount !== 1) {
+          throw new Error('Quota reservation changed before release could be finalized');
+        }
         return { released: true };
       }, transactionTimeouts);
     }
