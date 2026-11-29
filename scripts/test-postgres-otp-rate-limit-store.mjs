@@ -61,4 +61,26 @@ await assert.rejects(() => broken.consumeAttemptAtomic({
 }), /database unavailable/);
 assert.equal(rolledBack, true);
 assert.equal(releasedAfterError, true);
+
+const partialCalls = [];
+let partialRollback = false, partialRelease = false;
+const partialFailure = createPostgresOtpRateLimitStore({ async connect() {
+  return {
+    async query(sql, params) {
+      partialCalls.push({ sql, params });
+      if (sql.startsWith('INSERT') && partialCalls.filter(x => x.sql.startsWith('INSERT')).length === 3) {
+        throw new Error('third bucket write failed');
+      }
+      return { rows: [{ attempts: 1 }] };
+    },
+    release() { partialRelease = true; }
+  };
+} });
+await assert.rejects(() => partialFailure.consumeAttemptAtomic({
+  phoneKey, challengeId: 'challenge_123456789012', ipKey, nowSeconds: 1_800_000_000
+}), /third bucket write failed/);
+assert.equal(partialCalls.filter(x => x.sql.startsWith('INSERT')).length, 3);
+assert.equal(partialCalls.at(-1).sql, 'ROLLBACK');
+assert.equal(partialRollback, false);
+assert.equal(partialRelease, true);
 console.log('PostgreSQL OTP rate-limit store contract tests passed');
