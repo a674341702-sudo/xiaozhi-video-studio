@@ -151,14 +151,14 @@ if (!connectionString) {
     assert.equal(rollbackReservation.allowed, true);
     await testPool.query(`
       CREATE FUNCTION xz_test_fail_settlement() RETURNS trigger
-      LANGUAGE plpgsql AS $
+      LANGUAGE plpgsql AS $trigger$
       BEGIN
-        IF NEW.status = 'settled' THEN
-          RAISE EXCEPTION 'intentional integration-test settlement failure';
+        IF NEW.status IN ('settled', 'released') THEN
+          RAISE EXCEPTION 'intentional integration-test finalization failure';
         END IF;
         RETURN NEW;
       END
-      $;
+      $trigger$;
     `);
     await testPool.query(`
       CREATE TRIGGER xz_test_fail_settlement_trigger
@@ -167,7 +167,7 @@ if (!connectionString) {
     `);
     await assert.rejects(
       () => store.settleAtomic({ reservationId: rollbackReservation.reservationId, actualTokens: 180 }),
-      /intentional integration-test settlement failure/
+      /intentional integration-test finalization failure/
     );
     const afterRollbackBucket = await testPool.query(
       'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
@@ -189,6 +189,59 @@ if (!connectionString) {
       await store.settleAtomic({ reservationId: rollbackReservation.reservationId, actualTokens: 180 }),
       { settled: true },
       'reservation should remain safely retryable after transaction rollback'
+    );
+
+    // The release path must also roll back its counter changes if finalization fails.
+    const releaseRollbackPrincipal = 'release-rollback-' + randomBytes(6).toString('hex');
+    const releaseRollbackReservation = await store.reserveAtomic({
+      principalId: releaseRollbackPrincipal,
+      requestId: 'release_rollback_request_01',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 350,
+      limits: { dailyRequests: 10, dailyTokens: 2000 }
+    });
+    assert.equal(releaseRollbackReservation.allowed, true);
+    await testPool.query(`
+      CREATE FUNCTION xz_test_fail_release() RETURNS trigger
+      LANGUAGE plpgsql AS $trigger$
+      BEGIN
+        IF NEW.status = 'released' THEN
+          RAISE EXCEPTION 'intentional integration-test release failure';
+        END IF;
+        RETURN NEW;
+      END
+      $trigger$;
+    `);
+    await testPool.query(`
+      CREATE TRIGGER xz_test_fail_release_trigger
+      BEFORE UPDATE ON xz_ai_quota_reservations
+      FOR EACH ROW EXECUTE FUNCTION xz_test_fail_release()
+    `);
+    await assert.rejects(
+      () => store.releaseAtomic({ reservationId: releaseRollbackReservation.reservationId, reason: 'integration_release_failure' }),
+      /intentional integration-test release failure/
+    );
+    const afterReleaseRollbackBucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [releaseRollbackPrincipal, dayKey]
+    );
+    const afterReleaseRollbackReservation = await testPool.query(
+      'SELECT status, release_reason, finalized_at FROM xz_ai_quota_reservations WHERE id = $1',
+      [releaseRollbackReservation.reservationId]
+    );
+    assert.equal(Number(afterReleaseRollbackBucket.rows[0].request_count), 1);
+    assert.equal(Number(afterReleaseRollbackBucket.rows[0].used_tokens), 0);
+    assert.equal(Number(afterReleaseRollbackBucket.rows[0].pending_tokens), 350, 'failed release must restore pending tokens');
+    assert.equal(afterReleaseRollbackReservation.rows[0].status, 'pending');
+    assert.equal(afterReleaseRollbackReservation.rows[0].release_reason, null);
+    assert.equal(afterReleaseRollbackReservation.rows[0].finalized_at, null);
+    await testPool.query('DROP TRIGGER xz_test_fail_release_trigger ON xz_ai_quota_reservations');
+    await testPool.query('DROP FUNCTION xz_test_fail_release()');
+    assert.deepEqual(
+      await store.releaseAtomic({ reservationId: releaseRollbackReservation.reservationId, reason: 'integration_release_failure' }),
+      { released: true },
+      'reservation should remain safely releasable after transaction rollback'
     );
 
     console.log('Real PostgreSQL quota integration tests passed');
