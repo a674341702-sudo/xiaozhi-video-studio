@@ -24,20 +24,24 @@ export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX
   }
   const chunks = [];
   let bytes = 0;
+  let tooLarge = false;
   try {
     for await (const chunk of request) {
+      if (tooLarge) continue;
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bytes += buffer.length;
       if (bytes > maxBytes) {
-        // Stop parsing immediately; ask Node to discard the remaining incoming bytes.
-        if (typeof request.resume === 'function') request.resume();
-        return fail(413, 'request_body_too_large');
+        // Keep consuming without buffering so the request iterator can finish cleanly.
+        tooLarge = true;
+        chunks.length = 0;
+        continue;
       }
       chunks.push(buffer);
     }
   } catch {
     return fail(400, 'request_body_unreadable');
   }
+  if (tooLarge) return fail(413, 'request_body_too_large');
   let decoded;
   try { decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)); }
   catch { return fail(400, 'invalid_utf8'); }
