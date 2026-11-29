@@ -25,7 +25,7 @@ assert.match(worker, /const offCtx = offscreenCanvas\.getContext\('2d'\);[\s\S]*
   '手机端无法创建 Canvas 2D 上下文时必须给出可理解的错误，而不是继续渲染并崩溃');
 assert.match(worker, /'-t', duration\.toFixed\(3\)/,
   '输出时长必须受时间线总时长约束');
-assert.match(worker, /return \{ blob: createMp4Blob\(mp4Data\), ext: 'mp4' \}/,
+assert.match(worker, /const outputBlob = createMp4Blob\(mp4Data\);[\s\S]*?mp4Data = null;[\s\S]*?return \{ blob: outputBlob, ext: 'mp4' \}/,
   'FFmpeg结果必须包装成MP4 Blob');
 assert.match(worker, /a\.download = filename/,
   '导出文件必须设置可识别的下载文件名');
