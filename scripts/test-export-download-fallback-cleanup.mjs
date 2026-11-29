@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanupExportDownloadFallback } from '../src/export-download-fallback.js';
+import { cleanupExportDownloadFallback, clearExportDownloadFallbackTimer, resetExportDownloadFallback } from '../src/export-download-fallback.js';
 
 function makeElement({ failHidden = false, failHref = false, failDownload = false, failHandler = false } = {}) {
   const calls = [];
@@ -52,4 +52,20 @@ for (const failure of [
 }
 
 cleanupExportDownloadFallback(null);
+
+const timerCalls = [];
+assert.equal(clearExportDownloadFallbackTimer(42, timer => timerCalls.push(timer)), null);
+assert.deepEqual(timerCalls, [42]);
+assert.equal(clearExportDownloadFallbackTimer(null, () => assert.fail('must not clear an absent timer')), null);
+assert.equal(clearExportDownloadFallbackTimer(7, () => { throw new Error('timer API failed'); }), null,
+  'timer cleanup failure must not escape into export recovery');
+
+const staleFallback = makeElement();
+let clearedTimer = null;
+assert.equal(resetExportDownloadFallback(staleFallback.element, 99, timer => { clearedTimer = timer; }), null);
+assert.equal(clearedTimer, 99);
+assert.equal(staleFallback.hidden, true);
+assert.equal(staleFallback.handler, null);
+assert.deepEqual(staleFallback.calls, ['hidden:true', 'remove:href', 'remove:download', 'onclick']);
+
 console.log('Expired mobile download fallback cleanup tests passed.');
