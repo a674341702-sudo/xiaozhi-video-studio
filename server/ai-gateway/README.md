@@ -1,38 +1,32 @@
-# 小智视频 AI 网关（国内地域优先）
+# 小智视频 AI 网关（阿里云百炼）
 
-当前首个真实模型适配器为阿里云百炼北京地域的通义千问文本生成。网关把 API Key 保存在服务端环境变量中；网页只请求同源的 `/api/ai/chat`，不得把密钥写入浏览器、Vite 环境变量或 Git 仓库。
+首个适配器使用百炼 OpenAI 兼容 Chat Completions API。网页不得直接持有百炼 API Key；密钥只允许放在服务端环境变量中。
 
-## 配置
+## 服务端环境变量
 
-在受保护的 Node.js 20+ 服务端设置：
-
-- `DASHSCOPE_API_KEY`：百炼**北京地域** API Key。
+- `DASHSCOPE_API_KEY`：与 Base URL 对应的百炼 API Key。
+- `BAILIAN_BASE_URL`：OpenAI 兼容 Base URL，必须使用 HTTPS，格式为 `https://<API-Host>/compatible-mode/v1`。
+  - 北京按量计费生产环境优先使用业务空间专属 Host：`https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`。
+  - 仅在确认 Key 类型、地域和计费方案匹配时才使用对应 Base URL。Token Plan、Coding Plan 和按量计费 Key 的地址不能混用。
+- `AI_GATEWAY_ACCESS_TOKEN`：网关访问令牌。未配置时，聊天接口关闭。
+- `AI_GATEWAY_HOST`：监听地址，默认 `127.0.0.1`。只有在部署环境已配置访问令牌、网络入口和限流保护后，才可显式设置为外部监听地址。
+- `BAILIAN_ALLOWED_MODELS`：可选，逗号分隔模型白名单；默认只允许 qwen-plus、qwen-turbo、qwen-max、qwen3.8-flash、qwen3.8-max。
 - `PORT`：可选，默认 9000。
 
-运行：
+## 运行
 
 ```bash
 node server/ai-gateway/server.mjs
 ```
 
-健康检查：`GET /api/ai/health`。文本生成：`POST /api/ai/chat`。
+健康检查：`GET /api/ai/health`。文本生成：`POST /api/ai/chat`，请求头必须包含 `Authorization: Bearer <AI_GATEWAY_ACCESS_TOKEN>`。
 
-请求示例：
+## 安全与费用边界
 
-```json
-{
-  "model": "qwen-plus",
-  "messages": [
-    { "role": "system", "content": "你是商家短视频策划助手。" },
-    { "role": "user", "content": "为昆明一家咖啡店写一段15秒短视频口播。" }
-  ]
-}
-```
-
-## 重要边界
-
-- 本网关当前只开放文本生成；配音、图片和视频生成尚未接入，不能显示为已上线。
-- 使用前需要在百炼控制台开通相应模型并核对北京地域 API Key、模型权限、价格和免费额度。调用可能产生费用；未配置密钥时网关拒绝请求，不会自动调用模型。
-- GitHub Pages 是静态托管，不能运行此 Node 服务。需要部署到用户明确选择的中国大陆服务端，并将网页同源 `/api` 路由到网关。
-- 不要把真实密钥提交到 GitHub。部署前应配置请求频率限制、身份验证、额度上限和日志脱敏；当前基础网关不应直接暴露为无认证的公共付费代理。
-- 默认不启用 CORS；建议通过同源反向代理访问。
+- 聊天接口默认关闭：未配置 `AI_GATEWAY_ACCESS_TOKEN` 时返回 503；未通过 Bearer 认证返回 401。
+- 网关内置每 IP 每分钟 10 次的基础内存限流、64 KiB 请求体上限、单次最多 1000 输出 Token 的上限。
+- 多实例部署时还需在 API 网关/WAF/反向代理层配置共享限流、用户身份认证、每日费用/Token预算、告警与日志脱敏；不要把单实例内存限流当作完整的生产级成本控制。
+- 上游错误不向客户端透传原始内容，避免泄露服务商响应细节。
+- 任何模型调用都可能产生费用。当前百炼账号显示免费额度为 0，因此不要配置真实 API Key 或开放外部调用，除非用户明确确认费用方案。
+- GitHub Pages 是静态托管，不能运行 Node 服务。部署需要单独的服务端；当前不要求购买域名或服务器。
+- 本网关目前只支持文本生成；中文配音、图片生成、视频生成尚未接入。
