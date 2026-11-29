@@ -1,4 +1,5 @@
 import { getSubtitlePositionLayout } from './text-layout.js';
+import { createTranscriptionCancellation } from './transcription-cancellation.js';
 import { applySubtitleTimeOffset, prepareSubtitleImportSegments } from './subtitle-import-rules.js';
 /**
  * 小智中文自动字幕实验室
@@ -54,7 +55,7 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
         <label>选择视频 / 音频文件<input id="xzs-file" type="file" accept="video/*,audio/*"></label>
         <label>识别模型<select id="xzs-model"><option value="whisper-tiny">轻量模型 · 约120MB（手机先试这个）</option><option value="whisper-base">基础模型 · 约206MB（更占内存）</option></select></label>
         <p class="xzs-note">首次使用需要联网下载识别程序和模型；国内网络可能无法稳定连接模型源。建议先用短音频测试，避免手机内存不足。</p>
-        <div class="xzs-actions"><button id="xzs-start" class="xzs-primary" type="button">开始识别中文</button></div>
+        <div class="xzs-actions"><button id="xzs-start" class="xzs-primary" type="button">开始识别中文</button><button id="xzs-cancel" class="xzs-secondary" type="button" disabled>取消识别</button></div>
         <div class="xzs-status" id="xzs-status" role="status">等待选择素材。识别结果需要人工校对，尤其是店名、价格和地址。</div>
         <div class="xzs-progress"><span id="xzs-progress"></span></div>
       </div>
@@ -84,6 +85,7 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
   document.body.appendChild(modal);
 
   const $ = (id) => { const element = modal.querySelector('#' + id); if (!element) throw new Error('字幕实验室缺少页面元素 #' + id); return element; };
+  const cancellation = createTranscriptionCancellation();
   const state = { segments: [], busy: false, transcriber: null };
 
   const fmt = (seconds) => {
@@ -182,6 +184,13 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
   };
 
   const close = () => modal.classList.remove('open');
+  $('xzs-cancel').addEventListener('click', () => {
+    if (!state.busy) return;
+    cancellation.cancel();
+    try { state.transcriber?.dispose(); } catch (_) {}
+    setStatus('正在取消识别并释放模型资源……');
+    $('xzs-cancel').disabled = true;
+  });
   launcher.addEventListener('click', () => modal.classList.add('open'));
   $('xzs-close').addEventListener('click', close);
   modal.addEventListener('click', (event) => { if (event.target === modal && !state.busy) close(); });
@@ -198,16 +207,28 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
     }
     if (state.busy) return;
     state.busy = true;
+    cancellation.reset();
     state.segments = [];
     render();
     $('xzs-start').disabled = true;
+    $('xzs-cancel').disabled = false;
     setStatus('正在加载浏览器语音识别组件……首次使用可能需要等待网络下载。', 0);
     try {
       const moduleUrl = 'https://esm.sh/browser-whisper@2.0.0?bundle';
       const { BrowserWhisper } = await import(/* @vite-ignore */ moduleUrl);
+      if (cancellation.isCancelled()) {
+        setStatus('识别已取消。');
+        return;
+      }
       const model = $('xzs-model').value;
       const whisper = new BrowserWhisper({ model, language: 'zh' });
       state.transcriber = whisper;
+      if (cancellation.isCancelled()) {
+        whisper.dispose();
+        state.transcriber = null;
+        setStatus('识别已取消。');
+        return;
+      }
       setStatus('识别引擎已启动，正在读取素材……', 0.03);
       const stream = whisper.transcribe(file, {
         language: 'zh',
@@ -217,6 +238,7 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
         }
       });
       for await (const segment of stream) {
+        if (cancellation.isCancelled()) break;
         const text = String(segment.text || '').trim();
         if (text) {
           if (state.segments.length >= 500) {
@@ -229,7 +251,9 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
           render();
         }
       }
-      if (!state.segments.length) {
+      if (cancellation.isCancelled()) {
+        setStatus('识别已取消，已停止继续处理。', 0);
+      } else if (!state.segments.length) {
         setStatus('没有识别到语音。请确认素材中有人声，并尝试更清晰、较短的音频。', 0);
       } else {
         setStatus(`识别完成，共得到 ${state.segments.length} 条字幕。请校对专有名词、价格和地址，再导入时间线。`, 1);
@@ -251,6 +275,7 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
     } finally {
       state.busy = false;
       $('xzs-start').disabled = false;
+      $('xzs-cancel').disabled = true;
     }
   });
 
