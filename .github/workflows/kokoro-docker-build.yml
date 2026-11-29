@@ -36,7 +36,7 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Start service
         run: |
-          docker run -d --name xiaozhi-tts-smoke -p 7860:7860 xiaozhi-tts:ci
+          docker run -d --name xiaozhi-tts-smoke -e XIAOZHI_TTS_RATE_LIMIT=20 -p 7860:7860 xiaozhi-tts:ci
           cleanup() {
             docker logs xiaozhi-tts-smoke 2>&1 | tail -n 120 || true
             docker rm -f xiaozhi-tts-smoke >/dev/null 2>&1 || true
@@ -57,7 +57,7 @@ jobs:
           fi
           for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_f_sweet xiaozhi_zh_f_mature xiaozhi_zh_f_lively xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep xiaozhi_zh_m_natural; do
             echo "Generating real Chinese voice: $voice"
-            curl --fail --silent --show-error --max-time 120 \
+            curl --fail --silent --show-error --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
               -H "Content-Type: application/json" -H "Accept: audio/wav" \
               -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
               "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
@@ -81,4 +81,5 @@ jobs:
           assert rms > 32 and peak > 300, "audio is silent"
           print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
           PY
+            sleep 3
           done
