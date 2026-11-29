@@ -29,6 +29,7 @@ import { revokeProxy } from './proxy.js';
 import { createMediaUrlRegistry } from './media-url-registry.js';
 import { cleanupRestoredMediaElement } from './restored-media-cleanup.js';
 import { createProjectRestoreGeneration } from './project-restore-generation.js';
+import { ownsActiveProjectPointer } from './project-save-ownership.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
@@ -1052,8 +1053,12 @@ function saveCurrentProjectLocally() {
         targetProjectName
       );
       const result = await saveLocalProject(snapshot.project, snapshot.media, targetProjectId, {
-        shouldSetActive: () => targetProjectId === activeProjectId &&
-          projectRestoreGeneration.isCurrent(targetRestoreToken)
+        shouldSetActive: () => ownsActiveProjectPointer({
+          targetProjectId,
+          activeProjectId,
+          targetGeneration: targetRestoreToken,
+          currentGeneration: projectRestoreGeneration.capture()
+        })
       });
       if (targetProjectId === activeProjectId && projectRestoreGeneration.isCurrent(targetRestoreToken)) {
         const time = new Date(result.savedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -1335,7 +1340,12 @@ async function importProjectBundleFile(file) {
     const id = createLocalProjectId();
     const savedAt = Date.now();
     await saveLocalProject(result.project, result.media, id, {
-      shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
+      shouldSetActive: () => ownsActiveProjectPointer({
+        targetProjectId: id,
+        activeProjectId: activeProjectId === id ? id : null,
+        targetGeneration: restoreToken,
+        currentGeneration: projectRestoreGeneration.capture()
+      })
     });
     if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false, restoreToken);
