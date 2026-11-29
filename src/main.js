@@ -24,7 +24,7 @@ import { createProjectBundle, readProjectBundle } from './project-bundle.js';
 import { sanitizeProjectDocument, MAX_PROJECT_DOCUMENT_BYTES } from './project-validation.js';
 import { createSerialTaskQueue } from './serial-task-queue.js';
 import { shouldWarnBeforeProjectExit } from './local-save-guard.js';
-import { getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
+import { getLocalStorageCapacityWarning, getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
 import { revokeProxy } from './proxy.js';
 import { createMediaUrlRegistry } from './media-url-registry.js';
 import { cleanupRestoredMediaElement } from './restored-media-cleanup.js';
@@ -1340,6 +1340,10 @@ async function importProjectBundleFile(file) {
     result.project = sanitizeProjectDocument(result.project);
     const projectName = result.project.name || file.name.replace(/\.(xzproj|zip)$/i, '') || '导入的商家项目';
     result.project.name = projectName;
+    const mediaBytes = result.media.reduce((total, item) => total + Math.max(0, Number(item.blob?.size) || 0), 0);
+    const capacityWarning = await getLocalStorageCapacityWarning(mediaBytes);
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+    if (capacityWarning && !window.confirm(capacityWarning + '\n\n仍要继续导入吗？')) return;
     const currentSaved = await flushCurrentProjectLocally();
     if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!currentSaved && composition.clips.length > 0) {
