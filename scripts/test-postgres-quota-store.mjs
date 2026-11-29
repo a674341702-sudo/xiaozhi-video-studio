@@ -98,7 +98,7 @@ await assert.rejects(() => createPostgresQuotaStore(failedPool).reserveAtomic({
 assert.equal(failedPool.calls.at(-1).sql, 'ROLLBACK');
 assert.equal(failedPool.released, 1);
 
-const invalidLimitsPool = makePool(() => ({ rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] }));
+const invalidLimitsPool = makePool((sql) => sql.startsWith('SELECT request_count') ? ({ rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] }) : ({ rows: [] }));
 await assert.rejects(() => createPostgresQuotaStore(invalidLimitsPool).reserveAtomic({
   principalId: 'merchant-1', requestId: 'request_000000000003', dayKey: '2026-11-29',
   model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 0 }
