@@ -1035,6 +1035,7 @@ function saveCurrentProjectLocally() {
   const targetComposition = composition;
   const targetProjectId = activeProjectId;
   const targetProjectName = activeProjectName;
+  const targetRestoreToken = projectRestoreGeneration.capture();
 
   localAutosavePendingCount += 1;
   return enqueueLocalSave(async () => {
@@ -1050,8 +1051,11 @@ function saveCurrentProjectLocally() {
         targetProjectId,
         targetProjectName
       );
-      const result = await saveLocalProject(snapshot.project, snapshot.media, targetProjectId);
-      if (targetProjectId === activeProjectId) {
+      const result = await saveLocalProject(snapshot.project, snapshot.media, targetProjectId, {
+        shouldSetActive: () => targetProjectId === activeProjectId &&
+          projectRestoreGeneration.isCurrent(targetRestoreToken)
+      });
+      if (targetProjectId === activeProjectId && projectRestoreGeneration.isCurrent(targetRestoreToken)) {
         const time = new Date(result.savedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         setLocalSaveStatus('本机已保存 ' + time, 'saved');
         localAutosaveErrorShown = false;
@@ -1059,7 +1063,7 @@ function saveCurrentProjectLocally() {
       return true;
     } catch (error) {
       console.warn('[小智本机自动保存]', error);
-      if (targetProjectId === activeProjectId) {
+      if (targetProjectId === activeProjectId && projectRestoreGeneration.isCurrent(targetRestoreToken)) {
         setLocalSaveStatus('本机保存失败', 'error');
         if (!localAutosaveErrorShown) {
           const diagnostic = await getLocalStorageFailureMessage(error);
@@ -1330,7 +1334,9 @@ async function importProjectBundleFile(file) {
     }
     const id = createLocalProjectId();
     const savedAt = Date.now();
-    await saveLocalProject(result.project, result.media, id);
+    await saveLocalProject(result.project, result.media, id, {
+      shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
     if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false, restoreToken);
     document.getElementById('project-library')?.setAttribute('hidden', '');
