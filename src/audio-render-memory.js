@@ -12,3 +12,19 @@ export function getAudioRenderMemoryEstimate(duration, sampleRate = 48000, chann
   }
   return bytes;
 }
+
+
+/**
+ * Estimate peak retained audio memory during export: the float32 offline mix
+ * remains alive while its 16-bit WAV copy is assembled.
+ */
+export function getAudioExportPeakMemoryEstimate(duration, sampleRate = 48000, channels = 2) {
+  const renderBytes = getAudioRenderMemoryEstimate(duration, sampleRate, channels);
+  const frames = Math.ceil(duration * sampleRate);
+  const wavBytes = 44 + frames * channels * 2;
+  const total = renderBytes + wavBytes;
+  if (!Number.isSafeInteger(wavBytes) || !Number.isSafeInteger(total)) {
+    throw new Error('音频导出副本过大，无法安全分配手机内存，请缩短视频或分段导出。');
+  }
+  return total;
+}
