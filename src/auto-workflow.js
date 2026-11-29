@@ -863,6 +863,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const dims = { '9:16':[720,1280], '4:5':[720,900], '1:1':[720,720], '16:9':[1280,720] }[ratio];
     const targetSeconds = Number(profile.length) || 30;
     const perShot = Math.max(2.5, targetSeconds / files.length);
+    const productionRequestVersion = productionGeneration;
     let remoteProductionPlan = null;
     if (isRemoteTtsConfigured()) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
@@ -888,7 +889,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         });
         assertGenerationCurrent();
       } catch (planError) {
-        if (generationVersion !== productionGeneration) throw planError;
+        if (productionRequestVersion !== productionGeneration) throw planError;
         console.warn('[小智商家生产计划] 远程计划暂不可用，回退本地规则：', planError);
         setStatus('统一制作计划服务暂不可用，正在使用本地规则继续制作：' + (planError?.message || '未知错误'));
       }
