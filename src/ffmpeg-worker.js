@@ -10,6 +10,7 @@ import { evaluateKeyframes } from './keyframes.js';
 import { appendBoundedExportLog } from './export-log-buffer.js';
 import { captureCanvasBlob } from './abortable-canvas-blob.js';
 import { waitForSharedTask } from './wait-for-shared-task.js';
+import { createAbortableSerialTaskQueue } from './abortable-serial-task-queue.js';
 import { getExportableVideoClips } from './export-video-clips.js';
 import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
@@ -24,6 +25,7 @@ import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget, getDecodedA
 let ffmpeg = null;
 let ffmpegLoaded = false;
 let ffmpegLoadPromise = null;
+const enqueueFFmpegExport = createAbortableSerialTaskQueue();
 
 /** Preserve cancellation semantics across nested audio/export error handlers. */
 export function rethrowExportAbort(error) {
@@ -521,7 +523,7 @@ export function validateCompositionMedia(composition) {
 /**
  * High quality offline frame export with audio mixing and FFmpeg MP4 encoding.
  */
-export async function exportComposition(composition, canvasPreview, onProgress, abortSignal, options = {}) {
+async function exportCompositionInternal(composition, canvasPreview, onProgress, abortSignal, options = {}) {
   const duration = composition?.duration;
   if (!Number.isFinite(duration) || duration <= 0) {
     throw new Error('时间线总时长无效或为空，请检查素材时长后重试。');
@@ -802,6 +804,19 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       offscreenCanvas = null;
     }
   }
+}
+
+
+/**
+ * FFmpeg's virtual filesystem and worker are shared resources. Keep the entire
+ * export lifecycle (including load, render, exec, readback and cleanup) serial.
+ * A caller cancelled while queued exits without touching the active export.
+ */
+export function exportComposition(composition, canvasPreview, onProgress, abortSignal, options = {}) {
+  return enqueueFFmpegExport(
+    () => exportCompositionInternal(composition, canvasPreview, onProgress, abortSignal, options),
+    abortSignal
+  );
 }
 
 /** Create the output Blob directly from FFmpeg's byte view without an extra full-size slice copy. */
