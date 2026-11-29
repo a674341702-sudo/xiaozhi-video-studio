@@ -55,7 +55,7 @@ jobs:
             echo "TTS service did not become ready with four voices" >&2
             exit 1
           fi
-          for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_m_steady xiaozhi_zh_m_bright; do
+          for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_f_sweet xiaozhi_zh_f_mature xiaozhi_zh_f_lively xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep xiaozhi_zh_m_natural; do
             echo "Generating real Chinese voice: $voice"
             curl --fail --silent --show-error --max-time 120 \
               -H "Content-Type: application/json" -H "Accept: audio/wav" \
