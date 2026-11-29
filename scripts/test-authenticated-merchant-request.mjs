@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { createMerchantSession } from '../server/ai-gateway/session-auth.mjs';
+import { runAuthenticatedMerchantAiRequest } from '../server/ai-gateway/authenticated-merchant-request.mjs';
+
+const secret = randomBytes(32).toString('hex');
+const issued = createMerchantSession({ principalId: 'verified-merchant-7', secret, nowSeconds: 1_800_000_000 });
+const calls = [];
+const store = {
+  async reserveAtomic(input) {
+    calls.push(['reserve', input]);
+    return { allowed: true, requestId: input.requestId, reservationId: 'reservation-1' };
+  },
+  async settleAtomic(input) { calls.push(['settle', input]); return { settled: true }; },
+  async releaseAtomic(input) { calls.push(['release', input]); return { released: true }; }
+};
+const common = {
+  cookieHeader: issued.cookie,
+  csrfToken: issued.csrfToken,
+  sessionOptions: { secret, nowSeconds: 1_800_000_000 },
+  quotaStore: store,
+  requestId: 'request_000000000001',
+  dayKey: '2026-11-29',
+  model: 'qwen3.7-plus',
+  maxTokens: 500,
+  limits: { allowedModels: ['qwen3.7-plus'], maxTokensPerRequest: 1000, dailyRequests: 20, dailyTokens: 12000 },
+  callProvider: async () => ({ usage: { total_tokens: 100 } }),
+  getActualTokens: (result) => result.usage.total_tokens
+};
+{
+  const result = await runAuthenticatedMerchantAiRequest({ ...common, principalId: 'attacker-controlled-id' });
+  assert.equal(result.success, true);
+  assert.equal(result.principalId, 'verified-merchant-7');
+  assert.equal(calls[0][1].principalId, 'verified-merchant-7', 'quota principal must come from signed session only');
+}
+{
+  calls.length = 0;
+  const result = await runAuthenticatedMerchantAiRequest({ ...common, csrfToken: 'wrong' });
+  assert.equal(result.statusCode, 401);
+  assert.equal(calls.length, 0, 'unauthenticated request must not touch quota store or provider');
+}
+{
+  calls.length = 0;
+  const result = await runAuthenticatedMerchantAiRequest({ ...common, cookieHeader: '' });
+  assert.equal(result.statusCode, 401);
+  assert.equal(calls.length, 0);
+}
+console.log('Authenticated merchant quota request tests passed');
