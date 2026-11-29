@@ -59,6 +59,14 @@ try {
   assert.equal(invalidBrief.status, 400);
   assert.equal(upstreamCalls, 1);
 
+  const malformedBrief = await nativeFetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ brief: { name: { unexpected: true }, industry: '咖啡店' } })
+  });
+  assert.equal(malformedBrief.status, 400);
+  assert.equal(upstreamCalls, 1);
+
   upstreamContent = 'not-json';
   const invalidModelOutput = await nativeFetch(endpoint, {
     method: 'POST',
