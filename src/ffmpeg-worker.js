@@ -19,6 +19,7 @@ import { assertFrameMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
+import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget } from './audio-decode-memory.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -194,7 +195,7 @@ export function getAudioClipPlaybackRange(clip, decodedDuration, compositionDura
 /**
  * Renders a mixed AudioBuffer for all audio/video clips in the composition.
  */
-async function renderMixedAudio(composition, onProgress, abortSignal) {
+async function renderMixedAudio(composition, onProgress, abortSignal, maxDecodedAudioBytes) {
   const sampleRate = 48000;
   const duration = composition.duration;
   const channels = 2;
@@ -219,6 +220,7 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
   const masterBus = createAudioMasterBus(offlineCtx);
 
   let decodedCount = 0;
+  let decodedAudioBytes = 0;
   const audioNodes = [];
   try {
   for (let i = 0; i < audioClips.length; i++) {
@@ -238,6 +240,11 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
       arrayBuffer = null;
       if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
       if (!decoded) continue;
+
+      // Decoded source AudioBuffers remain resident until OfflineAudioContext finishes.
+      // Bound their aggregate separately so many compressed tracks cannot exhaust phone RAM.
+      const decodedBytes = getDecodedAudioMemoryBytes(decoded);
+      decodedAudioBytes = assertDecodedAudioMemoryBudget(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes);
 
       const playback = getAudioClipPlaybackRange(clip, decoded.duration, duration);
       if (!playback) continue;
@@ -547,7 +554,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     try {
       audioBuffer = await renderMixedAudio(composition, (pct) => {
         if (onProgress) onProgress(5 + Math.round(pct * 0.15), 'Rendering mixed audio');
-      }, abortSignal);
+      }, abortSignal, Math.max(1, Math.floor(maxFrameBytes * 0.5)));
     } catch (audioErr) {
       // Cancellation is a control-flow outcome, not an audio failure.
       rethrowExportAbort(audioErr);
