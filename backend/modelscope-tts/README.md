@@ -21,6 +21,7 @@
 - 量化模型：ModelScope 公共仓库 `leemysw/yovoice-model` 中提供 `kokoro-1.1-zh-q8`，GGUF 文件约 255 MB，标注为从原始 Apache-2.0 模型转换。
 - 该 GGUF 包含 100 个中文音色和 3 个英文音色，且内置中文词级发音表，推理阶段不依赖 Python 中文 G2P 预处理。
 - 推理引擎候选：`audio.cpp` C++ CPU runtime；开源服务端项目 yovoice（Apache-2.0）提供 `yovoice serve` HTTP API 和 Bearer Token 认证。需要先核实 Linux 容器依赖、运行时体积、API 适配和真实 CPU 速度。
+- 集成注意：yovoice API 文档明确说明浏览器跨域调用不受支持，且同一时间只允许一个上传或生成任务、没有内置任务队列。因此正式接入不能让网页直接跨域请求 yovoice；需要在同一容器中增加受控 FastAPI 代理，完成鉴权、排队/限流和 WAV 转发。
 - GGUF 包内还带有 eSpeak NG 数据（GPL-3.0-or-later）、Misaki（Apache-2.0）、jieba（MIT）、pypinyin（MIT）等资源；发布时必须保留各自许可证和 NOTICE，不能只看主模型 Apache-2.0。
 - 仍需实际试听并筛选 8–10 个音色，测试餐饮、酒店、民宿等商家文案中的数字、地址、菜名和中英混读。
 
