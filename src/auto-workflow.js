@@ -144,7 +144,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <h3>03 · 生成宣传文案与镜头安排</h3>
         <label class="xzw-field"><span>配音稿（可修改；可复制或用于录音）</span><textarea id="xzw-narration" placeholder="先点击“生成宣传文案”，再按商家实际情况修改旁白。"></textarea></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-make-script" type="button">✦ 生成宣传文案</button><button class="xzw-secondary" id="xzw-copy-script" type="button">复制配音稿</button></div>
-        <p class="xzw-note">配音稿可点击“复制配音稿”保存。统一中文 AI 人声服务部署并配置后，系统会自动生成旁白；也可选用手机录音作为备用。</p>
+        <p class="xzw-note">配音稿可点击“复制配音稿”保存。统一中文人声服务部署并配置后，系统会自动生成旁白；也可选用手机录音作为备用。</p>
         <label class="xzw-field"><span>画面字幕（每行一句；可单独修改）</span><textarea id="xzw-captions" placeholder="点击生成宣传文案后会自动填入，可按镜头逐句修改。"></textarea></label>
         <div class="xzw-grid">
           <label class="xzw-field"><span>视频画幅</span><select id="xzw-ratio"><option value="9:16">9:16 竖屏（抖音）</option><option value="4:5">4:5（小红书）</option><option value="1:1">1:1 方形</option><option value="16:9">16:9 横屏</option></select></label>
@@ -160,7 +160,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="xiaozhi_zh_f_warm" selected>温柔女声（默认）</option><option value="xiaozhi_zh_f_clear">清晰女声</option><option value="xiaozhi_zh_m_steady">沉稳男声</option><option value="xiaozhi_zh_m_bright">阳光男声</option></select></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
         <div id="xzw-ai-voice-preview-player"></div>
-        <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。正式接入后，试听会调用统一中文 AI 服务并生成可用于成片的 WAV；商家手机不下载模型。当前接入目标为 Kokoro 中文预设音色；只有后端模型就绪并返回音色目录后，试听与生成才可用。</p>
+        <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。试听会调用统一中文人声服务并生成可用于成片的 WAV；商家手机不下载模型。当前使用在线中文神经语音引擎，提供温柔女声、清晰女声、沉稳男声、阳光男声四种音色；实际可用性以真实语音生成测试为准。</p>
         <label class="xzw-field"><span>背景音乐（默认智能匹配商家行业）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
