@@ -1132,7 +1132,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         // duration. The workflow has its own sequential shot schedule, so restore the
         // requested cursor before applying the shorter shot duration.
         clip.startTime = cursor;
-        const shotDuration = getMerchantShotDuration({ plannedDuration: perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
+        const shotDuration = getMerchantShotDuration({ plannedDuration: Number(assignedShot?.durationSeconds) || perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
         if (!shotDuration) throw new Error('视频“' + file.name + '”的有效时长无法识别，请换一个正常的视频文件');
         clip.duration = shotDuration;
         clip.trimEnd = (clip.trimStart || 0) + shotDuration;
