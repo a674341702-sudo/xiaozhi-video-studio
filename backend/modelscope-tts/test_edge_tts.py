@@ -24,7 +24,7 @@ class FakeEdgeTTS:
 
 
 class EdgeTtsTests(unittest.TestCase):
-    def test_four_chinese_voice_profiles_are_present(self):
+    def test_ten_chinese_voice_profiles_are_present(self):
         self.assertEqual(len(app.EDGE_VOICES), 10)
         expected = {
             "xiaozhi_zh_f_warm": "zh-CN-XiaoxiaoNeural",
@@ -53,6 +53,11 @@ class EdgeTtsTests(unittest.TestCase):
         audio, rate = sf.read(io.BytesIO(result), dtype="float32")
         self.assertEqual(rate, 24000)
         self.assertGreater(float(np.max(np.abs(audio))), 0.01)
+        # A WAV written to a non-seekable pipe can contain a 0xFFFFFFFF
+        # placeholder size and appear to last many hours. Require a real
+        # duration close to the one-second fixture.
+        self.assertGreaterEqual(len(audio), 24000)
+        self.assertLess(len(audio) / rate, 2.0)
 
 
 if __name__ == "__main__":
