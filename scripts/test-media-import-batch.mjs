@@ -10,17 +10,16 @@ const results = await importMediaBatch(
   async file => {
     attempted.push(file.name);
     if (file.name === 'broken.jpg') throw new Error('decode failed');
-    return file.name;
   },
   (error, file) => errors.push({ message: error.message, name: file.name })
 );
 assert.deepEqual(attempted, ['good-1.jpg', 'broken.jpg', 'good-2.jpg']);
-assert.deepEqual(results.map(item => item.status), ['fulfilled', 'rejected', 'fulfilled']);
+assert.deepEqual(results, { imported: 2, failed: 1, skipped: 0 });
 assert.deepEqual(errors, [{ message: 'decode failed', name: 'broken.jpg' }]);
 
 let current = true;
 const stopped = [];
-await importMediaBatch(
+const stopSummary = await importMediaBatch(
   files,
   () => current,
   async file => {
@@ -28,16 +27,15 @@ await importMediaBatch(
     current = false;
   }
 );
-assert.deepEqual(stopped, ['good-1.jpg'], 'stale batches must stop before the next file');
+assert.deepEqual(stopped, ['good-1.jpg']);
+assert.deepEqual(stopSummary, { imported: 1, failed: 0, skipped: 2 });
 
-const reportingFailure = [];
 const continued = await importMediaBatch(
   files.slice(0, 2),
   () => true,
-  async file => { if (file.name === 'good-1.jpg') throw new Error('failed'); return 'ok'; },
+  async file => { if (file.name === 'good-1.jpg') throw new Error('failed'); },
   () => { throw new Error('reporter failed'); }
 );
-reportingFailure.push(...continued.map(item => item.status));
-assert.deepEqual(reportingFailure, ['rejected', 'fulfilled'], 'error reporting must not break batch isolation');
+assert.deepEqual(continued, { imported: 1, failed: 1, skipped: 0 }, 'error reporting must not break batch isolation');
 
 console.log('Media import batch isolation tests passed.');
