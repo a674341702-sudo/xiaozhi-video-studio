@@ -97,6 +97,57 @@
     .xh-foot{margin:22px 4px 8px;color:#8793a5;font-size:11px;line-height:1.7;text-align:center}
     @media(min-width:700px){#xiaozhi-home{padding:28px 24px 48px}.xh-wrap{max-width:760px}.xh-case-art{height:130px}}
     @media(max-width:380px){.xh-case-art{height:88px}.xh-case-copy{padding:10px}.xh-case-copy strong{font-size:13px}}
+  
+    /* Phone-first home: prioritize one clear action and thumb-friendly controls. */
+    @media(max-width:600px){
+      #xiaozhi-home{
+        min-height:100svh;
+        padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+        background:#f5f7fb;
+      }
+      .xh-wrap{max-width:480px}
+      .xh-top{margin:0 2px 14px;gap:8px}
+      .xh-brand{font-size:21px}
+      .xh-tag{font-size:10px;padding:6px 9px}
+      .xh-hero{padding:19px 18px;border-radius:18px;box-shadow:none}
+      .xh-hero h1{font-size:23px;line-height:1.28;margin-bottom:6px}
+      .xh-hero p{font-size:13px;line-height:1.55}
+      .xh-section-head{margin:20px 2px 9px}
+      .xh-section-title{font-size:16px}
+      .xh-section-note{font-size:10px}
+      .xh-card{min-height:70px;padding:12px;border-radius:15px;gap:11px;margin-bottom:8px}
+      .xh-card.primary{min-height:82px;background:#fff;border:1px solid #d9e7fa;box-shadow:0 5px 18px #245b9910}
+      .xh-icon{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:21px}
+      .xh-card strong{font-size:14px;margin-bottom:3px}
+      .xh-card small{font-size:11px;line-height:1.4}
+      .xh-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .xh-grid .xh-card{min-height:86px;padding:11px 10px;gap:8px;align-items:center}
+      .xh-grid .xh-icon{width:34px;height:34px;flex-basis:34px;font-size:17px;border-radius:11px}
+      .xh-grid .xh-card strong{font-size:13px}
+      .xh-grid .xh-card small{font-size:10px;line-height:1.35}
+      .xh-arrow{font-size:20px}
+      .xh-link-panel{padding:13px;border-radius:14px}
+      .xh-link-panel p{font-size:11px}
+      .xh-link-input,.xh-link-notes{font-size:13px}
+      .xh-link-submit{min-height:46px}
+      .xh-case-grid{gap:8px}
+      .xh-case-art{height:82px;padding:9px;font-size:23px}
+      .xh-case-copy{padding:9px}
+      .xh-case-copy strong{font-size:12px}
+      .xh-case-copy small{font-size:10px}
+      .xh-case-use{font-size:11px;margin-top:7px}
+      .xh-foot{margin:17px 3px 5px;font-size:10px}
+    }
+    @media(max-width:360px){
+      #xiaozhi-home{padding-left:11px;padding-right:11px}
+      .xh-brand{font-size:19px}
+      .xh-hero{padding:16px}
+      .xh-hero h1{font-size:21px}
+      .xh-grid{gap:7px}
+      .xh-grid .xh-card{padding:9px 8px}
+      .xh-grid .xh-card small{font-size:9px}
+    }
+
   </style>
   <section id="xiaozhi-home" aria-label="小智视频主页">
     <div class="xh-wrap">
