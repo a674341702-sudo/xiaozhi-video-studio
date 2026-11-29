@@ -22,6 +22,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY merchant_pipeline.py .
 COPY start.sh .
 COPY vendor/hojo/ /opt/hojo/Hojo-TTS-Light-40M/
 RUN chmod +x /app/start.sh
