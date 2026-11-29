@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createMerchantSession } from './session-auth.mjs';
 
 function normalizeMainlandPhone(value) {
@@ -16,6 +17,10 @@ export async function authenticateMerchantWithOtp({
   code,
   challengeId,
   identityProvider,
+  rateLimitStore,
+  rateLimitSecret,
+  clientIp,
+  nowSeconds = Math.floor(Date.now() / 1000),
   sessionOptions
 } = {}) {
   const normalizedPhone = normalizeMainlandPhone(phone);
@@ -25,6 +30,26 @@ export async function authenticateMerchantWithOtp({
   }
   if (!identityProvider || typeof identityProvider.verifyOtp !== 'function') {
     return { success: false, statusCode: 503, reason: 'identity_provider_unavailable' };
+  }
+  if (!rateLimitStore || typeof rateLimitStore.consumeAttemptAtomic !== 'function' ||
+      typeof rateLimitSecret !== 'string' || Buffer.byteLength(rateLimitSecret) < 32) {
+    return { success: false, statusCode: 503, reason: 'otp_rate_limit_unavailable' };
+  }
+
+  const phoneKey = createHmac('sha256', rateLimitSecret).update(normalizedPhone).digest('hex');
+  const ipKey = typeof clientIp === 'string' && clientIp.length <= 64
+    ? createHmac('sha256', rateLimitSecret).update(clientIp).digest('hex')
+    : null;
+  let attempt;
+  try {
+    attempt = await rateLimitStore.consumeAttemptAtomic({
+      phoneKey, challengeId, ipKey, nowSeconds
+    });
+  } catch {
+    return { success: false, statusCode: 503, reason: 'otp_rate_limit_unavailable' };
+  }
+  if (!attempt || attempt.allowed !== true) {
+    return { success: false, statusCode: 429, reason: 'otp_attempt_rate_limited' };
   }
 
   let identity;
