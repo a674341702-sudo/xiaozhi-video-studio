@@ -275,6 +275,9 @@ async function renderMixedAudio(composition, onProgress, abortSignal, maxDecoded
       rethrowExportAbort(err);
       const label = clip.name || '未命名音频';
       throw new Error(`音频“${label}”读取或解码失败：${err?.message || '格式不受支持'}。请尝试转换为 MP3 或 WAV 后重新导入。`);
+    } finally {
+      // Drop the original file bytes even when decoding or cancellation fails.
+      arrayBuffer = null;
     }
   }
 
