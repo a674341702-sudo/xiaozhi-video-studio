@@ -611,11 +611,10 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     });
     let decodedAudioMemoryBudget = 0;
     if (mayRenderAudio) {
-      const estimatedAudioBytes = getAudioRenderMemoryEstimate(duration);
       const estimatedAudioPeakBytes = getAudioExportPeakMemoryEstimate(duration);
       assertFrameMemoryBudget(0, estimatedAudioPeakBytes, maxFrameBytes);
-      // Reserve the OfflineAudioContext output first; decoded source buffers
-      // must fit in the remaining share of this same audio memory budget.
+      // Reserve the full render + WAV handoff peak before retaining decoded
+      // source buffers, so later conversion copies cannot exceed this budget.
       decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioPeakBytes);
     }
 
