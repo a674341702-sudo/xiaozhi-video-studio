@@ -23,6 +23,14 @@ assert.equal(oversizedBodyDrained, true, 'oversized declared bodies must be drai
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json', 'content-length': 'bad' }, ['{}']))).statusCode, 400);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[' + 'x'.repeat(9000) + ']']))).statusCode, 413);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[]']))).error, 'json_object_required');
+let streamedOversizeDrained = false;
+const streamedOversized = {
+  headers: { 'content-type': 'application/json' },
+  resume() { streamedOversizeDrained = true; },
+  async *[Symbol.asyncIterator]() { yield '{}'; yield ' '; yield 'more'; }
+};
+assert.equal((await readMerchantAuthJsonBody(streamedOversized, { maxBytes: 2 })).statusCode, 413);
+assert.equal(streamedOversizeDrained, true, 'streamed oversized bodies must request draining');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{bad']))).error, 'invalid_json');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, [Buffer.from([0xc3, 0x28])]))).error, 'invalid_utf8');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['"scalar"']))).error, 'json_object_required');
