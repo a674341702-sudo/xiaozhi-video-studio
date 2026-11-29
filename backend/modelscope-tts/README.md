@@ -62,31 +62,44 @@ POST /v1/tts，Content-Type: application/json
 - 尚未完成大陆网络、真人试听、8–10 音色筛选和手机 MP4 音轨验收。
 - PR 不可标记为 AI 配音已上线；不满足正式验收条件前不合并。
 
-## 新增候选评估：MOSS-TTS-Nano ONNX（优先验证）
+## 新增候选评估：MOSS-TTS-Nano ONNX（第一版四音色候选）
 
-2026-11-29 进一步核对官方仓库后，新增 MOSS-TTS-Nano 作为当前优先实测候选；这只是候选排序，不代表已经集成或上线。
+2026-11-29 核对官方仓库源码、入口和模型卡后，MOSS-TTS-Nano 仍是优先验证候选，但还没有接入或部署。
 
-官方资料确认：
-- MOSS-TTS-Nano 支持中文、多语种和参考音频 voice cloning；克隆流程可用短参考录音，不要求为每种声音重新微调。
-- 官方提供独立 ONNX CPU 推理路径，推理时无需 PyTorch；模型仓库说明可在 CPU 上运行，并提供流式解码。
-- ONNX 推理需要两组模型资源：`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` 与配套的 `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`，不能只下载其中一个。
-- ONNX TTS 模型卡标注 Apache-2.0；但官方 GitHub README 的 License 段落明确提示：根目录 LICENSE 文件发布前，仓库代码暂按未获授权处理。因此不能把整个官方代码仓库直接认定为 Apache-2.0，也不能在未核对根目录 LICENSE、模型卡和依赖许可前打包分发。
-- 官方资料报告单核/四核 CPU 的可运行性，但这不是我们目标托管环境的性能保证。
-- 官方 README 的 ONNX 权重链接目前指向 Hugging Face 两个仓库；其 ModelScope 权重表格没有列出对应下载地址。此前检索到的 ModelScope `openmoss/MOSS-TTS-Nano` 页面只能作为线索，不能据此认定它包含完整匹配的两组 ONNX 权重。国内可下载性仍未确认。
+官方资料与源码核对结果：
+- 支持中文、参考录音 voice cloning；四个音色可分别绑定两段女声和两段男声参考录音，不需要为每个声音重新微调。
+- 官方提供 ONNX Runtime CPU 推理入口 `infer_onnx.py`，调用参数支持 `--prompt-audio-path`、`--text`、`--output-audio-path`，输出采样率由模型 codec metadata 决定（官方 Nano codec 为 48 kHz、双声道）。
+- 需要完整配套两组权重：`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` 与 `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`。缺少任意一组都不能合成。
+- 许可证复核已纠正：官方 GitHub 根目录确实存在 Apache-2.0 LICENSE；TTS ONNX 与 Nano Audio Tokenizer ONNX 模型卡也标注 Apache-2.0。集成时仍须保留上游许可与署名，并逐项检查依赖许可。
+- 有一项部署细节不能忽略：官方文档称 ONNX 推理不依赖 PyTorch，但当前 `onnx_tts_runtime.py` 源码仍在模块导入时导入 `torch` / `torchaudio`，并在参考音频预处理时使用它们。因此不能直接把现有轻量 requirements 和 Dockerfile 当成可用环境；需要先实测依赖体积，或评估用 soundfile/数值重采样替换这段预处理。
+- 官方报告 CPU 可运行，但不等于我们的免费托管主机可以稳定承载。必须实测加载内存、推理速度和冷启动。
+- 官方模型卡目前确认的是 Hugging Face 权重地址；ModelScope 集合入口存在，但尚未逐文件确认两套 ONNX 权重、文件大小和 SHA256 均可从大陆网络完整下载。国内权重可用性仍未确认。
 
 官方资料：
 - https://github.com/OpenMOSS/MOSS-TTS-Nano
 - https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
 - https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
-- ModelScope 候选镜像页：https://modelscope.cn/models/openmoss/MOSS-TTS-Nano/summary
+- ModelScope 集合线索：https://modelscope.cn/collections/OpenMOSS-Team/MOSS-TTS-Nano
+
+### 第一版音色配置（2 女 + 2 男）
+
+新增 `voice-profiles.example.json` 作为服务端音色配置模板，定义四个固定槽位：
+- `xiaozhi_zh_f_warm`：温柔女声（默认）
+- `xiaozhi_zh_f_clear`：清晰知性女声
+- `xiaozhi_zh_m_steady`：沉稳成熟男声
+- `xiaozhi_zh_m_bright`：阳光活力男声
+
+模板里的音频路径是服务器私有目录占位符，`consent_confirmed` 默认是 false。真实样本必须由管理员获得录音者明确授权后上传；不得把真实录音、授权文件或私人数据提交到公开 Git 仓库。模板只是配置约定，当前后端尚未读取这份配置，也不会把四个占位音色伪装成可用音色。
 
 ### 小智视频实测门槛
 
-1. 在可访问的中国大陆环境下载并校验两组 ONNX 资源及 SHA256。
-2. 使用 8–10 段获得明确授权的普通话参考录音，逐个生成同一段商家宣传文案。
-3. 逐个检查普通话发音、自然度、音色稳定性、数字/地址/菜名读法和不同长度文本的表现；不合格的声音不进入正式音色库。
+1. 确认两套 ONNX 权重在大陆网络可完整获取，并校验文件清单、大小和 SHA256。
+2. 为四个音色准备各自获得明确授权的普通话参考录音；录音应为单人、清晰、无背景音乐/环境噪声。管理员保管样本，商家只选择音色 ID。
+3. 同一段商家宣传文案分别生成四条音频，检查普通话发音、自然度、音色稳定性、数字/地址/菜名读法和长文本表现。
 4. 在目标免费托管规格上实测模型加载内存、首包延迟、完整 30 秒旁白耗时、并发排队和休眠冷启动。
-5. 通过后再把现有统一 TTS API 的模型适配层从 Hojo 测试骨架切换为 MOSS ONNX；网页端继续只传文案和 voice ID，参考录音只由管理员预先配置，商家无需录音。
+5. 通过后再把统一 TTS API 的 Hojo 测试适配器切换为 MOSS ONNX 参考音频适配器；网页端继续只传文案和 voice ID，绝不让商家设备下载模型或上传私人参考音频。
+
+**当前状态：** 四个音色槽位与配置模板已写入开发分支；模型推理适配、参考录音、模型权重、免费托管和真人试听仍未完成。不得将此状态标记为 AI 配音已上线。
 
 ### 备选：M5-TTS
 
