@@ -112,7 +112,10 @@ export function createPostgresQuotaStore(pool) {
         }
 
         if (requests >= limits.dailyRequests) return { allowed: false, reason: 'daily_request_quota_exceeded' };
-        if (usedTokens + pendingTokens + maxTokens > limits.dailyTokens) return { allowed: false, reason: 'daily_token_quota_exceeded' };
+        if (pendingTokens > limits.dailyTokens || usedTokens > limits.dailyTokens - pendingTokens ||
+            maxTokens > limits.dailyTokens - pendingTokens - usedTokens) {
+          return { allowed: false, reason: 'daily_token_quota_exceeded' };
+        }
 
         const inserted = await client.query(
           'INSERT INTO xz_ai_quota_reservations (principal_id, request_id, day_key, model, reserved_tokens, status) VALUES ($1, $2, $3, $4, $5, \'pending\') RETURNING id',
@@ -120,10 +123,13 @@ export function createPostgresQuotaStore(pool) {
         );
         const reservationId = inserted.rows?.[0]?.id;
         if (typeof reservationId !== 'string' || !reservationId) throw new Error('Quota reservation insert returned no ID');
-        await client.query(
-          'UPDATE xz_ai_quota_daily SET request_count = request_count + 1, pending_tokens = pending_tokens + $3, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2',
+        const bucketUpdate = await client.query(
+          'UPDATE xz_ai_quota_daily SET request_count = request_count + 1, pending_tokens = pending_tokens + $3, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2 AND request_count < 2147483647 AND pending_tokens <= 9223372036854775807 - $3',
           [principalId, dayKey, maxTokens]
         );
+        if (bucketUpdate.rowCount !== 1) {
+          throw new Error('Quota bucket changed or reached a database counter limit during reservation');
+        }
         return { allowed: true, requestId, reservationId };
       });
     },
