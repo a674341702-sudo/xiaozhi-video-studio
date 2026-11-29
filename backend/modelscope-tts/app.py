@@ -71,7 +71,12 @@ def startup():
 def health():
     return {"success": True, "service": "xiaozhi-unified-tts", "ready": _model is not None,
             "engine": "Hojo-TTS-Light-40M-ONNX", "sample_rate": SAMPLE_RATE,
-            "voices": sorted(ALLOWED_VOICES), "error": _model_error}
+            "voices": sorted(ALLOWED_VOICES),
+            "voice_catalog": [
+                {"id": "hojo_zh_f_01", "name": "温柔女声", "gender": "female", "style": "温柔亲切"},
+                {"id": "hojo_zh_f_02", "name": "清晰女声", "gender": "female", "style": "清晰自然"},
+            ],
+            "error": _model_error}
 
 
 def _check_rate_limit(request: Request):
