@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startAiGateway } from '../server/ai-gateway/server.mjs';
 
+const nativeFetch = globalThis.fetch;
 const previous = {
   enabled: process.env.AI_GATEWAY_ENABLED,
   token: process.env.AI_GATEWAY_ACCESS_TOKEN,
@@ -22,7 +23,7 @@ const server = startAiGateway({ port: 0, host: '127.0.0.1' });
 await new Promise((resolve) => server.once('listening', resolve));
 const endpoint = `http://127.0.0.1:${server.address().port}/api/ai/merchant-script`;
 try {
-  const response = await fetch(endpoint, {
+  const response = await nativeFetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ brief: { name: '昆明咖啡小店', industry: '咖啡店', location: '昆明', sellingPoints: '手冲咖啡' } })
@@ -31,7 +32,7 @@ try {
   assert.match((await response.json()).error, /verified merchant sessions and persistent quota/i);
   assert.equal(upstreamCalls, 0, 'closed merchant route must never invoke provider');
 
-  const invalidBrief = await fetch(endpoint, {
+  const invalidBrief = await nativeFetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ brief: { industry: '咖啡店' } })
