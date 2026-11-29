@@ -29,8 +29,11 @@ export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX
   } catch {
     return fail(400, 'request_body_unreadable');
   }
+  let decoded;
+  try { decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)); }
+  catch { return fail(400, 'invalid_utf8'); }
   let value;
-  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); }
+  try { value = JSON.parse(decoded || '{}'); }
   catch { return fail(400, 'invalid_json'); }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(400, 'json_object_required');
   return { success: true, body: value };
