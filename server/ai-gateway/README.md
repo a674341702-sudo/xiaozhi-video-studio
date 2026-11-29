@@ -68,3 +68,6 @@ node server/ai-gateway/server.mjs
 `postgres-quota-store.mjs` 提供 pg Pool-compatible PostgreSQL 事务适配器，使用每日额度行 `SELECT ... FOR UPDATE` 串行化同一商家/日期的预留操作，并在事务内检查请求数和已用/待结算 Token、写入幂等预留记录。结算与释放也分别锁定预留记录，并通过事务完成额度计数更新和状态终结。SQL schema 位于 `migrations/001_ai_quota_ledger.sql`。
 
 该模块不会创建数据库连接，也不会读取连接串；调用方必须显式注入 PostgreSQL Pool，并先人工审核、执行迁移。仓库没有新增 pg 依赖，也没有连接用户的现有数据库。测试使用模拟 Pool 验证 SQL 调用顺序、参数化、锁/事务边界、超额结算拒绝、回滚与连接释放；这不是实际 PostgreSQL 集成测试。上线前必须在目标 PostgreSQL 版本执行迁移并做真实并发/故障恢复测试，配置最小权限数据库账号，并监控长期 pending 预留及进程崩溃后的对账。
+
+
+适配器的事务锁顺序统一为“每日额度行 → 预留记录行”：预留、结算和释放均按此顺序获取锁，避免不同操作采用相反锁序造成死锁。相同商家与 requestId 的 pending 重试会复用原 reservation，不会重复增加请求数或 Token 预留；已终结的 requestId 不允许再次执行。
