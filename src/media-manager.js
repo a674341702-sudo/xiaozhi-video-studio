@@ -3,7 +3,7 @@
  * Handles loading & adding Video, Image, Text, and Audio elements into the multi-track composition.
  */
 import { validateFile, showToast } from './utils.js';
-import { generateProxy } from './proxy.js';
+import { generateProxy, getProxyStatus } from './proxy.js';
 import { applyGeneratedProxy } from './media-proxy-lifecycle.js';
 import { getPreciseMediaDuration, isUsableMediaDuration } from './media-duration.js';
 import { takeSelectedFiles } from './media-file-selection.js';
@@ -219,7 +219,8 @@ export class MediaManager {
           clip.id,
           objectUrl,
           proxyUrl,
-          this.onCompositionChanged
+          this.onCompositionChanged,
+          getProxyStatus(objectUrl).state
         );
       }).catch((e) => {
         console.warn('Proxy failed:', e);
