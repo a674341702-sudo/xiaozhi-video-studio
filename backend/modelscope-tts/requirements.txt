@@ -8,3 +8,4 @@ huggingface_hub>=0.33.0
 fastapi==0.115.12
 uvicorn[standard]==0.34.2
 httpx==0.28.1
+edge-tts>=7.2.0,<8
