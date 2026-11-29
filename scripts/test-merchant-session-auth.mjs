@@ -18,7 +18,9 @@ function verify(token, csrfToken = csrf, options = {}) {
 assert.equal(verify(signedSession()).authenticated, true);
 assert.equal(verify(signedSession()).principalId, 'merchant-123');
 assert.equal(verify(signedSession(), 'wrong-csrf').reason, 'csrf_token_invalid');
-assert.equal(verify(`${signedSession().slice(0, -1)}x`).reason, 'session_signature_invalid');
+const validToken = signedSession();
+const tamperedToken = `${validToken.slice(0, -1)}${validToken.endsWith('A') ? 'B' : 'A'}`;
+assert.equal(verify(tamperedToken).reason, 'session_signature_invalid');
 assert.equal(verify(signedSession({ exp: now })).reason, 'session_claims_invalid_or_expired');
 assert.equal(verify(signedSession({ iat: now + 120 })).reason, 'session_claims_invalid_or_expired');
 assert.equal(verify(signedSession({ exp: now + 90000 })).reason, 'session_claims_invalid_or_expired');
