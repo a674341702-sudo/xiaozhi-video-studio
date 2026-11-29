@@ -28,7 +28,8 @@ export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1
 }
 
 function getValidatedBaseUrl(rawValue) {
-  const baseUrl = (rawValue || DEFAULT_BASE_URL).replace(/\\/+$/, '');
+  let baseUrl = rawValue || DEFAULT_BASE_URL;
+  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
   let parsed;
   try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
   const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.maas.aliyuncs.com');
@@ -42,7 +43,8 @@ function getValidatedBaseUrl(rawValue) {
 export async function callBailianChat({ messages, model, maxTokens, env = process.env, fetchImpl = fetch }) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('AI gateway is not configured: DASHSCOPE_API_KEY is missing');
-  const baseUrl = getValidatedBaseUrl(env.BAILIAN_BASE_URL);
+  let baseUrl = rawValue || DEFAULT_BASE_URL;
+  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
   const payload = createChatPayload({ messages, model, maxTokens, env });
   const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
