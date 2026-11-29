@@ -33,6 +33,7 @@ import { ownsActiveProjectPointer } from './project-save-ownership.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
+import { createProjectTabPresence } from './project-tab-presence.js';
 
 // --- Global State ---
 let composition = null;
@@ -106,7 +107,46 @@ let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
 let activeProjectRestoreToken = null;
 const projectRestoreGeneration = createProjectRestoreGeneration();
-let activeProjectId = 'last-open-project';
+let setActiveProjectId('last-open-project');
+const projectTabId = globalThis.crypto?.randomUUID?.() || 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+const projectTabPresence = createProjectTabPresence({
+  tabId: projectTabId,
+  onConflict: () => showToast('检测到同一个项目也在另一个标签页打开。建议只在一个标签页编辑，避免两个页面互相覆盖。', 'warning', 11000)
+});
+let projectTabChannel = null;
+let projectTabHeartbeat = null;
+
+function publishProjectTabPresence(type = 'heartbeat') {
+  if (!projectTabChannel) return;
+  try { projectTabChannel.postMessage(projectTabPresence.message(type)); } catch (_) {}
+}
+
+function setActiveProjectId(projectId) {
+  activeProjectId = projectId;
+  projectTabPresence.setProject(projectId);
+  publishProjectTabPresence('open');
+}
+
+function initProjectTabPresence() {
+  if (typeof BroadcastChannel !== 'function') return;
+  try {
+    projectTabChannel = new BroadcastChannel('xiaozhi-video-project-tabs-v1');
+    projectTabChannel.onmessage = event => {
+      const response = projectTabPresence.receive(event.data);
+      if (response) {
+        try { projectTabChannel.postMessage(response); } catch (_) {}
+      }
+    };
+    projectTabChannel.postMessage({ type: 'probe', tabId: projectTabId, sentAt: Date.now() });
+    publishProjectTabPresence('open');
+    projectTabHeartbeat = setInterval(() => publishProjectTabPresence('heartbeat'), 10000);
+    window.addEventListener('pagehide', () => publishProjectTabPresence('close'));
+    window.addEventListener('pageshow', () => publishProjectTabPresence('open'));
+  } catch (_) {
+    projectTabChannel = null;
+  }
+}
+
 let activeProjectName = '小智视频项目';
 const localSaveStatusEl = document.getElementById('local-save-status');
 
@@ -405,6 +445,7 @@ async function initApp() {
   initAutoWorkflow({ composition, mediaManager, canvasPreview, onCompositionChanged, releaseMediaUrls, onExport: handleExport });
   initSubtitleStudio({ composition, onCompositionChanged });
 
+  initProjectTabPresence();
   await restoreLastLocalProject();
   applyDeviceExportDefaults();
   localRestoreComplete = true;
@@ -1211,7 +1252,7 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
       console.warn('[小智项目恢复] 无法更新最近打开项目指针', error);
     }
     if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
-    activeProjectId = record.id || 'last-open-project';
+    setActiveProjectId(record.id || 'last-open-project');
     updateHeaderProjectName(record.name || record.project.name || '已恢复项目');
     onCompositionChanged();
     setLocalSaveStatus('已恢复：' + activeProjectName, 'saved');
@@ -1297,7 +1338,7 @@ async function renderProjectLibrary() {
         try {
           await deleteLocalProject(item.id);
           if (activeProjectId === item.id) {
-            activeProjectId = 'last-open-project';
+            setActiveProjectId('last-open-project');
             await saveCurrentProjectLocally();
           }
           renderProjectLibrary();
@@ -1374,14 +1415,14 @@ async function saveAsNewLocalProject() {
   }
   const previousId = activeProjectId;
   const previousName = activeProjectName;
-  activeProjectId = createLocalProjectId();
+  setActiveProjectId(createLocalProjectId());
   updateHeaderProjectName(name.trim());
   const saved = await saveCurrentProjectLocally();
   if (saved) {
     showToast('已另存为“' + activeProjectName + '”，项目和素材已保存到本机', 'success', 7000);
     renderProjectLibrary();
   } else {
-    activeProjectId = previousId;
+    setActiveProjectId(previousId);
     updateHeaderProjectName(previousName);
     showToast('副本保存失败，已保留原项目。', 'warning', 8000);
   }
@@ -1397,7 +1438,7 @@ window.newProject = async function newProject() {
   }
   if (localAutosaveTimer) clearTimeout(localAutosaveTimer);
   localAutosaveTimer = null;
-  activeProjectId = createLocalProjectId();
+  setActiveProjectId(createLocalProjectId());
   releaseMediaUrls();
   composition.clear();
   inPoint = 0;
@@ -1440,7 +1481,7 @@ window.loadProject = async function loadProject(file) {
       showToast('当前项目没有成功保存，已取消打开新项目，避免丢失素材。', 'warning', 9000);
       return;
     }
-    activeProjectId = createLocalProjectId();
+    setActiveProjectId(createLocalProjectId());
     releaseMediaUrls();
     // JSON projects contain timeline metadata only. Source media is not
     // embedded, so external URLs are deliberately not fetched on import.
