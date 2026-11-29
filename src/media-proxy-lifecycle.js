@@ -10,6 +10,15 @@ export function applyGeneratedProxy(composition, clipId, sourceUrl, proxyUrl, re
     return false;
   }
 
+  // Mobile/tablet proxy generation deliberately returns the original URL.
+  // Do not mark that as a ready proxy or store a redundant source reference.
+  if (proxyUrl === sourceUrl) {
+    currentClip.proxySrc = null;
+    currentClip.proxyState = 'skipped-mobile';
+    onCompositionChanged?.();
+    return true;
+  }
+
   currentClip.proxySrc = proxyUrl;
   currentClip.proxyState = 'ready';
   onCompositionChanged?.();
