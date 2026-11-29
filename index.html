@@ -198,6 +198,15 @@
       #xiaozhi-home .xh-steps>i{margin:0 5px}
       #xiaozhi-home .xh-step strong{font-size:11px}
     }
+
+    /* Final home polish: predictable disclosure affordance and accessible touch states. */
+    #xiaozhi-home .xh-more>summary{position:relative;padding-right:48px;min-height:54px;justify-content:center;touch-action:manipulation}
+    #xiaozhi-home button,#xiaozhi-home input,#xiaozhi-home textarea,#xiaozhi-home summary{-webkit-tap-highlight-color:transparent}
+    #xiaozhi-home button:focus-visible,#xiaozhi-home summary:focus-visible,#xiaozhi-home input:focus-visible,#xiaozhi-home textarea:focus-visible{outline:3px solid #8db9ed;outline-offset:2px}
+    #xiaozhi-home .xh-start-button{transition:transform .12s ease,box-shadow .12s ease}
+    #xiaozhi-home .xh-start-button:active{box-shadow:0 3px 10px #1e4f8d18}
+    #xiaozhi-home .xh-more-content{padding-top:1px}
+    @media(prefers-reduced-motion:reduce){#xiaozhi-home *{scroll-behavior:auto!important;transition:none!important}}
   </style>
   <section id="xiaozhi-home" aria-label="小智视频主页">
     <div class="xh-wrap xh-home-v2">
