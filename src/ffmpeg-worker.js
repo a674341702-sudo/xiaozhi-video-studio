@@ -131,7 +131,15 @@ export function isFFmpegLoaded() {
 }
 
 async function cleanupFiles(fileList, instance = ffmpeg) {
-  await cleanupFFmpegFiles(instance, fileList);
+  const failedFiles = await cleanupFFmpegFiles(instance, fileList);
+  if (failedFiles.length > 0) {
+    // A failed virtual-filesystem deletion may retain WASM memory. Retire only
+    // the worker that owned these files so the next export starts clean.
+    invalidateFFmpegInstance(instance, () => ffmpeg === instance, () => {
+      ffmpeg = null;
+      ffmpegLoaded = false;
+    });
+  }
 }
 
 export function readFileAsArrayBuffer(file, abortSignal) {
