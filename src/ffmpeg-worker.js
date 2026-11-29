@@ -108,7 +108,7 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
       await instance.load({ coreURL, wasmURL });
       checkAborted();
       ffmpegLoaded = true;
-      if (onProgress) onProgress(100);
+      reportFFmpegProgress(onProgress, 100);
       return instance;
     } catch (err) {
       if (abortSignal?.aborted || err?.name === 'AbortError') {
