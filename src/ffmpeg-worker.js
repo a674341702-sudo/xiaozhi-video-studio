@@ -424,20 +424,31 @@ function seekVideoToOffset(video, offset, abortSignal) {
     const onAbort = () => cleanup(new DOMException('Export aborted', 'AbortError'));
     const onSeeked = () => {
       // Wait for a decoded frame where supported, otherwise wait one paint.
+      // Some embedded/mobile browsers expose the API but fail to schedule it;
+      // fall back to animation-frame instead of leaving the seek until timeout.
       if (typeof video.requestVideoFrameCallback === 'function') {
-        frameCallbackKind = 'video';
-        frameCallbackId = video.requestVideoFrameCallback(() => {
-          frameCallbackId = null;
+        try {
+          frameCallbackKind = 'video';
+          frameCallbackId = video.requestVideoFrameCallback(() => {
+            frameCallbackId = null;
+            frameCallbackKind = null;
+            cleanup();
+          });
+          return;
+        } catch (_) {
           frameCallbackKind = null;
-          cleanup();
-        });
-      } else {
+          frameCallbackId = null;
+        }
+      }
+      try {
         frameCallbackKind = 'animation';
         frameCallbackId = requestAnimationFrame(() => {
           frameCallbackId = null;
           frameCallbackKind = null;
           cleanup();
         });
+      } catch (error) {
+        cleanup(error);
       }
     };
     video.addEventListener('seeked', onSeeked, { once: true });
