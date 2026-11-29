@@ -130,6 +130,10 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 身份提供方仍必须实现：挑战绑定规范化手机号、服务端生成不可预测 challenge ID、验证码安全哈希存储、短有效期（建议 5 分钟）、单次成功消费、最多 5 次错误尝试、过期清理，以及发送端按手机号/IP限流。验证码明文不得写日志或持久化；挑战 ID 不能由客户端任意生成。当前仓库没有短信发送/挑战创建接口，也没有身份提供方实现，因此这只是强制接口契约，不代表真实短信登录已经可用。
 
 
+### 商家认证 HTTP 请求体边界（尚未注册路由）
+
+`merchant-auth-http-adapter.mjs` 提供独立的有界 JSON body reader：只接受 application/json、校验 Content-Length 格式、预先拒绝声明超限的请求，并在流式读取时再次按实际字节数限制（默认 8 KiB）。JSON 必须解析为对象，拒绝数组、标量和畸形 JSON；读取异常 fail closed。该 helper 不负责注册路由、解析 Cookie/CSRF、提取客户端 IP 或调用登录 handler。HTTP adapter 必须把失败映射为对应 HTTP 状态，并在调用 handler 前执行此解析。测试覆盖错误 MIME、伪造/超长 Content-Length、实际流超限、分块 body、非法 JSON 和非对象 JSON。
+
 ### 登录/登出 handler 组合层（尚未注册 HTTP 路由）
 
 `merchant-auth-handlers.mjs` 新增框架无关的 `handleMerchantLogin` 与 `handleMerchantLogout`。登录在调用 OTP 身份提供方之前要求持久化 session store 同时具备 `isRevoked` 和 `revoke` 能力；成功响应仅设置 HttpOnly/Secure/SameSite=Strict cookie，并返回 CSRF token 和过期时间，不向浏览器返回商家 ID。登录/登出响应均设置 `Cache-Control: no-store`。登出必须提交 cookie 与 CSRF token，只有数据库持久化撤销成功后才清除 cookie；存储不可用或 CSRF 不匹配时不会假装登出成功。
