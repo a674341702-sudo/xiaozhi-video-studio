@@ -17,20 +17,21 @@ assert.deepEqual(voiceProfiles.voices.map(voice => voice.id), [
 ], 'the first-release voice profile contract must define two female and two male slots');
 assert.equal(voiceProfiles.voices.filter(voice => voice.gender === 'female').length, 2);
 assert.equal(voiceProfiles.voices.filter(voice => voice.gender === 'male').length, 2);
-assert.ok(voiceProfiles.voices.every(voice => voice.consent_confirmed === false),
-  'sample profiles must stay disabled until an authorized recording is configured');
+assert.ok(voiceProfiles.voices.every(voice => voice.model_id === 'kokoro-1.1-zh-q8' && voice.speaker_id),
+  'each voice must map to a native Kokoro Mandarin speaker');
 
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
 assert.match(workflow, /第一版目标为 2 女声 \+ 2 男声/);
-assert.match(workflow, /<option value="hojo_zh_f_01"(?: selected)?>/);
-assert.match(workflow, /<option value="hojo_zh_f_02">/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_warm"(?: selected)?>/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_clear">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
 assert.match(workflow, /synthesizeMerchantVoice\(\{/);
 assert.match(workflow, /小智AI普通话配音\.wav/);
 assert.match(workflow, /replaceChildren\(player\)/);
-assert.doesNotMatch(workflow, /hojo_zh_m_01|hojo_zh_m_02/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_steady">/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_bright">/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = new File\(\[wav\], '小智AI普通话配音\.wav'/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
