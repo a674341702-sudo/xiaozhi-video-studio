@@ -77,13 +77,24 @@ assert.equal(isRateLimited(rateKey, 61_000), false);
 
 const previousToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
 const previousKey = process.env.DASHSCOPE_API_KEY;
+const previousEnabled = process.env.AI_GATEWAY_ENABLED;
 delete process.env.DASHSCOPE_API_KEY;
+delete process.env.AI_GATEWAY_ENABLED;
 process.env.AI_GATEWAY_ACCESS_TOKEN = 'test-access-token-which-is-at-least-32-bytes';
 const httpServer = startAiGateway({ port: 0, host: '127.0.0.1' });
 await new Promise((resolve) => httpServer.once('listening', resolve));
 const address = httpServer.address();
 const endpoint = `http://127.0.0.1:${address.port}/api/ai/chat`;
 try {
+  const disabled = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages })
+  });
+  assert.equal(disabled.status, 503);
+  assert.match((await disabled.json()).error, /disabled/i);
+
+  process.env.AI_GATEWAY_ENABLED = 'true';
   const unauthorized = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
   assert.equal(unauthorized.status, 401);
 
@@ -128,6 +139,8 @@ try {
   await new Promise((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
   if (previousToken === undefined) delete process.env.AI_GATEWAY_ACCESS_TOKEN;
   else process.env.AI_GATEWAY_ACCESS_TOKEN = previousToken;
+  if (previousEnabled === undefined) delete process.env.AI_GATEWAY_ENABLED;
+  else process.env.AI_GATEWAY_ENABLED = previousEnabled;
   if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;
   else process.env.DASHSCOPE_API_KEY = previousKey;
 }
