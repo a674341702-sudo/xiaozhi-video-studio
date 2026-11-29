@@ -25,14 +25,28 @@ const common = {
 }
 {
   const store = makeStore();
-  const result = await runQuotaProtectedAiRequest({ ...common, store, callProvider: async () => { throw new Error('provider down'); } });
-  assert.equal(result.reason, 'upstream_failed');
+  const result = await runQuotaProtectedAiRequest({ ...common, store, callProvider: async () => { throw new Error('socket timeout'); } });
+  assert.equal(result.reason, 'provider_outcome_unknown_pending_reconciliation');
+  assert.deepEqual(store.calls.map((x) => x[0]), ['reserve'], 'timeouts and network errors may have reached the provider and must not release quota');
+}
+{
+  const store = makeStore();
+  const result = await runQuotaProtectedAiRequest({
+    ...common, store,
+    callProvider: async () => { throw new Error('provider rejected request before execution'); },
+    isDefinitelyNonBillableError: (error) => error.message.includes('before execution')
+  });
+  assert.equal(result.reason, 'upstream_rejected_non_billable');
   assert.deepEqual(store.calls.map((x) => x[0]), ['reserve', 'release']);
 }
 {
   const store = makeStore({ release: { released: false, reason: 'db_down' } });
-  const result = await runQuotaProtectedAiRequest({ ...common, store, callProvider: async () => { throw new Error('provider down'); } });
-  assert.equal(result.reason, 'upstream_failed_quota_release_failed');
+  const result = await runQuotaProtectedAiRequest({
+    ...common, store,
+    callProvider: async () => { throw new Error('provider rejected request before execution'); },
+    isDefinitelyNonBillableError: () => true
+  });
+  assert.equal(result.reason, 'upstream_rejected_quota_release_failed');
 }
 {
   const store = makeStore({ settle: { settled: false, reason: 'db_down' } });
