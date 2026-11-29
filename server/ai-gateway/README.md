@@ -96,3 +96,10 @@ node server/ai-gateway/server.mjs
 - `postgres-session-store.mjs` is a dependency-injected Pool adapter. Migration `002_merchant_session_revocations.sql` creates the revocation table; migrations are not run automatically.
 - The authenticated merchant request composition now requires this session store before quota reservation or provider invocation.
 - These are server-side primitives and tests only. No login/OTP identity provider, HTTP login/logout route, live database connection, migration execution, or public merchant access has been enabled.
+
+
+### 手机验证码身份提供方边界（尚未接入）
+
+`merchant-otp-auth.mjs` 定义服务端 OTP 验证边界：调用方必须显式注入可信 `identityProvider.verifyOtp`，只有提供方返回明确验证成功、已映射的商家主体 ID 和匹配手机号后，才签发短期会话。手机号只接受中国大陆手机号（支持 +86 前缀），验证码格式与 challenge ID 会先校验。提供方缺失、异常、验证不通过或身份字段不匹配时均 fail closed。
+
+该模块**不会发送短信、生成验证码、保存验证码或自行验证 OTP**；也不信任浏览器提交的 merchantId。项目尚未选择/接入短信身份服务、发送验证码端点、挑战码存储、发送频率限制、手机号绑定/商家账号映射或登录 HTTP 路由。当前仅为可测试的服务端适配边界，不代表手机号登录已上线；在真实提供方和反滥用控制完成前，不得开放登录入口。
