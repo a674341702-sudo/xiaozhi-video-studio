@@ -31,14 +31,15 @@ try {
     json: async () => ({
       voice_catalog: [
         { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' },
-        { id: 'hojo_zh_m_01', name: '伪造男声', gender: 'male', style: '不应出现' },
-        { id: 'unknown', name: '未知音色' }
+        { id: 'kokoro_zh_01', name: '男声样本', gender: 'male', style: '自然沉稳' },
+        { id: 'bad id', name: '无效 ID' }
       ]
     })
   });
   assert.deepEqual(await getRemoteTtsVoiceCatalog(), [
-    { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' }
-  ], 'the UI catalog must only expose verified Chinese voices supported by this backend');
+    { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' },
+    { id: 'kokoro_zh_01', name: '男声样本', gender: 'male', style: '自然沉稳' }
+  ], 'the UI catalog must use the server-advertised verified voice IDs and reject malformed IDs');
 
   const pcm = new Uint8Array(1100);
   pcm.set(new TextEncoder().encode('RIFF'), 0);
@@ -56,7 +57,7 @@ try {
 
   await assert.rejects(() => synthesizeMerchantVoice({ text: '' }), /不能为空/);
   await assert.rejects(() => synthesizeMerchantVoice({ text: '甲'.repeat(601) }), /超过600字/);
-  await assert.rejects(() => synthesizeMerchantVoice({ text: '测试', voice: 'hojo_zh_m_01' }), /只支持两种中文女声/);
+  await assert.rejects(() => synthesizeMerchantVoice({ text: '测试', voice: 'hojo_zh_m_01' }), /不在服务端已验证的中文音色目录/);
 
   globalThis.XIAOZHI_CONFIG = { ttsEndpoint: 'http://not-secure.example.test' };
   assert.throws(() => getRemoteTtsEndpoint(), /HTTPS/);
