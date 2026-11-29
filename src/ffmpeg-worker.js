@@ -616,7 +616,7 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
       assertFrameMemoryBudget(0, estimatedAudioPeakBytes, maxFrameBytes);
       // Reserve the OfflineAudioContext output first; decoded source buffers
       // must fit in the remaining share of this same audio memory budget.
-      decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioBytes);
+      decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioPeakBytes);
     }
 
     let audioBuffer = null;
