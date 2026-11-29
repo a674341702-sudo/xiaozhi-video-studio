@@ -32,7 +32,7 @@ assert.match(workerSource, /if \(!\(Math\.abs\(video\.currentTime - safeOffset\)
 assert.match(workerSource, /const onSeeked = \(\) => \{\s*\/\/ loadeddata and canplay may both fire[\s\S]*?if \(handled \|\| frameCallbackId !== null\) return;/,
   'multiple readiness events must not schedule duplicate frame callbacks for one seek');
 
-const initializationBlock = workerSource.match(/async function loadFFmpegInternal\(onProgress\) \{([\s\S]*?)\n\}/);
+const initializationBlock = workerSource.match(/async function loadFFmpegInternal\(\) \{([\s\S]*?)\n\}/);
 assert.ok(initializationBlock, 'shared FFmpeg initialization must be identifiable');
 assert.doesNotMatch(initializationBlock[1], /abortSignal|terminateOnAbort/,
   'shared initialization must not be owned by an individual export cancellation signal');
