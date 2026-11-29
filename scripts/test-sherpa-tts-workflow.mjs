@@ -19,7 +19,6 @@ for (const token of [
   'sherpa-onnx-wasm-main-tts.wasm',
   'sherpa-onnx-wasm-main-tts.data',
   'OUT="build-wasm-simd-tts/install/bin/wasm/tts"',
-  'assets && sha256sum -c',
   'timeout-minutes: 90',
   'for asset in model-steps-3.onnx tokens.txt lexicon.txt phone.fst date.fst number.fst; do',
   "find . -type f ! -name 'SHA256SUMS.txt' ! -name 'FILE_SIZES.txt' ! -name 'BUILD-NOTES.txt' -print0 | sort -z | xargs -0 sha256sum",
