@@ -58,7 +58,12 @@ export class ClipboardManager {
       }
       this.comp.commitBatch();
     } catch (error) {
-      // Do not leave a half-open history batch after a failed paste.
+      // Roll back any URL registration if a later paste step failed.
+      if (createdClip?.src) {
+        try { this.onMediaUrlRegistered?.(createdClip.id, null); } catch (_) {}
+      }
+      // A failed paste must not leave a detached decoder or a half-open history batch.
+      releaseDetachedMediaElements([newClipData], []);
       this.comp.cancelBatch?.();
       throw error;
     }
