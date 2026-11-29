@@ -61,3 +61,33 @@ POST /v1/tts，Content-Type: application/json
 - TTS 服务尚未部署，模型权重尚未安装。
 - 尚未完成大陆网络、真人试听、8–10 音色筛选和手机 MP4 音轨验收。
 - PR 不可标记为 AI 配音已上线；不满足正式验收条件前不合并。
+
+## 新增候选评估：MOSS-TTS-Nano ONNX（优先验证）
+
+2026-11-29 进一步核对官方仓库后，新增 MOSS-TTS-Nano 作为当前优先实测候选；这只是候选排序，不代表已经集成或上线。
+
+官方资料确认：
+- MOSS-TTS-Nano 支持中文、多语种和参考音频 voice cloning；克隆流程可用短参考录音，不要求为每种声音重新微调。
+- 官方提供独立 ONNX CPU 推理路径，推理时无需 PyTorch；模型仓库说明可在 CPU 上运行，并提供流式解码。
+- ONNX 推理需要两组模型资源：`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` 与配套的 `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`，不能只下载其中一个。
+- 官方代码仓库标注 Apache-2.0；ONNX 模型卡也标注 Apache-2.0。正式分发前仍需逐项保留模型、代码及依赖的许可证和 NOTICE。
+- 官方资料报告单核/四核 CPU 的可运行性，但这不是我们目标托管环境的性能保证。
+
+官方资料：
+- https://github.com/OpenMOSS/MOSS-TTS-Nano
+- https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
+- https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
+
+### 小智视频实测门槛
+
+1. 在可访问的中国大陆环境下载并校验两组 ONNX 资源及 SHA256。
+2. 使用 8–10 段获得明确授权的普通话参考录音，逐个生成同一段商家宣传文案。
+3. 逐个检查普通话发音、自然度、音色稳定性、数字/地址/菜名读法和不同长度文本的表现；不合格的声音不进入正式音色库。
+4. 在目标免费托管规格上实测模型加载内存、首包延迟、完整 30 秒旁白耗时、并发排队和休眠冷启动。
+5. 通过后再把现有统一 TTS API 的模型适配层从 Hojo 测试骨架切换为 MOSS ONNX；网页端继续只传文案和 voice ID，参考录音只由管理员预先配置，商家无需录音。
+
+### 备选：M5-TTS
+
+M5-TTS 也公开了参考音频零样本克隆和 ONNX CPU 推理入口，且有中文/粤语/四川话支持；但模型与代码的许可范围需要按具体模型仓库及 checkpoint 单独核对。因此先列为备选，不在许可证和运行环境核验前接入。
+
+**重要限制：** 目前仍没有确认可由用户现有账户直接启用、零付费、国内网络可访问且资源足够的在线推理主机。MOSS 的 CPU 能力不等于免费托管额度。不得因此填写虚假的线上 TTS 地址或宣称配音已上线。
