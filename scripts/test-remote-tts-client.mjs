@@ -30,15 +30,19 @@ try {
     ok: true,
     json: async () => ({
       voice_catalog: [
-        { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' },
-        { id: 'kokoro_zh_01', name: '男声样本', gender: 'male', style: '自然沉稳' },
+        { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔亲切' },
+        { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰知性' },
+        { id: 'xiaozhi_zh_m_steady', name: '沉稳男声', gender: 'male', style: '成熟稳重' },
+        { id: 'xiaozhi_zh_m_bright', name: '阳光男声', gender: 'male', style: '阳光活力' },
         { id: 'bad id', name: '无效 ID' }
       ]
     })
   });
   assert.deepEqual(await getRemoteTtsVoiceCatalog(), [
-    { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' },
-    { id: 'kokoro_zh_01', name: '男声样本', gender: 'male', style: '自然沉稳' }
+    { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔亲切' },
+    { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰知性' },
+    { id: 'xiaozhi_zh_m_steady', name: '沉稳男声', gender: 'male', style: '成熟稳重' },
+    { id: 'xiaozhi_zh_m_bright', name: '阳光男声', gender: 'male', style: '阳光活力' }
   ], 'the UI catalog must use the server-advertised verified voice IDs and reject malformed IDs');
 
   const pcm = new Uint8Array(1100);
@@ -48,7 +52,7 @@ try {
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'https://tts.example.test/v1/tts');
     assert.equal(options.method, 'POST');
-    assert.deepEqual(JSON.parse(options.body), { text: '欢迎来到小智视频。', voice: 'hojo_zh_f_01' });
+    assert.deepEqual(JSON.parse(options.body), { text: '欢迎来到小智视频。', voice: 'xiaozhi_zh_f_warm' });
     return { ok: true, headers: { get: name => name === 'content-type' ? 'audio/wav' : null }, blob: async () => wav };
   };
   const generated = await synthesizeMerchantVoice({ text: '欢迎来到小智视频。' });
