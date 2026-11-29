@@ -1030,6 +1030,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const voice = await mediaManager.importFile(voiceFile, { startTime: 0, trackIndex: 5 });
         assertGenerationCurrent();
         if (!voice) throw new Error('中文配音导入失败：' + voiceFile.name + '。请检查文件格式，建议使用 MP3 或 WAV。');
+        if (pendingVoiceFile === voiceFile) pendingVoiceFile = null;
         voice.volume = audioMix.voice;
         voiceSourceDuration = voice.duration;
         voice.duration = getVoiceClipDuration(voice.duration, narrationDuration);
