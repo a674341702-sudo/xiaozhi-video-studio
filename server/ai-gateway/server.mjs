@@ -53,7 +53,12 @@ export async function callBailianChat({ messages, model, maxTokens, env = proces
 }
 
 function sendJson(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
+  });
   res.end(JSON.stringify(body));
 }
 
@@ -123,6 +128,10 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
       return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxRequestsPerSocket = 100;
   return server.listen(port, host);
 }
 
