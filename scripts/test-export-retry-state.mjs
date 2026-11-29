@@ -7,6 +7,10 @@ const end = source.indexOf('\nfunction showProgress(', start);
 assert.ok(start >= 0 && end > start, 'export handler must remain identifiable');
 const handler = source.slice(start, end);
 assert.match(handler, /isExporting = true/);
+assert.match(handler, /isExporting = true[\\s\\S]*?try \\{[\\s\\S]*?pause\\(\\);[\\s\\S]*?showProgress\\(/,
+  'export UI setup must be inside the recovery try/finally boundary');
+assert.match(handler, /try \\{[\\s\\S]*?progressCancelBtn\\.onclick = \\(/,
+  'cancel-button setup must also be protected by export recovery');
 assert.match(handler, /exportAbortController = new AbortController\(\)/);
 assert.match(handler, /catch \(err\)[\s\S]*?getExportErrorMessage\(err\)/);
 assert.match(handler, /finally \{[\s\S]*?exportAbortController = null;[\s\S]*?isExporting = false;[\s\S]*?btnExport\.disabled = false/);
