@@ -151,6 +151,21 @@ await assert.rejects(() => createPostgresQuotaStore(rollbackFailurePool).reserve
 }), /original quota read failure/);
 assert.equal(rollbackFailureReleased, 1, 'client must be released even when rollback fails');
 
+// Pool acquisition failures must propagate without attempting a transaction.
+let acquisitionCalls = 0;
+const acquisitionFailurePool = {
+  async connect() {
+    acquisitionCalls += 1;
+    throw new Error('simulated pool acquisition failure');
+  }
+};
+await assert.rejects(() => createPostgresQuotaStore(acquisitionFailurePool).reserveAtomic({
+  principalId: 'merchant-connect-fail', requestId: 'request_connect_fail_001', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /simulated pool acquisition failure/);
+assert.equal(acquisitionCalls, 1, 'failed pool acquisition must not be retried invisibly');
+
+
 
 const settledRetryPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
