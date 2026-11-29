@@ -3,6 +3,7 @@ import {
   getRemoteTtsEndpoint,
   isRemoteTtsConfigured,
   checkRemoteTtsHealth,
+  getRemoteTtsVoiceCatalog,
   synthesizeMerchantVoice
 } from '../src/tts/remote-tts-client.js';
 
@@ -24,6 +25,20 @@ try {
   assert.deepEqual(await checkRemoteTtsHealth(), {
     configured: true, ready: true, engine: 'Hojo test', error: ''
   });
+
+  globalThis.fetch = async url => ({
+    ok: true,
+    json: async () => ({
+      voice_catalog: [
+        { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' },
+        { id: 'hojo_zh_m_01', name: '伪造男声', gender: 'male', style: '不应出现' },
+        { id: 'unknown', name: '未知音色' }
+      ]
+    })
+  });
+  assert.deepEqual(await getRemoteTtsVoiceCatalog(), [
+    { id: 'hojo_zh_f_01', name: '温柔女声', gender: 'female', style: '温柔亲切' }
+  ], 'the UI catalog must only expose verified Chinese voices supported by this backend');
 
   const pcm = new Uint8Array(1100);
   pcm.set(new TextEncoder().encode('RIFF'), 0);
