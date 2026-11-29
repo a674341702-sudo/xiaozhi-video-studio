@@ -39,6 +39,20 @@ assert.equal(captured.url, 'https://workspace.cn-beijing.maas.aliyuncs.com/compa
 assert.equal(JSON.parse(captured.options.body).max_tokens, 1000);
 assert.equal(JSON.parse(captured.options.body).model, 'qwen3.7-plus');
 
+const missingUsage = await callBailianChat({
+  messages,
+  env: {
+    DASHSCOPE_API_KEY: 'test-only-key',
+    BAILIAN_BASE_URL: 'https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1'
+  },
+  fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: 'usage missing' } }], usage: { total_tokens: '34' } })
+  })
+});
+assert.equal(missingUsage.usage, null, 'malformed provider usage must not be treated as billable token accounting');
+
+
 await assert.rejects(
   callBailianChat({
     messages,
