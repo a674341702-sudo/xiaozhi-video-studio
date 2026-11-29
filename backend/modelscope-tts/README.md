@@ -13,15 +13,21 @@
 
 官方模型卡：HojoAI/Hojo-TTS-Light-40M（Apache-2.0）；模型仓库约 252 MB。部署时须保留上游许可证、NOTICE 和文件来源记录。
 
-## 8–10 种中文音色候选：Kokoro 82M v1.1-zh
+## 8–10 种中文音色候选：Kokoro 82M v1.1-zh Q8 GGUF
 
-目前更符合音色数量要求的候选是 `hexgrad/Kokoro-82M-v1.1-zh`：
+已找到比原始 PyTorch 权重更适合轻量 CPU 服务的候选包：
 
-- 官方模型卡标注 Apache-2.0。
-- 模型说明列出 100 个中文 speaker（55 女声、45 男声）。
-- 权重仓库总量约 394 MB，其中中文 speaker 文件位于 voices 目录。
-- 需要完成实际中文普通话试听、发音质量与移动端业务文案测试后，才能选出 8–10 个正式音色。
-- 这不是已经接入或已经验收的引擎；当前服务代码仍是 Hojo ONNX，切换到 Kokoro 需要重新实现推理适配、依赖打包、模型加载和接口测试。
+- 原始模型：`hexgrad/Kokoro-82M-v1.1-zh`，官方模型卡标注 Apache-2.0，模型说明列出 100 个中文 speaker（55 女声、45 男声）。
+- 量化模型：ModelScope 公共仓库 `leemysw/yovoice-model` 中提供 `kokoro-1.1-zh-q8`，GGUF 文件约 255 MB，标注为从原始 Apache-2.0 模型转换。
+- 该 GGUF 包含 100 个中文音色和 3 个英文音色，且内置中文词级发音表，推理阶段不依赖 Python 中文 G2P 预处理。
+- 推理引擎候选：`audio.cpp` C++ CPU runtime；开源服务端项目 yovoice（Apache-2.0）提供 `yovoice serve` HTTP API 和 Bearer Token 认证。需要先核实 Linux 容器依赖、运行时体积、API 适配和真实 CPU 速度。
+- GGUF 包内还带有 eSpeak NG 数据（GPL-3.0-or-later）、Misaki（Apache-2.0）、jieba（MIT）、pypinyin（MIT）等资源；发布时必须保留各自许可证和 NOTICE，不能只看主模型 Apache-2.0。
+- 仍需实际试听并筛选 8–10 个音色，测试餐饮、酒店、民宿等商家文案中的数字、地址、菜名和中英混读。
+
+来源：
+- ModelScope 模型包：`leemysw/yovoice-model`，文件约 255 MB，含模型 ID、SHA256 和许可证说明。
+- yovoice 项目文档：`yovoice serve` 支持 HTTP API、状态/模型/任务/音频接口及 Bearer Token。
+- 当前尚未接入、尚未试听、尚未通过 CPU 性能与 MP4 验收；当前服务代码仍是 Hojo ONNX。
 
 ## 托管现状与限制
 
