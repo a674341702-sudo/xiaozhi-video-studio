@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [worker, main] = await Promise.all([
+const [worker, main, downloader] = await Promise.all([
   readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/main.js', import.meta.url), 'utf8')
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/download-blob.js', import.meta.url), 'utf8')
 ]);
 
 const wavPreflight = worker.indexOf('const expectedWavBytes = getAudioWavByteLength(audioBuffer);');
@@ -27,9 +28,9 @@ assert.match(worker, /'-t', duration\.toFixed\(3\)/,
   '输出时长必须受时间线总时长约束');
 assert.match(worker, /const outputBlob = createMp4Blob\(mp4Data\);[\s\S]*?mp4Data = null;[\s\S]*?return \{ blob: outputBlob, ext: 'mp4' \}/,
   'FFmpeg结果必须包装成MP4 Blob');
-assert.match(worker, /a\.download = filename/,
+assert.match(downloader, /anchor\.download = filename/,
   '导出文件必须设置可识别的下载文件名');
-assert.match(worker, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 5 \* 60 \* 1000\)/,
+assert.match(downloader, /setTimeoutFn\(\(\) => \{[\s\S]*?urlApi\.revokeObjectURL\(url\)[\s\S]*?\}, 5 \* 60 \* 1000\)/,
   '移动端下载启动后必须保留Blob URL一段时间');
 assert.match(main, /exportWidthEl\) exportWidthEl\.value = String\(dims\.width\)[\s\S]*?exportHeightEl\) exportHeightEl\.value = String\(dims\.height\)/,
   '选择竖屏或方形画幅后，MP4导出尺寸必须同步，不能沿用旧画幅');
