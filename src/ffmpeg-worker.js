@@ -82,13 +82,15 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
   };
   abortSignal?.addEventListener('abort', terminateOnAbort, { once: true });
 
-  instance.on('log', ({ message }) => {
-    console.log('[ffmpeg]', message);
-  });
-
-  if (onProgress) onProgress(0);
-
   try {
+    // Keep listener registration and progress reporting inside the cleanup boundary:
+    // either can throw in an embedded browser or from a caller-provided callback.
+    instance.on('log', ({ message }) => {
+      console.log('[ffmpeg]', message);
+    });
+
+    if (onProgress) onProgress(0);
+
     try {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
       const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
