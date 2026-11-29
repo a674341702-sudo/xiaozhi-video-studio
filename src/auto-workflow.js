@@ -6,6 +6,7 @@
 import { initReferenceVideoStudio } from './reference-video-studio.js';
 import { getMerchantExportReadiness } from './merchant-export-readiness.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
+import { adaptMerchantAiScript } from './merchant-ai-script-adapter.js';
 import { getMerchantWorkflowErrorMessage } from './merchant-workflow-error.js';
 import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
@@ -144,6 +145,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <h3>03 · 生成宣传文案与镜头安排</h3>
         <label class="xzw-field"><span>配音稿（可修改；可复制或用于录音）</span><textarea id="xzw-narration" placeholder="先点击“生成宣传文案”，再按商家实际情况修改旁白。"></textarea></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-make-script" type="button">✦ 生成宣传文案</button><button class="xzw-secondary" id="xzw-copy-script" type="button">复制配音稿</button></div>
+        <label class="xzw-field"><span>AI 脚本 JSON（粘贴已校验的模型输出，可选）</span><textarea id="xzw-ai-script-json" placeholder="将服务端 AI 脚本接口返回的 JSON 粘贴到这里；不会在浏览器里保存 API Key。"></textarea></label>
+        <div class="xzw-actions"><button class="xzw-secondary" id="xzw-apply-ai-script" type="button">应用 AI 脚本到剪辑流程</button><button class="xzw-secondary" id="xzw-clear-ai-script" type="button">退出 AI 脚本</button></div>
+        <p class="xzw-note">应用后会替换当前镜头建议、字幕、旁白和片尾引导语；上传素材仍来自你自己，画面建议不是 AI 生成的视频。此入口用于接收已校验的 JSON，尚未连接真实模型请求。</p>
         <p class="xzw-note">配音稿可点击“复制配音稿”保存。当前版本已停用需要境外下载的旧配音引擎，避免在国内网络下反复失败；可先使用手机录音或已有的中文配音文件。</p>
         <label class="xzw-field"><span>画面字幕（每行一句；可单独修改）</span><textarea id="xzw-captions" placeholder="点击生成宣传文案后会自动填入，可按镜头逐句修改。"></textarea></label>
         <div class="xzw-grid">
@@ -242,6 +246,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   let captionsManuallyEdited = false;
   let orderedMediaFiles = [];
   const mediaRoleByFile = new Map();
+  let activeAiShotPlan = null;
+  let activeAiCta = '';
   const mediaPreviewUrls = new Map();
   const clearMediaPreviewUrls = () => {
     mediaPreviewUrls.forEach(url => URL.revokeObjectURL(url));
@@ -252,7 +258,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     productionPreviewReady = false;
     $('xzw-production-preview').innerHTML = '';
   };
-  const roleOptions = () => getMerchantShotPlan($('xzw-industry').value, Math.max(1, orderedMediaFiles.length || 6));
+  const roleOptions = () => activeAiShotPlan || getMerchantShotPlan($('xzw-industry').value, Math.max(1, orderedMediaFiles.length || 6));
   const suggestShotForFile = (file, plans) => suggestMerchantShotIndex(file.name, plans);
   const renderMediaMapping = () => {
     const files = orderedMediaFiles;
@@ -702,6 +708,33 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   } catch (e) {}
   renderTemplateGuide();
   $('xzw-save-profile').addEventListener('click', saveProfile);
+  $('xzw-apply-ai-script').addEventListener('click', () => {
+    try {
+      const raw = $('xzw-ai-script-json').value.trim();
+      if (!raw) throw new Error('请先粘贴 AI 脚本 JSON。');
+      const adapted = adaptMerchantAiScript(JSON.parse(raw));
+      activeAiShotPlan = adapted.shotPlan;
+      activeAiCta = adapted.cta;
+      mediaRoleByFile.clear();
+      renderMediaMapping();
+      $('xzw-narration').value = adapted.narration;
+      $('xzw-captions').value = adapted.captions.join('\\n');
+      $('xzw-cta').value = adapted.cta;
+      captionsManuallyEdited = false;
+      invalidateProductionPreview();
+      setStatus('AI 脚本已应用：' + adapted.shotPlan.length + ' 个镜头，计划时长约 ' + adapted.totalPlannedSeconds + ' 秒。请检查镜头与素材匹配、字幕和事实信息，再生成视频。');
+    } catch (error) {
+      setStatus('AI 脚本未应用：' + (error?.message || 'JSON 格式或字段不正确'));
+    }
+  });
+  $('xzw-clear-ai-script').addEventListener('click', () => {
+    activeAiShotPlan = null;
+    activeAiCta = '';
+    mediaRoleByFile.clear();
+    renderMediaMapping();
+    invalidateProductionPreview();
+    setStatus('已退出 AI 脚本，恢复当前行业模板。请重新生成宣传文案。');
+  });
   $('xzw-make-script').addEventListener('click', () => {
     const profile = readProfile();
     const shotCount = Math.max(1, orderedMediaFiles.length || 6);
@@ -901,7 +934,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   }
 
   function makeCaptions(profile, shotCount) {
-    const plans = getMerchantShotPlan(profile.industry, shotCount);
+    const plans = activeAiShotPlan || getMerchantShotPlan(profile.industry, shotCount);
     const byShot = new Map();
     Array.from($('xzw-requirements').querySelectorAll('.xzw-requirement')).forEach(card => {
       const text = card.querySelector('.xzw-requirement-text')?.value.trim();
@@ -1021,7 +1054,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     }
     const script = $('xzw-narration').value.trim().split(/[。！？!?；;\n]+/).map(s=>s.trim()).filter(Boolean);
     const customCaptions = $('xzw-captions').value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean);
-    const shotPlan = getMerchantShotPlan(profile.industry, files.length);
+    const shotPlan = roleOptions();
     const mediaAssignments = getMediaAssignments();
     const orderedAssignments = orderMerchantMediaAssignments(mediaAssignments);
     const captions = customCaptions.length ? customCaptions : shotPlan.map(item => item.caption);
@@ -1161,7 +1194,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       // visual/music outro and should not create a false missing-voice warning.
       const narrationDuration = cursor;
       // Optional branded end card: use only details the merchant supplied.
-      const outroText = $('xzw-branded-outro').checked ? buildMerchantOutroText(profile) : null;
+      if (activeAiCta && !$('xzw-cta').value.trim()) $('xzw-cta').value = activeAiCta;
+    const outroText = $('xzw-branded-outro').checked ? buildMerchantOutroText(profile) : null;
       if (outroText && textTrack) {
         const outroDuration = 2.8;
         const outro = composition.addClip({
