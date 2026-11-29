@@ -1,8 +1,9 @@
 import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
-const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 'qwen3.8-max'];
+const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max'];
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const MAX_RATE_BUCKETS = 5000;
@@ -57,12 +58,29 @@ function sendJson(res, status, body) {
 }
 
 async function readJson(req) {
+  const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    const error = new Error('Content-Type must be application/json');
+    error.statusCode = 415;
+    throw error;
+  }
+  const declaredLength = Number(req.headers['content-length']);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    const error = new Error('Request body too large');
+    error.statusCode = 413;
+    throw error;
+  }
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
     if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new Error('Request body too large');
   }
-  return JSON.parse(raw || '{}');
+  try { return JSON.parse(raw || '{}'); }
+  catch {
+    const error = new Error('Request body must be valid JSON');
+    error.statusCode = 400;
+    throw error;
+  }
 }
 
 export function isRateLimited(key, now = Date.now()) {
@@ -87,7 +105,13 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
     if (req.method !== 'POST' || req.url !== '/api/ai/chat') return sendJson(res, 404, { success: false, error: 'Not found' });
     const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
     if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
-    if ((req.headers.authorization || '') !== `Bearer ${accessToken}`) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
+    const suppliedToken = String(req.headers.authorization || '').startsWith('Bearer ')
+      ? String(req.headers.authorization).slice(7)
+      : '';
+    const expected = Buffer.from(accessToken);
+    const supplied = Buffer.from(suppliedToken);
+    const tokenMatches = expected.length >= 32 && supplied.length === expected.length && timingSafeEqual(expected, supplied);
+    if (!tokenMatches) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
     const clientKey = req.socket.remoteAddress || 'unknown';
     if (isRateLimited(clientKey)) return sendJson(res, 429, { success: false, error: 'Too many requests; try again later' });
     try {
@@ -95,7 +119,7 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
       const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
-      const status = /too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502;
+      const status = error.statusCode || (/too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502);
       return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
