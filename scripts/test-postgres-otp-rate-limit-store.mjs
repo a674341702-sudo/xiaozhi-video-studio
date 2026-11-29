@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { createPostgresOtpRateLimitStore } from '../server/ai-gateway/postgres-otp-rate-limit-store.mjs';
+
+const phoneKey = randomBytes(32).toString('hex');
+const ipKey = randomBytes(32).toString('hex');
+const calls = [];
+let released = 0;
+const client = {
+  async query(sql, params) {
+    calls.push({ sql, params });
+    if (sql.startsWith('INSERT')) return { rows: [{ attempts: 1 }] };
+    return { rows: [] };
+  },
+  release() { released += 1; }
+};
+const store = createPostgresOtpRateLimitStore({ async connect() { return client; } });
+assert.deepEqual(await store.consumeAttemptAtomic({
+  phoneKey, challengeId: 'challenge_123456789012', ipKey, nowSeconds: 1_800_000_000
+}), { allowed: true });
+assert.equal(calls[0].sql, 'BEGIN');
+assert.equal(calls.filter(x => x.sql.startsWith('INSERT')).length, 3);
+assert.equal(calls.at(-1).sql, 'COMMIT');
+assert.equal(released, 1);
+assert.match(calls.find(x => x.sql.startsWith('INSERT')).sql, /ON CONFLICT/);
+assert.equal(calls.find(x => x.sql.startsWith('INSERT')).params[0], `phone:${phoneKey}`);
+assert.ok(calls.find(x => x.sql.startsWith('INSERT')).params[1] === 1_800_000_000);
+
+const deniedClient = {
+  async query(sql) {
+    if (sql.startsWith('INSERT')) return { rows: [{ attempts: 6 }] };
+    return { rows: [] };
+  },
+  release() {}
+};
+const denied = await createPostgresOtpRateLimitStore({ async connect() { return deniedClient; } }).consumeAttemptAtomic({
+  phoneKey, challengeId: 'challenge_123456789012', nowSeconds: 1_800_000_000
+});
+assert.deepEqual(denied, { allowed: false });
+await assert.rejects(() => store.consumeAttemptAtomic({ phoneKey: 'bad', challengeId: 'challenge_123456789012' }), /Invalid OTP rate-limit input/);
+assert.throws(() => createPostgresOtpRateLimitStore({}), /Pool-compatible/);
+
+let rolledBack = false, releasedAfterError = false;
+const broken = createPostgresOtpRateLimitStore({ async connect() {
+  return {
+    async query(sql) { if (sql === 'BEGIN') return { rows: [] }; if (sql === 'ROLLBACK') rolledBack = true; throw new Error('database unavailable'); },
+    release() { releasedAfterError = true; }
+  };
+} });
+await assert.rejects(() => broken.consumeAttemptAtomic({
+  phoneKey, challengeId: 'challenge_123456789012', nowSeconds: 1_800_000_000
+}), /database unavailable/);
+assert.equal(rolledBack, true);
+assert.equal(releasedAfterError, true);
+console.log('PostgreSQL OTP rate-limit store contract tests passed');
