@@ -15,6 +15,7 @@ import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { createSherpaMatchaZhClient } from './tts/sherpa-matcha-zh-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
 
@@ -159,13 +160,20 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <label class="xzw-field"><span>背景音乐（可上传已获授权音乐；留空自动使用内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>配音文件（手机录音或中文AI配音文件）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <div class="xzw-section">
+          <strong>中文 AI 配音（实验版）</strong>
+          <p class="xzw-note">普通话单音色，首次加载约160MB模型文件；只在本机浏览器运行。模型资源尚未完成正式托管与大陆网络验收，资源未部署时此功能会提示不可用，不影响手机录音和上传配音。</p>
+          <label class="xzw-field"><span>语速</span><select id="xzw-ai-voice-speed"><option value="0.9">稍慢 0.9×</option><option value="1" selected>标准 1.0×</option><option value="1.1">稍快 1.1×</option><option value="1.2">较快 1.2×</option></select></label>
+          <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice" type="button">✦ 用中文 AI 生成配音</button></div>
+          <p class="xzw-note" id="xzw-ai-voice-status" role="status">实验构建已通过自动中文 WAV 测试；等待模型资源部署。</p>
+        </div>
+        <div class="xzw-section">
           <strong>也可以直接用手机录旁白</strong>
           <p class="xzw-note">建议先点击生成配音稿，再安静环境中按稿朗读。录音只在本机处理，不会上传到服务器。</p>
           <div class="xzw-actions"><button class="xzw-secondary" id="xzw-record-start" type="button">开始录音</button><button class="xzw-secondary" id="xzw-record-stop" type="button" disabled>停止并使用录音</button></div>
           <p class="xzw-note" id="xzw-record-status" role="status">等待录音。浏览器会请求麦克风权限。</p>
           <audio id="xzw-record-preview" controls hidden style="width:100%;margin-top:8px"></audio>
         </div>
-        <p class="xzw-note">旧版在线模型依赖境外下载，已暂时停用；不会要求你购买接口或开通会员。当前还没有自动文字转语音，录音功能用于直接录制真人旁白。</p>
+        <p class="xzw-note">AI 配音模型首次加载约160MB，当前为单音色实验版；正式上线前仍需完成国内资源托管、安卓真机与微信浏览器测试。模型未加载成功时，手机录音和音频上传仍可照常使用。</p>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
         <div class="xzw-grid">
           <label class="xzw-field"><span>背景音乐音量（0–50%）</span><input id="xzw-music-volume" type="number" min="0" max="50" step="1" value="28" inputmode="numeric"></label>
@@ -394,6 +402,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   // Mobile-first local voice recording. Audio stays in this browser and is
   // queued as the same File input used by the existing timeline importer.
   let pendingVoiceFile = null;
+  let matchaZhClient = null;
+  let aiVoiceGenerationInProgress = false;
   let voiceRecorder = null;
   let voiceStream = null;
   let voiceChunks = [];
@@ -425,6 +435,48 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     preview.hidden = true;
     preview.load();
   };
+  $('xzw-ai-voice').addEventListener('click', async () => {
+    const narration = $('xzw-narration').value.trim();
+    const status = $('xzw-ai-voice-status');
+    const button = $('xzw-ai-voice');
+    if (!narration) { status.textContent = '请先生成或填写配音稿，再生成中文 AI 配音。'; $('xzw-narration').focus(); return; }
+    if (aiVoiceGenerationInProgress) return;
+    if (!window.isSecureContext || typeof Worker !== 'function') { status.textContent = '当前浏览器环境不支持安全的本地 AI 配音。请使用 HTTPS 页面，或改用手机录音/上传音频。'; return; }
+    const workerUrl = new URL(import.meta.env.BASE_URL + 'tts/matcha-zh/sherpa-onnx-tts.worker.js', window.location.origin);
+    if (!matchaZhClient && !window.confirm('首次加载中文 AI 配音模型约需下载160MB，耗时取决于网络和手机性能。模型只在本机浏览器运行。是否继续？')) return;
+    aiVoiceGenerationInProgress = true;
+    button.disabled = true;
+    try {
+      if (!matchaZhClient) {
+        status.textContent = '正在检查同源模型资源……';
+        const response = await fetch(workerUrl, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('中文 AI 模型文件尚未部署到当前站点。请先完成模型资源托管；你仍可使用手机录音或上传配音。');
+        matchaZhClient = createSherpaMatchaZhClient({ workerUrl, onProgress: progress => {
+          if (progress.stage === 'loading') status.textContent = '正在本机加载中文模型：' + (progress.message || '请稍候……');
+          else if (progress.stage === 'ready') status.textContent = '中文模型已就绪，正在生成配音……';
+          else if (progress.stage === 'generating') status.textContent = progress.progress === null ? '正在生成中文配音……' : '正在生成中文配音：' + Math.round(progress.progress * 100) + '%';
+        } });
+        await matchaZhClient.ready;
+      }
+      status.textContent = '正在生成中文配音，请不要关闭工作台……';
+      const file = await matchaZhClient.generate(narration, { speed: Number($('xzw-ai-voice-speed').value) || 1 });
+      if (!file.size || file.size > 40 * 1024 * 1024) throw new Error('生成的配音文件为空或超过40MB，请缩短配音稿后重试。');
+      pendingVoiceFile = file;
+      $('xzw-voice').value = '';
+      resetVoicePreview();
+      voicePreviewUrl = URL.createObjectURL(file);
+      const preview = $('xzw-record-preview');
+      preview.src = voicePreviewUrl;
+      preview.hidden = false;
+      invalidateProductionPreview();
+      status.textContent = '中文 AI 配音已生成并暂存在本机。请试听确认；点击“自动编排商家视频”即可加入配音轨。当前模型为单音色实验版。';
+      $('xzw-record-status').textContent = 'AI 配音已生成；也可以继续录音或重新生成。';
+    } catch (error) {
+      status.textContent = '中文 AI 配音暂不可用：' + (error?.message || '未知错误') + '。你仍可使用手机录音或上传已有配音。';
+      if (matchaZhClient && /failed|timed out|closed|crashed/i.test(error?.message || '')) { matchaZhClient.dispose(); matchaZhClient = null; }
+    } finally { aiVoiceGenerationInProgress = false; button.disabled = false; }
+  });
+
   $('xzw-record-start').addEventListener('click', async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       $('xzw-record-status').textContent = '当前浏览器不支持网页录音。请使用手机系统录音后，通过上方“配音文件”上传。';
@@ -685,6 +737,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       stopVoiceTracks();
     }
     resetVoicePreview();
+    if (matchaZhClient) { matchaZhClient.dispose(); matchaZhClient = null; }
+    aiVoiceGenerationInProgress = false;
+    $('xzw-ai-voice').disabled = false;
     modal.classList.remove('open');
   };
   launcher.addEventListener('click', () => modal.classList.add('open'));
