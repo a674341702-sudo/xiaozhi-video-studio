@@ -635,14 +635,19 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
           throw new Error(`Failed to capture canvas frame ${f}`);
         }
 
-        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, frameBlob.size, maxFrameBytes);
+        const frameBytes = frameBlob.size;
+        // During fetchFile, the Blob and returned Uint8Array coexist. During
+        // writeFile, the Uint8Array and FFmpeg WASM filesystem copy coexist.
+        // Reserve both copies against previously retained audio/video inputs.
+        assertFrameMemoryBudget(totalFrameBytes, frameBytes * 2, maxFrameBytes);
         const frameName = `frame_${String(f).padStart(5, '0')}.jpg`;
         frameBuffer = await fetchFile(frameBlob);
-        // fetchFile materializes a second copy; release the Blob before writing
-        // into FFmpeg's WASM filesystem to reduce the mobile peak-memory spike.
+        // Release the Blob before FFmpeg allocates its virtual-filesystem copy.
         frameBlob = null;
         trackExportFile(inputFiles, frameName);
         await ffmpeg.writeFile(frameName, frameBuffer);
+        // Only the retained FFmpeg filesystem copy remains after the write.
+        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, frameBytes, maxFrameBytes);
       } finally {
         // Drop JS references immediately, including on write/abort failures.
         frameBlob = null;
