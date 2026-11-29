@@ -28,10 +28,20 @@ assert.equal(
   'a proxy must not attach when the clip id now points to different source media'
 );
 
+const failedClip = { id: 'clip-failed', src: 'blob:failed-source', proxySrc: null, proxyState: 'pending' };
+const failedComposition = { getClip: id => id === failedClip.id ? failedClip : null };
+assert.equal(
+  applyGeneratedProxy(failedComposition, 'clip-failed', 'blob:failed-source', 'blob:failed-source', undefined, 'failed'),
+  true,
+  'a desktop proxy failure should leave the original media active'
+);
+assert.equal(failedClip.proxySrc, null);
+assert.equal(failedClip.proxyState, 'failed', 'desktop proxy failure must not be mislabeled as a mobile skip');
+
 const mobileClip = { id: 'clip-mobile', src: 'blob:mobile-source', proxySrc: null, proxyState: 'pending' };
 const mobileComposition = { getClip: id => id === mobileClip.id ? mobileClip : null };
 assert.equal(
-  applyGeneratedProxy(mobileComposition, 'clip-mobile', 'blob:mobile-source', 'blob:mobile-source'),
+  applyGeneratedProxy(mobileComposition, 'clip-mobile', 'blob:mobile-source', 'blob:mobile-source', undefined, 'skipped-mobile'),
   true,
   'a skipped mobile proxy should leave the original media active'
 );
