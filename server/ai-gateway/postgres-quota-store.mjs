@@ -7,6 +7,41 @@ function assertPool(pool) {
   if (!pool || typeof pool.connect !== 'function') throw new Error('A PostgreSQL Pool-compatible connection is required');
 }
 
+function assertReservationId(value) {
+  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error('A valid reservation UUID is required');
+  }
+}
+
+function assertDayKey(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value) ||
+      new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) !== value) {
+    throw new Error('A valid UTC day key is required');
+  }
+}
+
+function assertReserveInput({ principalId, requestId, dayKey, model, maxTokens, limits }) {
+  if (typeof principalId !== 'string' || !principalId.trim() || principalId.length > 160) throw new Error('A valid quota principal is required');
+  if (typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)) throw new Error('A valid quota request ID is required');
+  assertDayKey(dayKey);
+  if (typeof model !== 'string' || !model.trim() || model.length > 120) throw new Error('A valid quota model is required');
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens > 2147483647) throw new Error('A valid reservation token count is required');
+  if (!Number.isSafeInteger(limits?.dailyRequests) || limits.dailyRequests < 1 ||
+      !Number.isSafeInteger(limits?.dailyTokens) || limits.dailyTokens < 1) throw new Error('Quota limits are invalid');
+}
+
+function assertSettlementInput({ reservationId, actualTokens }) {
+  assertReservationId(reservationId);
+  if (!Number.isSafeInteger(actualTokens) || actualTokens < 0 || actualTokens > 2147483647) {
+    throw new Error('A valid actual token count is required');
+  }
+}
+
+function assertReleaseInput({ reservationId, reason }) {
+  assertReservationId(reservationId);
+  if (typeof reason !== 'string' || !reason.trim() || reason.length > 120) throw new Error('A valid quota release reason is required');
+}
+
 async function inTransaction(pool, operation) {
   assertPool(pool);
   const client = await pool.connect();
@@ -32,6 +67,7 @@ export function createPostgresQuotaStore(pool) {
 
   return {
     async reserveAtomic({ principalId, requestId, dayKey, model, maxTokens, limits }) {
+      assertReserveInput({ principalId, requestId, dayKey, model, maxTokens, limits });
       return inTransaction(pool, async (client) => {
         // Ensure the daily bucket exists, then serialize all quota changes for
         // this merchant/day through its row lock.
@@ -89,6 +125,7 @@ export function createPostgresQuotaStore(pool) {
     },
 
     async settleAtomic({ reservationId, actualTokens }) {
+      assertSettlementInput({ reservationId, actualTokens });
       return inTransaction(pool, async (client) => {
         // Read identifiers first, then lock daily bucket before reservation.
         // All mutation paths use this same lock order to avoid deadlocks with reserve.
@@ -129,6 +166,7 @@ export function createPostgresQuotaStore(pool) {
     },
 
     async releaseAtomic({ reservationId, reason }) {
+      assertReleaseInput({ reservationId, reason });
       return inTransaction(pool, async (client) => {
         // Keep the same daily-bucket -> reservation lock order as reserve/settle.
         const identityResult = await client.query(
