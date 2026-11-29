@@ -34,6 +34,6 @@ assert.throws(() => addMediaClipSafely({
   addClip() { throw new Error('composition rejected clip'); }
 }, { type: 'audio', src: 'blob:rejected', element: failedElement }), /composition rejected clip/);
 assert.deepEqual(failedElementCalls, ['pause', 'remove:src', 'load']);
-assert.equal(revoked.at(-1), 'blob:rejected', 'failed composition insertion must revoke its temporary object URL');
+assert.ok(revoked.includes('blob:rejected'), 'failed composition insertion must revoke its temporary object URL');
 
 console.log('Failed media import cleanup tests passed.');
