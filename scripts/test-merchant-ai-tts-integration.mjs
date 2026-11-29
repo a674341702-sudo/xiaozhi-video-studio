@@ -19,7 +19,7 @@ assert.match(voiceProfilesText, /zh-CN-YunxiNeural/);
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
-assert.match(workflow, /6 种女声 \\+ 4 种男声，共 10 种普通话音色/);
+assert.match(workflow, /6 种女声 \+ 4 种男声，共 10 种普通话音色/);
 assert.match(workflow, /<option value="xiaozhi_zh_f_warm"(?: selected)?>/);
 assert.match(workflow, /<option value="xiaozhi_zh_f_clear">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
