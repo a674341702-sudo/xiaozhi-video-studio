@@ -840,14 +840,13 @@ async function handleExport() {
   }
 
   isExporting = true;
-  if (btnExport) btnExport.disabled = true;
-
   exportAbortController = new AbortController();
   const signal = exportAbortController.signal;
 
   try {
-    // Include UI setup in the same recovery boundary as the export itself.
-    // A throwing dialog/button update must not leave the editor permanently locked.
+    // Include every UI lock operation in the recovery boundary. Even a
+    // throwing disabled-state setter must not strand the export state.
+    if (btnExport) btnExport.disabled = true;
     pause();
     showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
 
@@ -932,14 +931,23 @@ async function handleExport() {
     const msg = getExportErrorMessage(err);
     showToast(`导出失败：${msg}`, 'error', 9000);
   } finally {
+    // Cleanup each UI surface independently so one broken DOM operation
+    // cannot prevent the remaining controls and state from being restored.
     exportAbortController = null;
     isExporting = false;
-    hideProgress();
-    if (btnExport) btnExport.disabled = false;
-    if (progressCancelBtn) {
-      progressCancelBtn.disabled = true;
-      progressCancelBtn.textContent = '取消导出';
-    }
+    const restoreUi = (label, action) => {
+      try { action(); } catch (cleanupError) {
+        console.warn(`导出界面清理失败（${label}）：`, cleanupError);
+      }
+    };
+    restoreUi('进度窗口', hideProgress);
+    restoreUi('导出按钮', () => { if (btnExport) btnExport.disabled = false; });
+    restoreUi('取消按钮状态', () => {
+      if (progressCancelBtn) {
+        progressCancelBtn.disabled = true;
+        progressCancelBtn.textContent = '取消导出';
+      }
+    });
   }
 }
 
