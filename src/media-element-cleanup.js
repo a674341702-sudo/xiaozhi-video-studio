@@ -17,3 +17,17 @@ export function cleanupFailedMediaElement(element, objectUrl, mediaType = 'media
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+
+/**
+ * Add a decoded media element to the composition transactionally.
+ * If the composition rejects the clip, release the element and its object URL.
+ */
+export function addMediaClipSafely(composition, clipOptions) {
+  try {
+    return composition.addClip(clipOptions);
+  } catch (error) {
+    cleanupFailedMediaElement(clipOptions?.element, clipOptions?.src, clipOptions?.type);
+    throw error;
+  }
+}
