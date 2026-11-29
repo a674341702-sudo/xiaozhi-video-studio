@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cleanupFailedMediaElement } from '../src/media-element-cleanup.js';
+import { cleanupFailedMediaElement, addMediaClipSafely } from '../src/media-element-cleanup.js';
 
 const originalRevoke = URL.revokeObjectURL;
 const revoked = [];
@@ -23,4 +23,17 @@ try {
 } finally {
   URL.revokeObjectURL = originalRevoke;
 }
+
+const failedElementCalls = [];
+const failedElement = {
+  pause: () => failedElementCalls.push('pause'),
+  removeAttribute: name => failedElementCalls.push('remove:' + name),
+  load: () => failedElementCalls.push('load')
+};
+assert.throws(() => addMediaClipSafely({
+  addClip() { throw new Error('composition rejected clip'); }
+}, { type: 'audio', src: 'blob:rejected', element: failedElement }), /composition rejected clip/);
+assert.deepEqual(failedElementCalls, ['pause', 'remove:src', 'load']);
+assert.equal(revoked.at(-1), 'blob:rejected', 'failed composition insertion must revoke its temporary object URL');
+
 console.log('Failed media import cleanup tests passed.');
