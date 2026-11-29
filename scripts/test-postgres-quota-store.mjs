@@ -104,6 +104,53 @@ await assert.rejects(() => createPostgresQuotaStore(invalidLimitsPool).reserveAt
   model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 0 }
 }), /Quota limits are invalid/);
 assert.equal(invalidLimitsPool.calls.length, 0, 'invalid quota limits must be rejected before opening a transaction');
+assert.equal(invalidLimitsPool.calls.length, 0, 'invalid quota limits must be rejected before opening a transaction');
+
+// A failed COMMIT must trigger a best-effort rollback and always release the client.
+let commitFailureReleased = 0;
+const commitFailureCalls = [];
+const commitFailurePool = {
+  async connect() {
+    return {
+      async query(sql) {
+        commitFailureCalls.push(sql);
+        if (sql === 'COMMIT') throw new Error('simulated commit failure');
+        return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
+      },
+      release() { commitFailureReleased += 1; }
+    };
+  }
+};
+await assert.rejects(() => createPostgresQuotaStore(commitFailurePool).reserveAtomic({
+  principalId: 'merchant-commit-fail', requestId: 'request_commit_fail_001', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /simulated commit failure/);
+assert.equal(commitFailureCalls.at(-2), 'COMMIT');
+assert.equal(commitFailureCalls.at(-1), 'ROLLBACK');
+assert.equal(commitFailureReleased, 1, 'client must be released after commit failure');
+
+// If rollback itself fails, preserve the original query error and still release.
+let rollbackFailureReleased = 0;
+const rollbackFailurePool = {
+  async connect() {
+    return {
+      async query(sql) {
+        if (sql === 'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2 FOR UPDATE') {
+          throw new Error('original quota read failure');
+        }
+        if (sql === 'ROLLBACK') throw new Error('secondary rollback failure');
+        return { rows: [] };
+      },
+      release() { rollbackFailureReleased += 1; }
+    };
+  }
+};
+await assert.rejects(() => createPostgresQuotaStore(rollbackFailurePool).reserveAtomic({
+  principalId: 'merchant-rollback-fail', requestId: 'request_rollback_fail_01', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /original quota read failure/);
+assert.equal(rollbackFailureReleased, 1, 'client must be released even when rollback fails');
+
 
 const settledRetryPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
