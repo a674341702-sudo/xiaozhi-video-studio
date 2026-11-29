@@ -29,6 +29,30 @@ if (!connectionString) {
     });
     const migration = await readFile(new URL('../server/ai-gateway/migrations/001_ai_quota_ledger.sql', import.meta.url), 'utf8');
     await testPool.query(migration);
+    const invariantsMigration = await readFile(new URL('../server/ai-gateway/migrations/004_quota_reservation_invariants.sql', import.meta.url), 'utf8');
+    await testPool.query(invariantsMigration);
+
+    // Exercise the actual PostgreSQL CHECK constraints, not only their SQL text.
+    const constraintPrincipal = 'constraint-check-' + randomBytes(6).toString('hex');
+    const constraintDay = new Date().toISOString().slice(0, 10);
+    await testPool.query(
+      'INSERT INTO xz_ai_quota_daily (principal_id, day_key) VALUES ($1, $2)',
+      [constraintPrincipal, constraintDay]
+    );
+    await assert.rejects(
+      () => testPool.query(
+        "INSERT INTO xz_ai_quota_reservations (principal_id, request_id, day_key, model, reserved_tokens, actual_tokens, status) VALUES ($1, $2, $3, 'qwen3.7-plus', 100, 101, 'settled')",
+        [constraintPrincipal, 'constraint_over_reserved_001', constraintDay]
+      ),
+      (error) => error.code === '23514'
+    );
+    await assert.rejects(
+      () => testPool.query(
+        "INSERT INTO xz_ai_quota_reservations (principal_id, request_id, day_key, model, reserved_tokens, actual_tokens, status) VALUES ($1, $2, $3, 'qwen3.7-plus', 100, 10, 'pending')",
+        [constraintPrincipal, 'constraint_pending_fields_01', constraintDay]
+      ),
+      (error) => error.code === '23514'
+    );
 
     const store = createPostgresQuotaStore(testPool);
     const principalId = 'integration-' + randomBytes(6).toString('hex');
