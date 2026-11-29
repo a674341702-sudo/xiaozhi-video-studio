@@ -61,7 +61,7 @@ assert.equal(otpProviderCalls, 1, 'missing-Origin requests must be rejected befo
 for (const response of [httpLogin, blocked, blockedMetadata, missingOrigin, missingIp, httpLogout, replayLogout, invalidCsrf, wrongMethod]) {
   assert.equal(response.headers['Cache-Control'], 'no-store');
   assert.equal(response.headers.Pragma, 'no-cache');
-  assert.match(response.headers['Content-Type'], /^application\\/json/);
+  assert.equal(response.headers['Content-Type'].startsWith('application/json'), true);
 }
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
