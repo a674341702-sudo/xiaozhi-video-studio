@@ -18,6 +18,7 @@ const pool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
   if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
   if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: '00000000-0000-4000-8000-000000000001' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
   return { rows: [] };
 });
 const store = createPostgresQuotaStore(pool);
@@ -32,6 +33,19 @@ assert.ok(pool.calls.some((call) => call.sql.includes('FOR UPDATE')), 'daily quo
 assert.ok(pool.calls.every((call) => !call.sql.includes('merchant-1')), 'merchant input must be parameterized');
 assert.equal(pool.calls.at(-1).sql, 'COMMIT');
 assert.equal(pool.released, 1);
+
+const counterRacePool = makePool((sql) => {
+  if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
+  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
+  if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: '00000000-0000-4000-8000-000000000002' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 0 };
+  return { rows: [] };
+});
+await assert.rejects(() => createPostgresQuotaStore(counterRacePool).reserveAtomic({
+  principalId: 'merchant-1', requestId: 'request_counter_race_001', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 400, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /Quota bucket changed or reached a database counter limit/);
+assert.equal(counterRacePool.calls.at(-1).sql, 'ROLLBACK', 'counter update mismatch must roll back inserted reservation');
 
 const duplicatePool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 1, used_tokens: 100, pending_tokens: 400 }] };
