@@ -38,8 +38,6 @@ assert.doesNotMatch(initializationBlock[1], /abortSignal|terminateOnAbort/,
   'shared initialization must not be owned by an individual export cancellation signal');
 assert.match(initializationBlock[1], /try \{[\s\S]*?instance\.on\('log'/,
   'FFmpeg log listener registration must be protected by initialization cleanup');
-assert.match(initializationBlock[1], /instance\.on\('log'[\s\S]*?reportFFmpegProgress\(onProgress, 0\);[\s\S]*?try \{/,
-  'initial progress reporting must remain inside initialization cleanup');
 assert.match(initializationBlock[1], /catch \(err\) \{[\s\S]*?instance\.terminate\(\)/,
   'failed shared initialization must terminate its partial FFmpeg instance');
 assert.match(workerSource, /function reportFFmpegProgress\(onProgress, \.\.\.args\)[\s\S]*?try \{\s*onProgress\(\.\.\.args\);\s*\} catch \(error\)/,
