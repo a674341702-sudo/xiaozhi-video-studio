@@ -72,11 +72,13 @@ POST /v1/tts，Content-Type: application/json
 - ONNX 推理需要两组模型资源：`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` 与配套的 `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`，不能只下载其中一个。
 - 官方代码仓库标注 Apache-2.0；ONNX 模型卡也标注 Apache-2.0。正式分发前仍需逐项保留模型、代码及依赖的许可证和 NOTICE。
 - 官方资料报告单核/四核 CPU 的可运行性，但这不是我们目标托管环境的性能保证。
+- 已检索到 ModelScope 上存在 `openmoss/MOSS-TTS-Nano` 模型页，可作为国内下载路线进一步核查；但当前公开资料尚不能确认它是否包含与官方 ONNX CPU 版本完全匹配的两组 ONNX 权重。不能仅凭模型页存在就宣称 ONNX 权重已在国内镜像齐全。
 
 官方资料：
 - https://github.com/OpenMOSS/MOSS-TTS-Nano
 - https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
 - https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
+- ModelScope 候选镜像页：https://modelscope.cn/models/openmoss/MOSS-TTS-Nano/summary
 
 ### 小智视频实测门槛
 
