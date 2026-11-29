@@ -15,7 +15,7 @@ import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
 import { cleanupFFmpegFiles } from './ffmpeg-file-cleanup.js';
 import { trackExportFile } from './export-file-tracker.js';
-import { assertFrameMemoryBudget } from './export-frame-budget.js';
+import { assertFrameMemoryBudget, assertMp4OutputPeakMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate, getAudioExportPeakMemoryEstimate } from './audio-render-memory.js';
@@ -742,6 +742,9 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       throw new Error('FFmpeg failed to produce output MP4');
     }
     validateMp4Output(mp4Data);
+    // During handoff, the encoded MP4 remains in WASM memory while readFile
+    // returns JS bytes and Blob construction copies those bytes again.
+    assertMp4OutputPeakMemoryBudget(totalFrameBytes, mp4Data.byteLength, maxFrameBytes);
 
     if (onProgress) onProgress(100, 'Export complete');
     return { blob: createMp4Blob(mp4Data), ext: 'mp4' };
