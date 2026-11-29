@@ -1,9 +1,11 @@
 const MAX_TTS_WAV_BYTES = 40 * 1024 * 1024;
-const FALLBACK_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
+const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm', 'xiaozhi_zh_f_clear', 'xiaozhi_zh_m_steady', 'xiaozhi_zh_m_bright']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
 const KNOWN_VOICE_LABELS = Object.freeze({
-  hojo_zh_f_01: '温柔女声',
-  hojo_zh_f_02: '清晰女声'
+  xiaozhi_zh_f_warm: '温柔女声',
+  xiaozhi_zh_f_clear: '清晰女声',
+  xiaozhi_zh_m_steady: '沉稳男声',
+  xiaozhi_zh_m_bright: '阳光男声'
 });
 
 export function getRemoteTtsEndpoint() {
@@ -68,7 +70,7 @@ export async function checkRemoteTtsHealth({ signal } = {}) {
   return { configured: true, ready: payload.ready === true, engine: payload.engine || '', error: payload.error || '' };
 }
 
-export async function synthesizeMerchantVoice({ text, voice = 'hojo_zh_f_01', signal } = {}) {
+export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) throw new Error('统一中文配音服务尚未配置');
   const narration = String(text || '').trim();
