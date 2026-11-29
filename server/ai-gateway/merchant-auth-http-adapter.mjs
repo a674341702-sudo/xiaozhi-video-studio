@@ -36,6 +36,27 @@ export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX
   return { success: true, body: value };
 }
 
+/** Require an exact configured origin and reject browser cross-site Fetch Metadata. */
+export function isMerchantAuthRequestSameOrigin(request, allowedOrigin) {
+  if (typeof allowedOrigin !== 'string' || !allowedOrigin.trim()) return false;
+  let expected;
+  try {
+    const parsed = new URL(allowedOrigin);
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.origin !== allowedOrigin) return false;
+    expected = parsed.origin;
+  } catch {
+    return false;
+  }
+  const origin = request?.headers?.origin;
+  if (typeof origin !== 'string') return false;
+  let actual;
+  try { actual = new URL(origin).origin; } catch { return false; }
+  if (actual !== expected || origin !== actual) return false;
+  const fetchSite = request?.headers?.['sec-fetch-site'];
+  if (fetchSite !== undefined && fetchSite !== 'same-origin') return false;
+  return true;
+}
+
 const errorResponse = (statusCode, error) => ({
   statusCode,
   headers: { 'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Content-Type': 'application/json; charset=utf-8' },
