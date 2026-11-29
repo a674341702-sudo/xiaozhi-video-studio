@@ -4,13 +4,13 @@ import { createMerchantScriptMessages, parseMerchantScriptResponse } from './mer
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
-const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max'];
+const DEFAULT_MODELS = ['qwen3.7-plus', 'qwen4-max'];
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const MAX_RATE_BUCKETS = 5000;
 const requestBuckets = new Map();
 
-export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
+export function createChatPayload({ messages, model = 'qwen3.7-plus', maxTokens = 1000, env = process.env }) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) throw new Error('messages must contain between 1 and 30 items');
   const normalized = messages.map((item) => {
     if (!item || !['system', 'user', 'assistant'].includes(item.role) || typeof item.content !== 'string') throw new Error('Each message needs a supported role and string content');
@@ -126,7 +126,7 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
       const body = await readJson(req);
       if (route === 'merchant-script') {
         const messages = createMerchantScriptMessages(body.brief || {});
-        const result = await callBailianChat({ messages, model: body.model || 'qwen-plus', maxTokens: 1000 });
+        const result = await callBailianChat({ messages, model: body.model || 'qwen3.7-plus', maxTokens: 1000 });
         const script = parseMerchantScriptResponse(result.content);
         return sendJson(res, 200, { success: true, model: result.model, script });
       }
