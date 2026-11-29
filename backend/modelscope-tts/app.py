@@ -154,12 +154,13 @@ def synthesize(payload: TTSRequest, request: Request):
                     timeout=300.0,
                 )
             if response.status_code != 200:
-                detail = "Kokoro 语音生成失败（HTTP " + str(response.status_code) + "）"
-                try:
-                    detail = response.json().get("error", {}).get("code") or detail
-                except Exception:
-                    pass
-                raise HTTPException(status_code=503 if response.status_code == 409 else response.status_code,
+                # Preserve the upstream diagnostic message; the old code discarded it
+                # unless the response happened to use one specific JSON shape.
+                body = response.text.strip().replace("\\n", " ")
+                if len(body) > 1200:
+                    body = body[:1200] + "...(truncated)"
+                detail = f"Kokoro 上游生成失败：HTTP {response.status_code}; " + (body or "上游未返回错误详情")
+                raise HTTPException(status_code=503 if response.status_code in (409, 429) else 502,
                                     detail=detail)
             audio = response.content
             if len(audio) < 1024 or "wav" not in response.headers.get("content-type", "audio/wav").lower():
