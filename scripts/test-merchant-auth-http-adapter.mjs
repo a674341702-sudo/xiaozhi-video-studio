@@ -58,11 +58,6 @@ assert.equal(blockedMetadata.statusCode, 403);
 const missingOrigin = await handleMerchantAuthHttpRequest({ method: 'POST', url: '/api/merchant/login', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '203.0.113.22' }, async *[Symbol.asyncIterator]() { yield '{}'; } }, deps);
 assert.equal(missingOrigin.statusCode, 403);
 assert.equal(otpProviderCalls, 1, 'missing-Origin requests must be rejected before OTP provider invocation');
-for (const response of [httpLogin, blocked, blockedMetadata, missingOrigin, missingIp, httpLogout, replayLogout, invalidCsrf, wrongMethod]) {
-  assert.equal(response.headers['Cache-Control'], 'no-store');
-  assert.equal(response.headers.Pragma, 'no-cache');
-  assert.equal(response.headers['Content-Type'].startsWith('application/json'), true);
-}
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
 
@@ -93,4 +88,9 @@ const wrongMethod = await handleMerchantAuthHttpRequest(httpRequest({
 }), deps);
 assert.equal(wrongMethod.statusCode, 405);
 assert.equal(wrongMethod.headers.Allow, 'POST');
+for (const response of [httpLogin, blocked, blockedMetadata, missingOrigin, missingIp, httpLogout, replayLogout, invalidCsrf, wrongMethod]) {
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(response.headers.Pragma, 'no-cache');
+  assert.equal(response.headers['Content-Type'].startsWith('application/json'), true);
+}
 console.log('Merchant auth HTTP composition tests passed');
