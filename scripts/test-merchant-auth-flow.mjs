@@ -25,7 +25,7 @@ const quotaStore = {
     return { allowed: true, requestId: input.requestId, reservationId: 'reservation-e2e-1' };
   },
   async settleAtomic(input) {
-    quotaEvents.push(['settle', input.principalId]);
+    quotaEvents.push(['settle', input.reservationId]);
     return { settled: true };
   },
   async releaseAtomic(input) {
@@ -60,7 +60,7 @@ const request = await runAuthenticatedMerchantAiRequest({
   getActualTokens: (result) => result.usage.totalTokens
 });
 assert.equal(request.success, true);
-assert.deepEqual(quotaEvents, [['reserve', 'merchant-e2e-1'], ['settle', 'merchant-e2e-1']]);
+assert.deepEqual(quotaEvents, [['reserve', 'merchant-e2e-1'], ['settle', 'reservation-e2e-1']]);
 
 const logout = await handleMerchantLogout({
   cookieHeader: login.headers['Set-Cookie'],
