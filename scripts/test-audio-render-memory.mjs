@@ -19,8 +19,10 @@ console.log('Offline audio render memory estimate tests passed.');
 
 import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
-const preflight = source.indexOf('const estimatedAudioBytes = getAudioExportPeakMemoryEstimate(duration)');
+const preflight = source.indexOf('const estimatedAudioPeakBytes = getAudioExportPeakMemoryEstimate(duration)');
 const allocation = source.indexOf('audioBuffer = await renderMixedAudio');
 assert.ok(preflight >= 0 && allocation > preflight, 'audio memory must be checked before OfflineAudioContext rendering');
-assert.match(source, /assertFrameMemoryBudget\(0, estimatedAudioBytes, maxFrameBytes\)/);
+assert.match(source, /assertFrameMemoryBudget\(0, estimatedAudioPeakBytes, maxFrameBytes\)/);
+assert.match(source, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioBytes\)/,
+  'decoded sources should reserve only the render-stage output, not the later WAV handoff copies');
 console.log('Offline audio allocation preflight integration tests passed.');
