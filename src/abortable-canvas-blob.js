@@ -13,8 +13,12 @@ export function captureCanvasBlob(canvas, type, quality, abortSignal, timeoutMs 
     let settled = false;
     let timer = null;
     const cleanup = () => {
-      abortSignal?.removeEventListener('abort', onAbort);
-      if (timer !== null) clearTimeout(timer);
+      // Cleanup must never replace the original capture result or error.
+      try { abortSignal?.removeEventListener('abort', onAbort); } catch (_) {}
+      if (timer !== null) {
+        try { clearTimeout(timer); } catch (_) {}
+        timer = null;
+      }
     };
     const finish = (callback, value) => {
       if (settled) return;
@@ -24,9 +28,9 @@ export function captureCanvasBlob(canvas, type, quality, abortSignal, timeoutMs 
     };
     const onAbort = () => finish(reject, new DOMException('Export aborted', 'AbortError'));
 
-    abortSignal?.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => finish(reject, new Error('手机浏览器生成画面帧超时，可能是内存不足。请降低导出画质或缩短视频后重试。')), timeoutMs);
     try {
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
+      timer = setTimeout(() => finish(reject, new Error('手机浏览器生成画面帧超时，可能是内存不足。请降低导出画质或缩短视频后重试。')), timeoutMs);
       canvas.toBlob(blob => {
         if (abortSignal?.aborted) {
           onAbort();
