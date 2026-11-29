@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cleanupExportDownloadFallback, clearExportDownloadFallbackTimer, resetExportDownloadFallback } from '../src/export-download-fallback.js';
 
 function makeElement({ failHidden = false, failHref = false, failDownload = false, failHandler = false } = {}) {
@@ -52,6 +53,14 @@ for (const failure of [
 }
 
 cleanupExportDownloadFallback(null);
+
+const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(mainSource, /resetExportDownloadFallback\(/,
+  'starting a new export must retire the previous fallback link');
+assert.match(mainSource, /scheduleExportDownloadFallbackCleanup\(downloadFallback\)/,
+  'both initial and retry fallback links must schedule cleanup');
+assert.match(mainSource, /exportDownloadFallbackTimer = null;/,
+  'expired timer handles must not remain retained after cleanup');
 
 const timerCalls = [];
 assert.equal(clearExportDownloadFallbackTimer(42, timer => timerCalls.push(timer)), null);
