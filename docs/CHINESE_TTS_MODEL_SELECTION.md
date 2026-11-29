@@ -19,7 +19,9 @@ Matcha Chinese Baker 浏览器实验已成功生成真实中文 WAV，但不作�
 - 基础模型页面声明 Apache-2.0，并说明中文训练语料由 LongMaoData 专业数据集公司免费、宽松授权提供。
 - ONNX社区量化模型页面声明 Apache-2.0。
 - JS封装代码仓库声明 Apache-2.0。
-- 量化仓库包含 `model_int8.onnx` / `model_quantized.onnx`，页面显示单个文件约127MB；voice目录约53.8MB，每个voice约522KB。实际应用可只选择一个中文voice，避免把全部voice文件放入首屏。
+- 量化仓库包含 `onnx/model_int8.onnx` 与 `onnx/model_quantized.onnx`，页面显示单个文件约127MB；`voices/`目录约53.8MB，每个voice约522KB。实际应用可只选择一个中文voice（例如 `zf_001.bin`），避免把全部voice文件放入首屏。
+- 最小本地模型包预计只需：`config.json`、`tokenizer.json`、`tokenizer_config.json`、`onnx/model_int8.onnx`、`voices/zf_001.bin`，另加运行时JS/WASM依赖。必须通过实际加载测试确认文件集合完整。
+- 目前检索到的魔搭 Kokoro 公开仓库是英文 `onnx-community/Kokoro-82M-ONNX`，尚未找到对应的 v1.1 中文 ONNX 镜像；中文模型需先确认上游再自行上传到魔搭，不能直接把现有英文仓库当作中文模型。
 - 浏览器运行路径为 Transformers.js + ONNX Runtime Web，WebGPU优先，WASM可作为回退。
 - uzen-zone/kokoro-js 当前中文音素化Golden corpus记录164例、143例匹配、21例已知差异；长尾多音字、分词和文本归一化仍需测试。
 
@@ -50,5 +52,5 @@ Matcha Chinese Baker 浏览器实验已成功生成真实中文 WAV，但不作�
 ## 当前状态
 
 - Matcha模型：构建与CI smoke test通过，但因训练数据非商业授权风险，工作台入口已禁用。
-- Kokoro候选：初步许可证和浏览器路线有希望，尚未在本项目构建、尚未完成大陆资源托管和安卓真机测试。
+- Kokoro候选：基础模型与ONNX量化页声明Apache-2.0，浏览器JS封装为Apache-2.0；初步许可证和浏览器路线有希望，尚未在本项目构建、尚未完成大陆资源托管和安卓真机测试。
 - 不合并PR、不部署正式Pages，直到商用授权、性能、网络和用户确认全部通过。
