@@ -46,9 +46,11 @@ export class Composition {
     this.clips = [];
     this.selectedClipId = null;
     this.history = new History(100);
+    this.onMediaUrlOwnershipChanged = null;
 
     // Internal clip registry by id for O(1) lookups
     this._clipMap = new Map();
+    this.history.onChange = () => this._notifyMediaUrlOwnershipChanged();
 
     // Keep a complete baseline snapshot so the first user edit can be undone.
     this._lastHistorySnapshot = null;
@@ -242,6 +244,37 @@ export class Composition {
     });
   }
 
+  _snapshotMediaReferences(snapshot) {
+    return (snapshot?.clips || [])
+      .filter(clip => typeof clip.src === 'string' && clip.src.startsWith('blob:'))
+      .map(clip => ({ clipId: clip.id, url: clip.src }));
+  }
+
+  _notifyMediaUrlOwnershipChanged() {
+    if (typeof this.onMediaUrlOwnershipChanged !== 'function') return;
+    const references = [];
+    for (const clip of this.clips) {
+      if (typeof clip.src === 'string' && clip.src.startsWith('blob:')) {
+        references.push({ ownerId: `active:${clip.id}`, url: clip.src });
+      }
+    }
+    this.history.stack.forEach((command, index) => {
+      const retained = command.mediaReferences;
+      if (!retained) return;
+      for (const side of ['before', 'after']) {
+        for (const reference of retained[side] || []) {
+          references.push({
+            ownerId: `history:${index}:${side}:${reference.clipId}`,
+            url: reference.url
+          });
+        }
+      }
+    });
+    try { this.onMediaUrlOwnershipChanged(references); } catch (error) {
+      console.error('Media URL ownership sync failed:', error);
+    }
+  }
+
   _recordSnapshotChange(name, before, after) {
     if (this._snapshotSignature(before) === this._snapshotSignature(after)) {
       this._lastHistorySnapshot = after;
@@ -250,6 +283,10 @@ export class Composition {
 
     this.history.push({
       name,
+      mediaReferences: {
+        before: this._snapshotMediaReferences(before),
+        after: this._snapshotMediaReferences(after)
+      },
       do: () => {},
       undo: () => this._applySnapshot(before),
       redo: () => this._applySnapshot(after)
@@ -267,6 +304,10 @@ export class Composition {
       this._lastHistorySnapshot = snapshot;
       this.history.push({
         name: 'initial state',
+        mediaReferences: {
+          before: this._snapshotMediaReferences(snapshot),
+          after: this._snapshotMediaReferences(snapshot)
+        },
         do: () => {},
         undo: () => this._applySnapshot(snapshot),
         redo: () => this._applySnapshot(snapshot)
