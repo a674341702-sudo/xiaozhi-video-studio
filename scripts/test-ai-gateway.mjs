@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict';
-import { callBailianChat, createChatPayload, isRateLimited, startAiGateway } from '../server/ai-gateway/server.mjs';
+import { callBailianChat, createChatPayload, isRateLimited, readJson, startAiGateway } from '../server/ai-gateway/server.mjs';
 
 const messages = [{ role: 'user', content: '写一句咖啡店宣传语' }];
+
+const makeRequest = (chunks, headers = { 'content-type': 'application/json' }, resume = () => {}) => ({
+  headers, resume,
+  async *[Symbol.asyncIterator]() { for (const chunk of chunks) yield chunk; }
+});
+assert.deepEqual(await readJson(makeRequest([Buffer.from('{"ok":'), Buffer.from('true}') ])), { ok: true });
+await assert.rejects(readJson(makeRequest([Buffer.from([0xc3, 0x28])])), (error) => error.statusCode === 400 && /UTF-8/.test(error.message));
+await assert.rejects(readJson(makeRequest([Buffer.from('{}')], { 'content-type': 'application/json', 'content-length': 'not-a-number' })), (error) => error.statusCode === 400);
+let declaredBodyResumed = false;
+await assert.rejects(
+  readJson(makeRequest([], { 'content-type': 'application/json', 'content-length': String(70 * 1024) }, () => { declaredBodyResumed = true; })),
+  (error) => error.statusCode === 413
+);
+assert.equal(declaredBodyResumed, true);
+let oversizedStreamDrained = false;
+const oversizedStream = {
+  headers: { 'content-type': 'application/json' },
+  async *[Symbol.asyncIterator]() {
+    yield Buffer.alloc(40 * 1024, 0x61);
+    yield Buffer.alloc(30 * 1024, 0x62);
+    oversizedStreamDrained = true;
+  }
+};
+await assert.rejects(readJson(oversizedStream), (error) => error.statusCode === 413);
+assert.equal(oversizedStreamDrained, true, 'stream reader must drain remaining chunks after crossing the limit');
 const payload = createChatPayload({ messages });
 assert.equal(payload.model, 'qwen3.7-plus');
 assert.equal(createChatPayload({ model: 'qwen4-max', messages }).model, 'qwen4-max');
