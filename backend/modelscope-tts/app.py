@@ -15,10 +15,12 @@ from pydantic import BaseModel, Field
 MODEL_DIR = Path(os.getenv("XIAOZHI_TTS_MODEL_DIR", "/mnt/workspace/models"))
 MAX_TEXT_CHARS = int(os.getenv("XIAOZHI_TTS_MAX_CHARS", "600"))
 RATE_LIMIT_PER_MINUTE = int(os.getenv("XIAOZHI_TTS_RATE_LIMIT", "5"))
-ALLOWED_VOICES = {"hojo_zh_f_01", "hojo_zh_f_02", "hojo_zh_m_01", "hojo_zh_m_02"}
+# Hojo-TTS-Light-40M officially publishes only two Mandarin voices, both female.
+# Do not invent Chinese male IDs from its English voice catalog.
+ALLOWED_VOICES = {"hojo_zh_f_01", "hojo_zh_f_02"}
 SAMPLE_RATE = 24000
 
-app = FastAPI(title="Xiaozhi Unified Chinese TTS", version="1.0.0")
+app = FastAPI(title="Xiaozhi Unified Chinese TTS", version="1.0.1")
 origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "https://a674341702-sudo.github.io").split(",") if item.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins or ["*"],
                    allow_methods=["GET", "POST", "OPTIONS"],
