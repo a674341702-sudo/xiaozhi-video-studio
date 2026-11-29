@@ -75,3 +75,7 @@ node server/ai-gateway/server.mjs
 ### 可选真实 PostgreSQL 集成测试
 
 `scripts/test-postgres-quota-integration.mjs` 支持在隔离测试数据库中执行真实 PostgreSQL 迁移、并发额度预留、幂等重试、结算和释放测试。默认未设置 `XIAOZHI_QUOTA_TEST_DATABASE_URL` 时会明确跳过，不建立任何数据库连接。启用时，脚本会先检查数据库名必须以 `_test`/`_testing` 结尾或等于 `xiaozhi_quota_test`，随后只在随机隔离 schema 中建表，结束后删除该 schema。该可选测试需要运行环境自行提供 `pg` 包和专用测试数据库；不得把生产数据库或用户业务数据库作为测试目标。CI 默认不配置连接串，因此不会连接外部数据库。
+
+### Pending 预留对账
+
+`operations/pending-reservations.sql` 是只读对账报表，可用于检查超过指定时间仍处于 pending 的额度预留及对应每日计数。它不会自动释放预留。进程崩溃、客户端断开或上游超时并不能证明模型未执行；只有通过服务商请求记录/明确失败结果确认未产生调用后，运维人员才可按审计流程处理。若无法确认上游结果，应保留 pending 并人工核对，不能为了释放额度而猜测。
