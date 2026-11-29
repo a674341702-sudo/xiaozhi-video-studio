@@ -49,6 +49,10 @@ export function createProjectTabPresence({
     }
     if (!['open', 'heartbeat'].includes(message.type) ||
         typeof message.projectId !== 'string' || !message.projectId) return null;
+    const previous = peers.get(message.tabId);
+    if (previous && previous.projectId !== message.projectId) {
+      notified.delete(message.tabId + ':' + previous.projectId);
+    }
     peers.set(message.tabId, { projectId: message.projectId, lastSeen: now() });
     notifyConflict(message.tabId, message.projectId);
     return null;
