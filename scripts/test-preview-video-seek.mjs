@@ -14,4 +14,14 @@ assert.match(source, /video\.addEventListener\('loadeddata', repaintWhenFrameRea
   'preview must repaint when media data becomes available without a seek event');
 assert.match(source, /video\.addEventListener\('canplay', repaintWhenFrameReady\)/,
   'preview must repaint when the browser can provide a frame after loading');
+const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
+const seek = worker.match(/function seekVideoToOffset\(video, offset, abortSignal\) \{([\s\S]*?)\n\}\n\n\/\*\*/);
+assert.ok(seek, 'export video seek helper must remain identifiable');
+assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\([\s\S]*?requestAnimationFrame\([\s\S]*?\), 250\)/,
+  'embedded browsers with a stalled requestVideoFrameCallback must fall back to the next paint');
+assert.match(seek[1], /clearTimeout\(videoFrameFallbackTimer\)/,
+  'the fallback timer must be released when seek completes or is cancelled');
+assert.match(seek[1], /cancelVideoFrameCallback\?\.\(frameCallbackId\)/,
+  'the stalled video-frame callback must be cancelled before scheduling its fallback');
+
 console.log('Preview video seek and stale-frame regression tests passed.');
