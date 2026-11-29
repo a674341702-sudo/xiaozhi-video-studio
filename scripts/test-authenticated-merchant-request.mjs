@@ -78,4 +78,17 @@ const common = {
   assert.deepEqual(calls.map((entry) => entry[0]), ['reserve', 'release']);
 }
 
+
+{
+  calls.length = 0;
+  const result = await runAuthenticatedMerchantAiRequest({
+    ...common,
+    callProvider: async () => ({ usage: null }),
+    getActualTokens: (providerResult) => providerResult.usage?.total_tokens
+  });
+  assert.equal(result.statusCode, 503);
+  assert.equal(result.reason, 'quota_settlement_failed_pending_reconciliation');
+  assert.deepEqual(calls.map((entry) => entry[0]), ['reserve'], 'missing provider usage must never be settled as zero tokens');
+}
+
 console.log('Authenticated merchant quota request tests passed');
