@@ -330,81 +330,145 @@
       #xiaozhi-home .xh-v3-flow span{font-size:10px}
       #xiaozhi-home .xh-v3-flow i{margin:0 4px}
     }
+
+    /* Mobile app-style homepage v4: restore all home sections and keep them visible. */
+    #xiaozhi-home.xh-mobile-v4{min-height:100svh;padding:calc(12px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));background:#f5f7fc;color:#1c2b43;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-shell{width:100%;max-width:520px;margin:0 auto}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-top{height:42px;display:flex;align-items:center;justify-content:space-between;margin:0 2px 18px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-brand{font-size:21px;font-weight:900;letter-spacing:-.4px;color:#203a67}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-brand span{color:#5e72dd;margin-right:5px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-tag{padding:7px 10px;border-radius:99px;background:#e9edff;color:#6674bd;font-size:10px;font-weight:700}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-hero{padding:23px 20px 22px;border-radius:22px;background:linear-gradient(130deg,#3157a6,#5574e4 65%,#7865df);color:#fff;box-shadow:0 12px 26px #5369cb25}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-kicker{font-size:11px;letter-spacing:1px;font-weight:750;color:#dce5ff;margin-bottom:11px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-hero h1{font-size:clamp(24px,6vw,30px);line-height:1.32;letter-spacing:-.5px;font-weight:900;margin:0 0 8px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-hero p{margin:0;color:#e6eaff;font-size:12px;line-height:1.6}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary{width:100%;min-height:88px;display:flex;align-items:center;gap:13px;margin:14px 0 13px;padding:14px 16px;border:1px solid #e6eaf5;border-radius:19px;background:#fff;color:#263b64;text-align:left;box-shadow:0 7px 20px #243e6810;font:inherit;cursor:pointer;touch-action:manipulation}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary:active{transform:scale(.99)}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary-icon{width:49px;height:49px;flex:0 0 49px;display:grid;place-items:center;border-radius:15px;background:#edf0ff;color:#6374dc;font-size:30px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary strong{display:block;font-size:16px;font-weight:850;margin-bottom:5px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary small{display:block;color:#8490a4;font-size:11px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-primary>b{margin-left:auto;font-size:25px;color:#9ba6ba}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-steps{display:flex;align-items:center;justify-content:space-between;padding:14px 12px;border:1px solid #e9edf5;border-radius:16px;background:#fff}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-steps div{display:flex;align-items:center;gap:7px;white-space:nowrap}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-steps i{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#eef0ff;color:#6876d6;font-style:normal;font-size:11px;font-weight:850}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-steps strong{font-size:11px;color:#52617a}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-steps>span{height:1px;min-width:8px;flex:1;margin:0 7px;background:#e5e9f2}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-section{margin-top:25px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 11px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-heading h2{margin:0;font-size:16px;font-weight:900;color:#263650}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-heading small{font-size:10px;color:#929caf}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row{width:100%;min-height:70px;display:flex;align-items:center;gap:12px;margin:0 0 9px;padding:11px 13px;border:1px solid #e9edf4;border-radius:16px;background:#fff;color:#24344e;text-align:left;font:inherit;cursor:pointer;touch-action:manipulation}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row:active{background:#f9faff}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row>span:nth-child(2){min-width:0}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row strong{display:block;font-size:13px;font-weight:800;margin-bottom:4px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row small{display:block;font-size:10px;color:#8994a6;line-height:1.4}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-row>b{margin-left:auto;color:#a1aabd;font-size:22px;font-weight:400}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon{width:41px;height:41px;flex:0 0 41px;display:grid;place-items:center;border-radius:13px;font-size:19px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon.purple{background:#f0edff}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon.blue{background:#eaf1ff}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon.yellow{background:#fff4df}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon.green{background:#e8f6ef}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-icon.slate{background:#edf0f5}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-tools{display:grid;grid-template-columns:1fr;gap:0}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-panel{padding:14px;border:1px solid #e8edf5;border-radius:17px;background:#fff;box-shadow:0 4px 14px #20385d08}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-panel>strong{display:block;font-size:13px;color:#31425d;margin-bottom:5px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-panel>p{font-size:11px;line-height:1.55;color:#8994a6;margin:0 0 11px}
+    #xiaozhi-home.xh-mobile-v4 .xh-link-input,#xiaozhi-home.xh-mobile-v4 .xh-link-notes,#xiaozhi-home.xh-mobile-v4 .xh-case-search{width:100%;min-height:46px;border:1px solid #e4e9f1;border-radius:12px;background:#fafbfe;padding:11px 12px;font:inherit;font-size:13px;color:#24344e;outline:none}
+    #xiaozhi-home.xh-mobile-v4 .xh-link-notes{min-height:74px;margin-top:8px;resize:vertical}
+    #xiaozhi-home.xh-mobile-v4 .xh-link-submit{width:100%;min-height:46px;margin-top:9px;border:0;border-radius:12px;background:linear-gradient(100deg,#4d6bd7,#705ed8);color:#fff;font:inherit;font-size:13px;font-weight:800}
+    #xiaozhi-home.xh-mobile-v4 .xh-link-foot{display:block;margin-top:8px;color:#929cac;font-size:10px;line-height:1.5}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-search{margin-bottom:11px;background:#fff}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-cases{display:grid;grid-template-columns:1fr;gap:10px}
+    #xiaozhi-home.xh-mobile-v4 .xh-case{width:100%;display:flex;align-items:center;overflow:hidden;min-height:91px;text-align:left;border:1px solid #e7ecf4;border-radius:16px;background:#fff;padding:0;box-shadow:0 4px 13px #243e6809;color:#253650;font:inherit;cursor:pointer}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-art{width:94px;height:91px;flex:0 0 94px;display:grid;place-items:center;padding:0;font-size:28px}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-copy{padding:10px 12px}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-copy strong{display:block;font-size:13px;line-height:1.4}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-copy small{display:block;margin-top:4px;color:#8490a3;font-size:10px;line-height:1.45}
+    #xiaozhi-home.xh-mobile-v4 .xh-case-use{display:inline-block;margin-top:7px;color:#596fd2;font-size:10px;font-weight:800}
+    #xiaozhi-home.xh-mobile-v4 .xh-empty{display:none;padding:15px;text-align:center;color:#8792a3;font-size:12px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-foot{margin:19px 3px 8px;text-align:center;color:#9aa4b2;font-size:10px;line-height:1.6}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom{position:fixed;z-index:30;left:0;right:0;bottom:0;min-height:65px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-around;background:#ffffffed;border-top:1px solid #e9edf4;backdrop-filter:blur(15px);box-shadow:0 -5px 20px #233a5d0b}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom a,#xiaozhi-home.xh-mobile-v4 .xh-v4-bottom button{min-width:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#8b96a8;text-decoration:none;font:inherit}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom a>span,#xiaozhi-home.xh-mobile-v4 .xh-v4-bottom button>span{font-size:21px;line-height:23px}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom small{font-size:10px;font-weight:700}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom a.active{color:#596fd2}
+    #xiaozhi-home.xh-mobile-v4 .xh-v4-add{width:34px;height:34px;margin-top:-13px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#536fe0,#7b60df);color:#fff;font-size:24px!important;box-shadow:0 5px 13px #6572d640}
+    #xiaozhi-home.xh-mobile-v4 button:focus-visible,#xiaozhi-home.xh-mobile-v4 a:focus-visible,#xiaozhi-home.xh-mobile-v4 input:focus-visible,#xiaozhi-home.xh-mobile-v4 textarea:focus-visible{outline:3px solid #a7b5ff;outline-offset:2px}
+    #xiaozhi-home.xh-mobile-v4 button,#xiaozhi-home.xh-mobile-v4 input,#xiaozhi-home.xh-mobile-v4 textarea{-webkit-tap-highlight-color:transparent}
+    @media(min-width:821px){#xiaozhi-home.xh-mobile-v4{padding-bottom:45px}#xiaozhi-home.xh-mobile-v4 .xh-v4-bottom{display:none}#xiaozhi-home.xh-mobile-v4 .xh-v4-shell{max-width:560px}}
+    @media(max-width:390px){#xiaozhi-home.xh-mobile-v4{padding-left:12px;padding-right:12px}#xiaozhi-home.xh-mobile-v4 .xh-v4-hero{padding:20px 16px}#xiaozhi-home.xh-mobile-v4 .xh-v4-hero h1{font-size:23px}#xiaozhi-home.xh-mobile-v4 .xh-v4-steps{padding:12px 7px}#xiaozhi-home.xh-mobile-v4 .xh-v4-steps div{gap:5px}#xiaozhi-home.xh-mobile-v4 .xh-v4-steps strong{font-size:10px}#xiaozhi-home.xh-mobile-v4 .xh-v4-steps>span{margin:0 4px}}
   </style>
-  <section id="xiaozhi-home" class="xh-v3" aria-label="小智视频手机主页">
-    <div class="xh-v3-shell">
-      <header class="xh-v3-top">
-        <div class="xh-v3-brand"><span class="xh-v3-logo">✦</span><span>小智视频</span></div>
-        <span class="xh-v3-local"><i></i> 手机本地创作</span>
+  <section id="xiaozhi-home" class="xh-mobile-v4" aria-label="小智视频主页">
+    <div class="xh-v4-shell">
+      <header class="xh-v4-top">
+        <div class="xh-v4-brand"><span>✦</span> 小智视频</div>
+        <span class="xh-v4-tag">商家宣传助手</span>
       </header>
 
-      <section class="xh-v3-welcome">
-        <div class="xh-v3-kicker">商家短视频制作助手</div>
-        <h1>让门店宣传，<br>简单一点。</h1>
-        <p>选几张门店照片，剩下的制作流程交给小智。</p>
+      <section class="xh-v4-hero">
+        <div class="xh-v4-kicker">门店短视频 · 一键制作</div>
+        <h1>把门店照片，变成<br>吸引顾客的宣传视频</h1>
+        <p>上传门店照片和视频，轻松开始创作。</p>
       </section>
 
-      <button class="xh-v3-create" type="button" data-home-action="smart">
-        <span class="xh-v3-create-icon">＋</span>
-        <span class="xh-v3-create-text"><strong>一键制作宣传视频</strong><small>从手机相册选择照片或视频</small></span>
-        <span class="xh-v3-chevron">›</span>
+      <button class="xh-v4-primary" type="button" data-home-action="smart">
+        <span class="xh-v4-primary-icon">＋</span>
+        <span><strong>上传照片，开始制作</strong><small>从手机相册选择门店照片或视频</small></span>
+        <b>›</b>
       </button>
 
-      <div class="xh-v3-flow" aria-label="制作流程">
-        <div><b>01</b><span>选素材</span></div><i></i>
-        <div><b>02</b><span>智能编排</span></div><i></i>
-        <div><b>03</b><span>预览保存</span></div>
-      </div>
+      <section class="xh-v4-steps" aria-label="制作步骤">
+        <div><i>1</i><strong>上传素材</strong></div><span></span>
+        <div><i>2</i><strong>智能制作</strong></div><span></span>
+        <div><i>3</i><strong>预览导出</strong></div>
+      </section>
 
-      <section class="xh-v3-secondary">
-        <div class="xh-v3-section-title">也可以这样开始</div>
-        <button class="xh-v3-row" type="button" data-home-action="viral">
-          <span class="xh-v3-row-icon purple">✍</span>
-          <span><strong>我有文案 / 想法</strong><small>按你的宣传重点来制作</small></span>
-          <span class="xh-v3-chevron">›</span>
+      <section class="xh-v4-section">
+        <div class="xh-v4-heading"><h2>开始创作</h2><small>选择适合你的方式</small></div>
+        <button class="xh-v4-row" type="button" data-home-action="viral">
+          <span class="xh-v4-icon purple">✍️</span><span><strong>我有自己的文案和想法</strong><small>填写宣传重点，按你的思路制作</small></span><b>›</b>
         </button>
       </section>
 
-      <details class="xh-v3-more" id="xh-more">
-        <summary><span><strong>更多功能</strong><small>素材管理、需求文档、案例灵感</small></span><b>＋</b></summary>
-        <div class="xh-v3-more-body">
-          <button class="xh-v3-row" type="button" data-home-action="materials">
-            <span class="xh-v3-row-icon blue">▧</span><span><strong>商家素材</strong><small>管理已选择的照片和视频</small></span><span class="xh-v3-chevron">›</span>
-          </button>
-          <button class="xh-v3-row" type="button" data-home-action="document">
-            <span class="xh-v3-row-icon amber">▤</span><span><strong>商家需求文档</strong><small>导入 Word 或粘贴宣传要求</small></span><span class="xh-v3-chevron">›</span>
-          </button>
-          <button class="xh-v3-row" type="button" data-home-action="editor">
-            <span class="xh-v3-row-icon slate">✂</span><span><strong>专业编辑</strong><small>进入完整视频编辑工作台</small></span><span class="xh-v3-chevron">›</span>
-          </button>
-
-          <div class="xh-v3-subhead">参考喜欢的视频</div>
-          <section class="xh-v3-reference">
-            <p>粘贴抖音或小红书分享链接，整理它的创作思路。</p>
-            <input id="xh-reference-url" type="url" inputmode="url" placeholder="粘贴视频分享链接" aria-label="视频分享链接">
-            <textarea id="xh-reference-notes" placeholder="选填：你喜欢它的开头、字幕还是镜头风格？"></textarea>
-            <button id="xh-reference-submit" type="button">整理参考思路</button>
-            <small>目前只识别平台链接，不会自动下载或读取原视频。</small>
-          </section>
-
-          <div class="xh-v3-subhead">行业灵感案例</div>
-          <input class="xh-v3-search" id="xh-case-search" type="search" placeholder="搜索酒店、餐饮、美容、零售…" aria-label="搜索行业案例">
-          <div class="xh-v3-cases" id="xh-case-grid">
-            <button type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感"><span>🏨</span><strong>酒店民宿</strong><small>环境 · 客房 · 入住体验</small></button>
-            <button type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店"><span>🍜</span><strong>餐饮美食</strong><small>招牌菜 · 用餐氛围</small></button>
-            <button type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草"><span>💇</span><strong>美容美发</strong><small>门店 · 服务 · 体验</small></button>
-            <button type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化"><span>🛍️</span><strong>实体零售</strong><small>商品 · 特色 · 活动</small></button>
-          </div>
-          <div class="xh-v3-empty" id="xh-case-empty">没有找到相关案例，换个关键词试试。</div>
+      <section class="xh-v4-section">
+        <div class="xh-v4-heading"><h2>我的工具</h2><small>常用功能</small></div>
+        <div class="xh-v4-tools">
+          <button class="xh-v4-row" type="button" data-home-action="materials"><span class="xh-v4-icon blue">🖼️</span><span><strong>商家素材</strong><small>管理照片和视频</small></span><b>›</b></button>
+          <button class="xh-v4-row" type="button" data-home-action="projects"><span class="xh-v4-icon yellow">📁</span><span><strong>我的作品</strong><small>查看已保存项目</small></span><b>›</b></button>
+          <button class="xh-v4-row" type="button" data-home-action="document"><span class="xh-v4-icon green">📄</span><span><strong>商家需求文档</strong><small>导入 Word 或粘贴要求</small></span><b>›</b></button>
+          <button class="xh-v4-row" type="button" data-home-action="editor"><span class="xh-v4-icon slate">🛠️</span><span><strong>专业编辑</strong><small>进入完整视频编辑工作台</small></span><b>›</b></button>
         </div>
-      </details>
+      </section>
 
-      <p class="xh-v3-foot">作品和素材保存在当前手机浏览器中，建议定期导出备份。</p>
+      <section class="xh-v4-section">
+        <div class="xh-v4-heading"><h2>热门视频链接拆解</h2><small>抖音 / 小红书</small></div>
+        <div class="xh-v4-panel">
+          <strong>看到喜欢的视频？把分享链接粘贴到这里</strong>
+          <p>整理视频特点，再结合商家自己的素材创作。</p>
+          <input class="xh-link-input" id="xh-reference-url" type="url" inputmode="url" placeholder="粘贴抖音或小红书分享链接" aria-label="抖音或小红书分享链接">
+          <textarea class="xh-link-notes" id="xh-reference-notes" placeholder="可选：补充你喜欢的开头、文案或视频风格"></textarea>
+          <button class="xh-link-submit" id="xh-reference-submit" type="button">识别链接，整理拆解任务</button>
+          <small class="xh-link-foot">当前只识别分享链接的平台，不会自动读取或下载视频。请使用自己有权使用的素材。</small>
+        </div>
+      </section>
+
+      <section class="xh-v4-section">
+        <div class="xh-v4-heading"><h2>灵感案例库</h2><small>选一个行业，获得创作方向</small></div>
+        <input class="xh-case-search" id="xh-case-search" type="search" placeholder="搜索：酒店、餐饮、美容、零售……" aria-label="搜索案例库">
+        <div class="xh-v4-cases" id="xh-case-grid">
+          <button class="xh-case" type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感"><div class="xh-case-art">🏨</div><div class="xh-case-copy"><strong>酒店民宿 · 高级感</strong><small>客房环境、配套设施、入住体验</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+          <button class="xh-case" type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店"><div class="xh-case-art">🍜</div><div class="xh-case-copy"><strong>餐饮美食 · 探店种草</strong><small>招牌菜品、用餐氛围、到店理由</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+          <button class="xh-case" type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草"><div class="xh-case-art">💇</div><div class="xh-case-copy"><strong>美容美发 · 门店引流</strong><small>门店环境、服务项目、体验亮点</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+          <button class="xh-case" type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化"><div class="xh-case-art">🛍️</div><div class="xh-case-copy"><strong>实体零售 · 商品促销</strong><small>商品特色、活动信息、购买引导</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+        </div>
+        <div class="xh-empty" id="xh-case-empty">暂时没有匹配的案例，换个关键词试试。</div>
+      </section>
+
+      <p class="xh-v4-foot">素材和项目目前保存在当前浏览器中，请定期导出备份。</p>
     </div>
-
-    <nav class="xh-v3-bottom" aria-label="底部导航">
+    <nav class="xh-v4-bottom" aria-label="底部导航">
       <a class="active" href="#xiaozhi-home"><span>⌂</span><small>首页</small></a>
-      <button type="button" data-home-action="smart"><span class="xh-v3-nav-plus">＋</span><small>开始制作</small></button>
+      <button type="button" data-home-action="smart"><span class="xh-v4-add">＋</span><small>开始制作</small></button>
       <button type="button" data-home-action="projects"><span>▣</span><small>我的作品</small></button>
     </nav>
   </section>
