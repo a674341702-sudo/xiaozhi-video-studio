@@ -241,13 +241,13 @@ async function renderMixedAudio(composition, onProgress, abortSignal, maxDecoded
       if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
       if (!decoded) continue;
 
-      // Decoded source AudioBuffers remain resident until OfflineAudioContext finishes.
-      // Bound their aggregate separately so many compressed tracks cannot exhaust phone RAM.
-      const decodedBytes = getDecodedAudioMemoryBytes(decoded);
-      decodedAudioBytes = assertDecodedAudioMemoryBudget(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes);
-
       const playback = getAudioClipPlaybackRange(clip, decoded.duration, duration);
       if (!playback) continue;
+
+      // Decoded source AudioBuffers remain resident until OfflineAudioContext finishes.
+      // Count only clips that will actually be connected to the mix.
+      const decodedBytes = getDecodedAudioMemoryBytes(decoded);
+      decodedAudioBytes = assertDecodedAudioMemoryBudget(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes);
 
       const source = offlineCtx.createBufferSource();
       source.buffer = decoded;
