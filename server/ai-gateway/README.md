@@ -61,3 +61,10 @@ node server/ai-gateway/server.mjs
 `quota-ledger.mjs` 定义 `reserveAiQuota`、`settleAiQuota` 和 `releaseAiQuota` 服务端调用契约。预留操作要求存储适配器实现 `reserveAtomic`，在同一个数据库事务/原子操作中检查商家每日请求数与 Token 预算、处理幂等 requestId 并记录 pending reservation；模型返回后调用 settle，失败时按策略 release。结算与释放必须只能完成一次，且不得允许实际 Token 超过预留额度。
 
 本仓库当前只包含适配器接口与测试用原子存储模拟，不包含 PostgreSQL/Redis 等真实持久化实现，也没有把它接入 AI 网关路由。缺少存储适配器时一律拒绝预留（fail closed）。测试中的内存模拟仅用于验证契约和并发行为，不是生产配额系统。下一步必须选定并实现真实事务型存储、处理进程崩溃后的 pending reservation 清理/对账，再把身份验证、配额预留、模型调用和结算串联起来。
+
+
+## PostgreSQL 额度账本适配器（需部署方显式接入）
+
+`postgres-quota-store.mjs` 提供 pg Pool-compatible PostgreSQL 事务适配器，使用每日额度行 `SELECT ... FOR UPDATE` 串行化同一商家/日期的预留操作，并在事务内检查请求数和已用/待结算 Token、写入幂等预留记录。结算与释放也分别锁定预留记录，并通过事务完成额度计数更新和状态终结。SQL schema 位于 `migrations/001_ai_quota_ledger.sql`。
+
+该模块不会创建数据库连接，也不会读取连接串；调用方必须显式注入 PostgreSQL Pool，并先人工审核、执行迁移。仓库没有新增 pg 依赖，也没有连接用户的现有数据库。测试使用模拟 Pool 验证 SQL 调用顺序、参数化、锁/事务边界、超额结算拒绝、回滚与连接释放；这不是实际 PostgreSQL 集成测试。上线前必须在目标 PostgreSQL 版本执行迁移并做真实并发/故障恢复测试，配置最小权限数据库账号，并监控长期 pending 预留及进程崩溃后的对账。
