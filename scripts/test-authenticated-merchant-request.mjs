@@ -6,6 +6,8 @@ import { runAuthenticatedMerchantAiRequest } from '../server/ai-gateway/authenti
 const secret = randomBytes(32).toString('hex');
 const issued = createMerchantSession({ principalId: 'verified-merchant-7', secret, nowSeconds: 1_800_000_000 });
 const calls = [];
+const revokedSessions = new Set();
+const sessionStore = { async isRevoked(id) { return revokedSessions.has(id); }, async revoke(id) { revokedSessions.add(id); } };
 const store = {
   async reserveAtomic(input) {
     calls.push(['reserve', input]);
@@ -18,6 +20,7 @@ const common = {
   cookieHeader: issued.cookie,
   csrfToken: issued.csrfToken,
   sessionOptions: { secret, nowSeconds: 1_800_000_000 },
+  sessionStore,
   quotaStore: store,
   requestId: 'request_000000000001',
   dayKey: '2026-11-29',
@@ -38,6 +41,17 @@ const common = {
   const result = await runAuthenticatedMerchantAiRequest({ ...common, csrfToken: 'wrong' });
   assert.equal(result.statusCode, 401);
   assert.equal(calls.length, 0, 'unauthenticated request must not touch quota store or provider');
+}
+{
+  calls.length = 0;
+  revokedSessions.add((await import('../server/ai-gateway/session-auth.mjs')).verifyMerchantSession({
+    cookieHeader: issued.cookie, csrfToken: issued.csrfToken, secret, nowSeconds: 1_800_000_000
+  }).sessionId);
+  const revoked = await runAuthenticatedMerchantAiRequest(common);
+  assert.equal(revoked.statusCode, 401);
+  assert.equal(revoked.reason, 'session_revoked');
+  assert.equal(calls.length, 0, 'revoked sessions must not touch quota or provider');
+  revokedSessions.clear();
 }
 {
   calls.length = 0;
