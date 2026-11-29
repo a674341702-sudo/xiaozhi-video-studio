@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 'qwen3.8-max'];
@@ -6,17 +7,12 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const MAX_RATE_BUCKETS = 5000;
 const requestBuckets = new Map();
+
 export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
-    throw new Error('messages must contain between 1 and 30 items');
-  }
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) throw new Error('messages must contain between 1 and 30 items');
   const normalized = messages.map((item) => {
-    if (!item || !['system', 'user', 'assistant'].includes(item.role) || typeof item.content !== 'string') {
-      throw new Error('Each message needs a supported role and string content');
-    }
-    if (!item.content.trim() || item.content.length > 12000) {
-      throw new Error('Message content is empty or too long');
-    }
+    if (!item || !['system', 'user', 'assistant'].includes(item.role) || typeof item.content !== 'string') throw new Error('Each message needs a supported role and string content');
+    if (!item.content.trim() || item.content.length > 12000) throw new Error('Message content is empty or too long');
     return { role: item.role, content: item.content };
   });
   const allowedModels = (env.BAILIAN_ALLOWED_MODELS || DEFAULT_MODELS.join(',')).split(',').map((value) => value.trim()).filter(Boolean);
@@ -24,17 +20,19 @@ export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1
   const boundedMaxTokens = Number.isInteger(maxTokens) ? Math.min(Math.max(maxTokens, 1), 1000) : 1000;
   return { model, messages: normalized, max_tokens: boundedMaxTokens, stream: false };
 }
+
 function getValidatedBaseUrl(rawValue) {
-  const baseUrl = getValidatedBaseUrl(env.BAILIAN_BASE_URL);
+  let baseUrl = rawValue || DEFAULT_BASE_URL;
+  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
   let parsed;
   try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
   const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.maas.aliyuncs.com');
-  if (parsed.protocol !== 'https:' || !allowedHost || parsed.username || parsed.password ||
-      parsed.search || parsed.hash || parsed.pathname !== '/compatible-mode/v1' || parsed.port) {
+  if (parsed.protocol !== 'https:' || !allowedHost || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/compatible-mode/v1' || parsed.port) {
     throw new Error('BAILIAN_BASE_URL must be an HTTPS Alibaba Cloud OpenAI-compatible v1 base URL');
   }
   return baseUrl;
 }
+
 export async function callBailianChat({ messages, model, maxTokens, env = process.env, fetchImpl = fetch }) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('AI gateway is not configured: DASHSCOPE_API_KEY is missing');
@@ -52,10 +50,12 @@ export async function callBailianChat({ messages, model, maxTokens, env = proces
   if (typeof content !== 'string' || !content.trim()) throw new Error('AI provider returned an empty response');
   return { content, model: data?.model || model };
 }
+
 function sendJson(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
+
 async function readJson(req) {
   let raw = '';
   for await (const chunk of req) {
@@ -64,13 +64,12 @@ async function readJson(req) {
   }
   return JSON.parse(raw || '{}');
 }
+
 export function isRateLimited(key, now = Date.now()) {
   const current = requestBuckets.get(key);
   if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
     if (requestBuckets.size >= MAX_RATE_BUCKETS) {
-      for (const [bucketKey, bucket] of requestBuckets) {
-        if (now - bucket.startedAt >= RATE_WINDOW_MS) requestBuckets.delete(bucketKey);
-      }
+      for (const [bucketKey, bucket] of requestBuckets) if (now - bucket.startedAt >= RATE_WINDOW_MS) requestBuckets.delete(bucketKey);
       if (requestBuckets.size >= MAX_RATE_BUCKETS) return true;
     }
     requestBuckets.set(key, { startedAt: now, count: 1 });
@@ -79,23 +78,16 @@ export function isRateLimited(key, now = Date.now()) {
   current.count += 1;
   return current.count > RATE_LIMIT;
 }
+
 export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/ai/health') {
-      return sendJson(res, 200, {
-        success: true,
-        provider: 'aliyun-bailian',
-        configured: Boolean(process.env.DASHSCOPE_API_KEY),
-        protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN)
-      });
+      return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', configured: Boolean(process.env.DASHSCOPE_API_KEY), protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN) });
     }
-    if (req.method !== 'POST' || req.url !== '/api/ai/chat') {
-      return sendJson(res, 404, { success: false, error: 'Not found' });
-    }
+    if (req.method !== 'POST' || req.url !== '/api/ai/chat') return sendJson(res, 404, { success: false, error: 'Not found' });
     const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
     if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
-    const authorization = req.headers.authorization || '';
-    if (authorization !== `Bearer ${accessToken}`) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
+    if ((req.headers.authorization || '') !== `Bearer ${accessToken}`) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
     const clientKey = req.socket.remoteAddress || 'unknown';
     if (isRateLimited(clientKey)) return sendJson(res, 429, { success: false, error: 'Too many requests; try again later' });
     try {
@@ -103,14 +95,11 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
       const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
-      const status = /too large/i.test(error.message) ? 413
-        : /missing|not configured/i.test(error.message) ? 503
-        : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502;
+      const status = /too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL/i.test(error.message) ? 400 : 502;
       return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
   return server.listen(port, host);
 }
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  startAiGateway();
-}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) startAiGateway();
