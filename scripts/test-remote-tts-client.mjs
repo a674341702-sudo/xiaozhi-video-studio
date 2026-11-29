@@ -41,6 +41,7 @@ try {
 
   await assert.rejects(() => synthesizeMerchantVoice({ text: '' }), /不能为空/);
   await assert.rejects(() => synthesizeMerchantVoice({ text: '甲'.repeat(601) }), /超过600字/);
+  await assert.rejects(() => synthesizeMerchantVoice({ text: '测试', voice: 'hojo_zh_m_01' }), /只支持两种中文女声/);
 
   globalThis.XIAOZHI_CONFIG = { ttsEndpoint: 'http://not-secure.example.test' };
   assert.throws(() => getRemoteTtsEndpoint(), /HTTPS/);
