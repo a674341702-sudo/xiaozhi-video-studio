@@ -1098,7 +1098,8 @@ function scheduleLocalAutosave() {
   }, 1400);
 }
 
-function waitForRestoredMedia(element, readyCheck, readyEvent) {
+function waitForRestoredMedia(element, readyCheck, readyEvent, isCurrent = () => true) {
+  if (!isCurrent()) return Promise.resolve(false);
   if (readyCheck()) return Promise.resolve(true);
   return new Promise(resolve => {
     let done = false;
@@ -1106,6 +1107,7 @@ function waitForRestoredMedia(element, readyCheck, readyEvent) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearInterval(cancelCheck);
       element.removeEventListener(readyEvent, onReady);
       element.removeEventListener('error', onError);
       resolve(value);
@@ -1113,9 +1115,14 @@ function waitForRestoredMedia(element, readyCheck, readyEvent) {
     const onReady = () => finish(true);
     const onError = () => finish(false);
     const timer = setTimeout(() => finish(false), 15000);
+    // Stop waiting as soon as a newer project invalidates this restore.
+    const cancelCheck = setInterval(() => {
+      if (!isCurrent()) finish(false);
+    }, 100);
     element.addEventListener(readyEvent, onReady, { once: true });
     element.addEventListener('error', onError, { once: true });
-    if (readyCheck()) finish(true);
+    if (!isCurrent()) finish(false);
+    else if (readyCheck()) finish(true);
   });
 }
 
@@ -1151,11 +1158,11 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
           element = document.createElement('video');
           element.preload = 'metadata';
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata')) throw new Error('视频元数据读取超时');
+          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('视频元数据读取超时');
         } else if (clip.type === 'image') {
           element = new Image();
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.complete && element.naturalWidth > 0, 'load')) throw new Error('图片读取超时');
+          if (!await waitForRestoredMedia(element, () => element.complete && element.naturalWidth > 0, 'load', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('图片读取超时');
         } else {
           element = new Audio();
           element.preload = 'metadata';
