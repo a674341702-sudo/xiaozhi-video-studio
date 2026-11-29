@@ -69,6 +69,9 @@ const httpLogout = await handleMerchantAuthHttpRequest(httpRequest({
 }), deps);
 assert.equal(httpLogout.statusCode, 200);
 assert.match(httpLogout.headers['Set-Cookie'], /Max-Age=0/);
+const replayLogout = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { cookie: httpLogin.headers['Set-Cookie'], 'x-csrf-token': httpLogin.body.csrfToken } }), deps);
+assert.equal(replayLogout.statusCode, 401);
+assert.equal(replayLogout.body.error, 'session_revoked');
 
 const wrongMethod = await handleMerchantAuthHttpRequest(httpRequest({
   method: 'GET', url: '/api/merchant/login'
