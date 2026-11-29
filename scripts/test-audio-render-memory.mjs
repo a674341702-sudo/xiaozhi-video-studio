@@ -23,6 +23,6 @@ const preflight = source.indexOf('const estimatedAudioPeakBytes = getAudioExport
 const allocation = source.indexOf('audioBuffer = await renderMixedAudio');
 assert.ok(preflight >= 0 && allocation > preflight, 'audio memory must be checked before OfflineAudioContext rendering');
 assert.match(source, /assertFrameMemoryBudget\(0, estimatedAudioPeakBytes, maxFrameBytes\)/);
-assert.match(source, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioBytes\)/,
-  'decoded sources should reserve only the render-stage output, not the later WAV handoff copies');
+assert.match(source, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioPeakBytes\)/,
+  'decoded sources must reserve the full render and WAV handoff peak');
 console.log('Offline audio allocation preflight integration tests passed.');
