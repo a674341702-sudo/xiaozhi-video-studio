@@ -103,7 +103,7 @@ await assert.rejects(() => createPostgresQuotaStore(invalidLimitsPool).reserveAt
   principalId: 'merchant-1', requestId: 'request_000000000003', dayKey: '2026-11-29',
   model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 0 }
 }), /Quota limits are invalid/);
-assert.equal(invalidLimitsPool.calls.at(-1).sql, 'ROLLBACK');
+assert.equal(invalidLimitsPool.calls.length, 0, 'invalid quota limits must be rejected before opening a transaction');
 
 const settledRetryPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
