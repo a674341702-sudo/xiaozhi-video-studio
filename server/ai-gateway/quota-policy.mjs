@@ -2,7 +2,7 @@ const DEFAULT_LIMITS = Object.freeze({
   dailyRequests: 20,
   dailyTokens: 12000,
   maxTokensPerRequest: 1000,
-  allowedModels: Object.freeze(['qwen-plus', 'qwen-turbo', 'qwen-max'])
+  allowedModels: Object.freeze(['qwen3.7-plus', 'qwen4-max'])
 });
 
 function deny(reason) {
