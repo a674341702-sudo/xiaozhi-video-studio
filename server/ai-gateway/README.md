@@ -58,7 +58,7 @@ node server/ai-gateway/server.mjs
 
 ## 持久化额度账本适配器契约（尚未连接数据库）
 
-`quota-ledger.mjs` 定义 `reserveAiQuota`、`settleAiQuota` 和 `releaseAiQuota` 服务端调用契约。预留操作要求存储适配器实现 `reserveAtomic`，在同一个数据库事务/原子操作中检查商家每日请求数与 Token 预算、处理幂等 requestId 并记录 pending reservation；模型返回后调用 settle，失败时按策略 release。结算与释放必须只能完成一次，且不得允许实际 Token 超过预留额度。
+`quota-ledger.mjs` 定义 `reserveAiQuota`、`settleAiQuota` 和 `releaseAiQuota` 服务端调用契约。预留操作要求存储适配器实现 `reserveAtomic`，在同一个数据库事务/原子操作中检查商家每日请求数与 Token 预算、处理幂等 requestId 并记录 pending reservation；模型返回并取得实际用量后调用 settle。只有服务端能明确证明上游在执行前拒绝、且绝不计费时才允许 release；网络中断、超时、进程崩溃、响应解析失败或用量缺失都属于结果不确定，必须保留 pending 并进入人工对账，不能推断为未计费。结算与释放必须只能完成一次，且不得允许实际 Token 超过预留额度。
 
 本仓库当前只包含适配器接口与测试用原子存储模拟，不包含 PostgreSQL/Redis 等真实持久化实现，也没有把它接入 AI 网关路由。缺少存储适配器时一律拒绝预留（fail closed）。测试中的内存模拟仅用于验证契约和并发行为，不是生产配额系统。下一步必须选定并实现真实事务型存储、处理进程崩溃后的 pending reservation 清理/对账，再把身份验证、配额预留、模型调用和结算串联起来。
 
@@ -79,3 +79,7 @@ node server/ai-gateway/server.mjs
 ### Pending 预留对账
 
 `operations/pending-reservations.sql` 是只读对账报表，可用于检查超过指定时间仍处于 pending 的额度预留及对应每日计数。它不会自动释放预留。进程崩溃、客户端断开或上游超时并不能证明模型未执行；只有通过服务商请求记录/明确失败结果确认未产生调用后，运维人员才可按审计流程处理。若无法确认上游结果，应保留 pending 并人工核对，不能为了释放额度而猜测。
+
+### 上游异常与额度安全
+
+`runQuotaProtectedAiRequest` 对上游异常采用保守策略：默认把网络错误、超时和其他无法确认的异常视为“上游结果未知”，保留 pending 预留以待对账；只有调用方显式提供 `isDefinitelyNonBillableError` 并确认错误代表服务商在执行前拒绝且不会计费，才释放额度。不得仅根据 HTTP 5xx、客户端超时或连接断开自动释放。该 helper 仍未接入 `server.mjs` 的生产路由。
