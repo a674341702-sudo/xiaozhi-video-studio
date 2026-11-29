@@ -135,4 +135,29 @@ assert.equal(oldProjectElement.removedSource, true, 'loading another project mus
 assert.equal(replacement.clips.length, 0);
 assert.equal(replacement.history.stack.length, 1, 'loading a project must discard the previous undo history');
 
+
+const deferredResolve = {};
+const pendingResolver = new Promise(resolve => { deferredResolve.resolve = resolve; });
+let restoreGeneration = 1;
+const staleLoad = replacement.fromJSON({
+  width: 720, height: 1280,
+  tracks: replacement.tracks,
+  clips: [{ id: 'stale-restore', type: 'video', name: '旧项目视频', src: 'https://invalid.example/old.mp4' }]
+}, async () => pendingResolver, {
+  isCurrent: () => restoreGeneration === 1
+});
+assert.equal(replacement.clips.length, 0, 'pending restore clears previous composition before URL resolution');
+restoreGeneration = 2;
+const currentLoad = await replacement.fromJSON({
+  width: 720, height: 1280,
+  tracks: replacement.tracks,
+  clips: [{ id: 'current-project', type: 'video', name: '新项目视频', src: null }]
+}, async () => null, {
+  isCurrent: () => restoreGeneration === 2
+});
+assert.equal(currentLoad, true, 'newest project should load successfully');
+deferredResolve.resolve('https://invalid.example/old.mp4');
+assert.equal(await staleLoad, false, 'older restore must report cancellation after awaiting URL resolution');
+assert.deepEqual(replacement.clips.map(item => item.id), ['current-project'], 'stale restore must not append old clips into the current project');
+
 console.log('Composition undo/redo, media restoration, project replacement, grouped edits and cancel tests passed.');
