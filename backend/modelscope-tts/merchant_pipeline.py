@@ -178,3 +178,33 @@ def get_music_plan(industry: str = "其他门店"):
         "ai_music_model_configured": False,
         "note": "返回配乐编排参数；实际WAV由现有浏览器端原创音乐合成器生成，不是AI作曲模型。"
     }
+
+
+class ProductionPlanRequest(BaseModel):
+    brief: MerchantBrief
+    assets: List[MediaItem] = Field(min_length=1, max_length=30)
+    target_seconds: int = Field(default=30, ge=10, le=90)
+
+
+@router.post("/production/plan")
+def generate_production_plan(payload: ProductionPlanRequest):
+    """Return a single coordinated plan for copy, shots and the local music renderer."""
+    content = generate_content(payload.brief)
+    storyboard = generate_storyboard(StoryboardRequest(
+        industry=payload.brief.industry,
+        assets=payload.assets,
+        target_seconds=payload.target_seconds
+    ))
+    music = get_music_plan(payload.brief.industry)
+    return {
+        "success": True,
+        "pipeline": ["content", "storyboard", "music_plan", "tts", "local_video_render"],
+        "content": content,
+        "storyboard": storyboard,
+        "music": music,
+        "tts_endpoint": "/v1/tts",
+        "render_mode": "browser_local_ffmpeg",
+        "ai_vision_configured": False,
+        "ai_copy_provider_configured": False,
+        "note": "这是可执行的规则化制作计划；尚未配置大语言模型和视觉识别模型，不能把规则推断当成AI识图或AI创作。"
+    }
