@@ -31,7 +31,7 @@ const valid = {
 assert.deepEqual(parseMerchantScriptResponse(JSON.stringify(valid)), valid);
 assert.throws(() => parseMerchantScriptResponse('not json'), /valid JSON/);
 assert.throws(() => parseMerchantScriptResponse(JSON.stringify({ ...valid, shots: valid.shots.slice(0, 2) })), /between 3 and 8/);
-assert.throws(() => parseMerchantScriptResponse(JSON.stringify({ ...valid, shots: [{ ...valid.shots[0], durationSeconds: 99 }, ...valid.shots.slice(1)] })), /invalid shot/);
+assert.throws(() => parseMerchantScriptResponse(JSON.stringify({ ...valid, shots: [{ ...valid.shots[0], durationSeconds: 99 }, ...valid.shots.slice(1)] })), /overlong shot field/);
 assert.throws(() => parseMerchantScriptResponse(JSON.stringify({ ...valid, shots: [{ ...valid.shots[0], caption: '超'.repeat(60) }, ...valid.shots.slice(1)] })), /invalid shot/);
 assert.throws(() => parseMerchantScriptResponse(JSON.stringify({ ...valid, narration: '' })), /missing required/);
 assert.throws(() => parseMerchantScriptResponse('x'.repeat(20_001)), /empty or too large/);
