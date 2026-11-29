@@ -118,4 +118,21 @@ assert.equal(activeBeforeClear.paused, true, 'clearing a project must stop activ
 assert.equal(activeBeforeClear.removedSource, true, 'clearing a project must detach active media URLs');
 assert.equal(composition.clips.length, 0);
 
-console.log('Composition undo/redo, media restoration, grouped edits and cancel tests passed.');
+// Replacing a project via fromJSON must release the previous project's active
+// media elements and discard its undo history before installing new clips.
+const replacement = new Composition(720, 1280);
+const oldProjectClip = replacement.addClip({
+  id: 'old-project-video', trackId: 'v1', type: 'video', name: '旧项目视频',
+  startTime: 0, duration: 3, src: 'blob:old-project-video',
+  element: createdElements[createdElements.length - 1]
+});
+const oldProjectElement = oldProjectClip.element;
+await replacement.fromJSON({
+  width: 720, height: 1280, tracks: replacement.tracks, clips: [], selectedClipId: null
+}, async () => null);
+assert.equal(oldProjectElement.paused, true, 'loading another project must stop old media');
+assert.equal(oldProjectElement.removedSource, true, 'loading another project must detach old media source');
+assert.equal(replacement.clips.length, 0);
+assert.equal(replacement.history.stack.length, 1, 'loading a project must discard the previous undo history');
+
+console.log('Composition undo/redo, media restoration, project replacement, grouped edits and cancel tests passed.');
