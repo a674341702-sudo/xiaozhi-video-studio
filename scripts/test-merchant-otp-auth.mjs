@@ -44,6 +44,12 @@ assert.equal((await authenticateMerchantWithOtp({
   phone: '13800138000', code: '123456', challengeId, identityProvider: provider, sessionOptions
 })).reason, 'otp_rate_limit_unavailable');
 assert.equal((await authenticateMerchantWithOtp({
+  ...base, clientIp: undefined
+})).reason, 'otp_rate_limit_unavailable');
+assert.equal((await authenticateMerchantWithOtp({
+  ...base, clientIp: 'not-an-ip'
+})).reason, 'otp_rate_limit_unavailable');
+assert.equal((await authenticateMerchantWithOtp({
   ...base, rateLimitStore: { async consumeAttemptAtomic() { return { allowed: false }; } }
 })).statusCode, 429);
 assert.equal((await authenticateMerchantWithOtp({
