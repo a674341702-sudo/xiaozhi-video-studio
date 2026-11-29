@@ -8,7 +8,7 @@ import { takeSelectedFiles } from './media-file-selection.js';
 import { createImportGeneration } from './media-import-generation.js';
 import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } from './image-dimensions.js';
 import { isMobileMediaDevice } from './utils.js';
-import { cleanupFailedMediaElement, addMediaClipSafely } from './media-element-cleanup.js';
+import { cleanupFailedMediaElement, createMediaElementSafely, addMediaClipSafely } from './media-element-cleanup.js';
 import { waitForMediaReady } from './wait-for-media-ready.js';
 import { importMediaBatch } from './media-import-batch.js';
 
@@ -133,7 +133,7 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const video = document.createElement('video');
+    const video = createMediaElementSafely(() => document.createElement('video'), objectUrl, 'video');
     // Load an actual decodable frame, not metadata only. Canvas drawImage() is
     // blank/throws on many mobile browsers until readyState reaches HAVE_CURRENT_DATA.
     video.preload = 'auto';
@@ -222,7 +222,7 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
+    const img = createMediaElementSafely(() => new Image(), objectUrl, 'image');
     // Register load/error listeners before assigning src. On fast mobile devices,
     // a cached image can finish (or fail) before listeners added afterward observe it.
     const imageReadyPromise = waitForMediaReady(
@@ -302,7 +302,7 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const audio = new Audio(objectUrl);
+    const audio = createMediaElementSafely(() => new Audio(objectUrl), objectUrl, 'audio');
     audio.preload = 'metadata';
     const audioReady = await waitForMediaReady(audio, () => audio.readyState >= 1, 'loadedmetadata', 15000, () => !this.importGeneration.isCurrent(generation));
     if (!this.importGeneration.isCurrent(generation)) {
