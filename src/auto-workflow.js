@@ -690,6 +690,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         '<span>' + escapeHtml(item.caption) + '</span><br><small>拍摄建议：' + escapeHtml(item.tip) + '</small></div>').join('');
   };
   $('xzw-industry').addEventListener('change', () => {
+    activeAiShotPlan = null;
+    activeAiCta = '';
     // Shot-role indexes belong to the previous industry's template. Rebuild
     // the mapping instead of silently keeping an old index with a new meaning.
     syncMediaRolesFromDOM();
@@ -736,6 +738,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     setStatus('已退出 AI 脚本，恢复当前行业模板。请重新生成宣传文案。');
   });
   $('xzw-make-script').addEventListener('click', () => {
+    if (activeAiShotPlan) { activeAiShotPlan = null; activeAiCta = ''; mediaRoleByFile.clear(); renderMediaMapping(); }
     const profile = readProfile();
     const shotCount = Math.max(1, orderedMediaFiles.length || 6);
     $('xzw-narration').value = makeScript(profile).join('\n');
