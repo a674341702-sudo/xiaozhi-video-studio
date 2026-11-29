@@ -19,7 +19,7 @@ import { assertFrameMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
-import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget } from './audio-decode-memory.js';
+import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget, getDecodedAudioMemoryBudget } from './audio-decode-memory.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -545,16 +545,20 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       if ((clip.volume ?? 1) <= 0 && !hasAudibleEnvelope) return false;
       return Boolean(clip.file || clip.src);
     });
+    let decodedAudioMemoryBudget = 0;
     if (mayRenderAudio) {
       const estimatedAudioBytes = getAudioRenderMemoryEstimate(duration);
       assertFrameMemoryBudget(0, estimatedAudioBytes, maxFrameBytes);
+      // Reserve the OfflineAudioContext output first; decoded source buffers
+      // must fit in the remaining share of this same audio memory budget.
+      decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioBytes);
     }
 
     let audioBuffer = null;
     try {
       audioBuffer = await renderMixedAudio(composition, (pct) => {
         if (onProgress) onProgress(5 + Math.round(pct * 0.15), 'Rendering mixed audio');
-      }, abortSignal, Math.max(1, Math.floor(maxFrameBytes * 0.5)));
+      }, abortSignal, decodedAudioMemoryBudget);
     } catch (audioErr) {
       // Cancellation is a control-flow outcome, not an audio failure.
       rethrowExportAbort(audioErr);
