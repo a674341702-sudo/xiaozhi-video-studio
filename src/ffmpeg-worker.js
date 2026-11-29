@@ -133,7 +133,7 @@ async function cleanupFiles(fileList, instance = ffmpeg) {
   await cleanupFFmpegFiles(instance, fileList);
 }
 
-function readFileAsArrayBuffer(file, abortSignal) {
+export function readFileAsArrayBuffer(file, abortSignal) {
   return new Promise((resolve, reject) => {
     if (abortSignal?.aborted) {
       reject(new DOMException('Export aborted', 'AbortError'));
@@ -150,7 +150,12 @@ function readFileAsArrayBuffer(file, abortSignal) {
     reader.onerror = () => { cleanup(); reject(reader.error); };
     reader.onabort = () => { cleanup(); reject(new DOMException('Export aborted', 'AbortError')); };
     abortSignal?.addEventListener('abort', onAbort, { once: true });
-    reader.readAsArrayBuffer(file);
+    try {
+      reader.readAsArrayBuffer(file);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
