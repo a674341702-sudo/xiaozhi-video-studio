@@ -160,7 +160,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01" selected>温柔女声（默认）</option><option value="hojo_zh_f_02">清晰女声</option></select></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
         <div id="xzw-ai-voice-preview-player"></div>
-        <p class="xzw-note">点击试听会把当前配音稿发送到统一中文 AI 服务，生成的 WAV 可直接用于本次成片；商家手机不下载模型。当前测试模型只有两种真实中文女声，8–10 种音色仍在扩展，未试听的音色不会显示。</p>
+        <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。正式接入后，试听会调用统一中文 AI 服务并生成可用于成片的 WAV；商家手机不下载模型。当前后端仍只有两种真实中文女声，服务未部署或未配置时，AI 试听暂不可用；未接入并验收的男声音色不会显示。</p>
         <label class="xzw-field"><span>背景音乐（默认智能匹配商家行业）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
