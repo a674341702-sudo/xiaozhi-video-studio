@@ -57,7 +57,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
     gender: typeof item.gender === 'string' ? item.gender : '',
     style: typeof item.style === 'string' ? item.style : ''
   }));
-  if (verified.length) remoteChineseVoiceIds = new Set(verified.map(item => item.id));
+  remoteChineseVoiceIds = new Set(verified.map(item => item.id));
   return verified;
 }
 
