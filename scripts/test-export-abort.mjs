@@ -19,8 +19,8 @@ assert.match(workerSource, /cancelAnimationFrame\(frameCallbackId\)/,
 
 assert.match(workerSource, /Some embedded\/mobile browsers expose the API but fail to schedule it/,
   'video-frame callback failures must use the animation-frame fallback on embedded browsers');
-assert.match(workerSource, /catch \(_\) \{\s*frameCallbackKind = null;\s*frameCallbackId = null;\s*\}\s*\}\s*try \{\s*frameCallbackKind = 'animation'/,
-  'a synchronous video-frame callback failure must fall back instead of waiting for timeout');
+assert.match(workerSource, /catch \(_\) \{\s*frameCallbackKind = null;\s*frameCallbackId = null;\s*\}\s*\}\s*try \{\s*const fallback = scheduleNextPaint\(/,
+  'a synchronous video-frame callback failure must use the shared paint fallback instead of waiting for timeout');
 
 assert.match(workerSource, /video\.addEventListener\('loadeddata', onDataReady\)/,
   'an already-positioned video must finish waiting when its first decoded frame becomes available');
