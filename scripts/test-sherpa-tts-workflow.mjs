@@ -13,6 +13,7 @@ for (const token of [
   'matcha-icefall-zh-baker.tar.bz2',
   'ae70096b19c6e283ea351a26b8a718ce6427c8bde8c1da22eb46a5478d39a69b',
   'vocos-22khz-univ.onnx',
+  '0574a135aa1db2de6e181050db2ec528496cacd4a4701fc5d7faf9f9804c0081',
   'sha256sum -c',
   'modelType = 2',
   'sherpa-onnx-wasm-main-tts.wasm',
