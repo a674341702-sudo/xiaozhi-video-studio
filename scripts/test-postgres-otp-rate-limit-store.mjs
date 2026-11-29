@@ -34,7 +34,7 @@ const deniedClient = {
   release() {}
 };
 const denied = await createPostgresOtpRateLimitStore({ async connect() { return deniedClient; } }).consumeAttemptAtomic({
-  phoneKey, challengeId: 'challenge_123456789012', nowSeconds: 1_800_000_000
+  phoneKey, challengeId: 'challenge_123456789012', ipKey, nowSeconds: 1_800_000_000
 });
 assert.deepEqual(denied, { allowed: false });
 await assert.rejects(() => store.consumeAttemptAtomic({ phoneKey: 'bad', challengeId: 'challenge_123456789012' }), /Invalid OTP rate-limit input/);
