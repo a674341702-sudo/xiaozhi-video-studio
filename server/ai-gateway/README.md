@@ -87,3 +87,12 @@ node server/ai-gateway/server.mjs
 ### 百炼用量字段
 
 `callBailianChat` 会保留并校验兼容接口返回的 `usage.prompt_tokens`、`usage.completion_tokens` 和 `usage.total_tokens`，统一映射为 camelCase；任一字段缺失、非安全整数或为负数时，`usage` 返回 `null`，不得把缺失用量按零 Token 结算。该数据提取目前仅用于接口契约与 mock 测试，尚未接入生产配额账本；未来受保护调用必须要求有效 `totalTokens`，否则保留 pending 并人工对账。
+
+
+### Merchant session revocation lifecycle
+
+- `session-lifecycle.mjs` checks signed cookie + CSRF and then consults a durable `sessionStore.isRevoked(sessionId)`; missing or unavailable revocation storage fails closed.
+- Logout helper `revokeMerchantSession` validates the current session, persists its session ID until its expiry, and returns a Secure/HttpOnly/SameSite=Strict cookie-clearing header.
+- `postgres-session-store.mjs` is a dependency-injected Pool adapter. Migration `002_merchant_session_revocations.sql` creates the revocation table; migrations are not run automatically.
+- The authenticated merchant request composition now requires this session store before quota reservation or provider invocation.
+- These are server-side primitives and tests only. No login/OTP identity provider, HTTP login/logout route, live database connection, migration execution, or public merchant access has been enabled.
