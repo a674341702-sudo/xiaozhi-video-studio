@@ -22,8 +22,10 @@ try {
   assert.deepEqual(revoked, ['blob:video', 'blob:audio', 'blob:image', 'blob:broken']);
 } finally {
   URL.revokeObjectURL = originalRevoke;
+
 }
 
+URL.revokeObjectURL = value => revoked.push(value);
 const failedElementCalls = [];
 const failedElement = {
   pause: () => failedElementCalls.push('pause'),
@@ -35,5 +37,6 @@ assert.throws(() => addMediaClipSafely({
 }, { type: 'audio', src: 'blob:rejected', element: failedElement }), /composition rejected clip/);
 assert.deepEqual(failedElementCalls, ['pause', 'remove:src', 'load']);
 assert.ok(revoked.includes('blob:rejected'), 'failed composition insertion must revoke its temporary object URL');
+URL.revokeObjectURL = originalRevoke;
 
 console.log('Failed media import cleanup tests passed.');
