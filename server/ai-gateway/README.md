@@ -132,7 +132,7 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 
 ### 商家认证 HTTP 请求体边界（尚未注册路由）
 
-`merchant-auth-http-adapter.mjs` 提供独立的有界 JSON body reader：只接受 application/json、校验 Content-Length 格式、预先拒绝声明超限的请求，并在流式读取时再次按实际字节数限制（默认 8 KiB）。JSON 必须解析为对象，拒绝数组、标量和畸形 JSON；读取异常 fail closed。该 helper 不负责注册路由、解析 Cookie/CSRF、提取客户端 IP 或调用登录 handler。HTTP adapter 必须把失败映射为对应 HTTP 状态，并在调用 handler 前执行此解析。测试覆盖错误 MIME、伪造/超长 Content-Length、实际流超限、分块 body、非法 JSON 和非对象 JSON。 对于声明长度超限和流式读取中途超限的请求，reader 会调用 Node IncomingMessage 的 `resume()` 请求排空剩余数据；实际部署仍必须配置请求头/请求体超时、连接数上限和反向代理 body-size limit，不能把应用层 413 当作完整的 DoS 防护。
+`merchant-auth-http-adapter.mjs` 提供独立的有界 JSON body reader：只接受 application/json、校验 Content-Length 格式、预先拒绝声明超限的请求，并在流式读取时再次按实际字节数限制（默认 8 KiB）。JSON 必须解析为对象，拒绝数组、标量和畸形 JSON；读取异常 fail closed。该 helper 不负责注册路由、解析 Cookie/CSRF、提取客户端 IP 或调用登录 handler。HTTP adapter 必须把失败映射为对应 HTTP 状态，并在调用 handler 前执行此解析。测试覆盖错误 MIME、伪造/超长 Content-Length、实际流超限、分块 body、非法 JSON 和非对象 JSON。 对于声明长度超限的请求，reader 会调用 Node IncomingMessage 的 `resume()` 请求排空剩余数据；对于流式读取中途超限的请求，reader 会继续消费剩余流但丢弃数据，直到迭代结束后返回 413，避免在异步迭代器尚未结束时提前返回并误以为 `resume()` 已可靠排空。实际部署仍必须配置请求头/请求体超时、连接数上限和反向代理 body-size limit，不能把应用层 413 当作完整的 DoS 防护。
 
 ### 登录/登出 handler 组合层（尚未注册 HTTP 路由）
 
