@@ -12,7 +12,8 @@ assert.equal(assertDecodedAudioMemoryBudget(80, 20, 100), 100);
 assert.throws(() => assertDecodedAudioMemoryBudget(80, 21, 100), /内存保护上限/);
 assert.throws(() => assertDecodedAudioMemoryBudget(-1, 1, 100), /参数无效/);
 assert.equal(getDecodedAudioMemoryBudget(1000, 400), 500, 'decoded audio uses no more than half the total budget when room permits');
-assert.equal(getDecodedAudioMemoryBudget(1000, 700), 300, 'decoded sources must fit in the budget remaining after the mixed output reservation');
+assert.equal(getDecodedAudioMemoryBudget(1000, 700), 300, 'decoded sources must fit in the budget remaining after the reserved peak');
+assert.equal(getDecodedAudioMemoryBudget(1000, 800), 200, 'decoded sources must leave room for WAV handoff copies, not just the OfflineAudioContext output');
 assert.throws(() => getDecodedAudioMemoryBudget(1000, 1000), /占满/);
 assert.throws(() => getDecodedAudioMemoryBudget(1000, -1), /总内存预算无效/);
 
