@@ -215,8 +215,8 @@ async function renderMixedAudio(composition, onProgress, abortSignal, maxDecoded
   for (let i = 0; i < audioClips.length; i++) {
     if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
     const clip = audioClips[i];
+    let arrayBuffer = null;
     try {
-      let arrayBuffer = null;
       if (clip.file) {
         arrayBuffer = await readFileAsArrayBuffer(clip.file, abortSignal);
       } else if (clip.src) {
