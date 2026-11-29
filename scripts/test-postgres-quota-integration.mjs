@@ -31,6 +31,12 @@ if (!connectionString) {
     await testPool.query(migration);
     const invariantsMigration = await readFile(new URL('../server/ai-gateway/migrations/004_quota_reservation_invariants.sql', import.meta.url), 'utf8');
     await testPool.query(invariantsMigration);
+    // Re-applying the invariant migration must be safe and must not duplicate constraints.
+    await testPool.query(invariantsMigration);
+    const invariantCount = await testPool.query(
+      "SELECT COUNT(*)::INTEGER AS count FROM pg_constraint WHERE conrelid = 'xz_ai_quota_reservations'::regclass AND conname IN ('xz_ai_quota_actual_not_over_reserved', 'xz_ai_quota_reservation_state_fields')"
+    );
+    assert.equal(Number(invariantCount.rows[0].count), 2, 're-running migration must leave exactly one copy of each invariant');
 
     // Exercise the actual PostgreSQL CHECK constraints, not only their SQL text.
     const constraintPrincipal = 'constraint-check-' + randomBytes(6).toString('hex');
@@ -322,6 +328,33 @@ if (!connectionString) {
     assert.equal(Number(ambiguousReleaseBucket.rows[0].request_count), 0);
     assert.equal(Number(ambiguousReleaseBucket.rows[0].used_tokens), 0);
     assert.equal(Number(ambiguousReleaseBucket.rows[0].pending_tokens), 0);
+
+    // A reserve COMMIT may succeed even when its acknowledgement is lost.
+    // Retrying the same request ID must return the original pending reservation
+    // and must not increment the daily counters twice.
+    const ambiguousReservePrincipal = 'ambiguous-reserve-' + randomBytes(6).toString('hex');
+    const ambiguousReserveInput = {
+      principalId: ambiguousReservePrincipal,
+      requestId: 'ambiguous_reserve_request_01',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 320,
+      limits: { dailyRequests: 10, dailyTokens: 2000 }
+    };
+    const ambiguousReserveStore = createPostgresQuotaStore(poolWithLostCommitAcknowledgement(testPool));
+    await assert.rejects(
+      () => ambiguousReserveStore.reserveAtomic(ambiguousReserveInput),
+      /simulated lost COMMIT acknowledgement/
+    );
+    const recoveredReserve = await store.reserveAtomic(ambiguousReserveInput);
+    assert.equal(recoveredReserve.allowed, true);
+    assert.equal(typeof recoveredReserve.reservationId, 'string');
+    const recoveredReserveBucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [ambiguousReservePrincipal, dayKey]
+    );
+    assert.equal(Number(recoveredReserveBucket.rows[0].request_count), 1, 'ambiguous reserve retry must count the request once');
+    assert.equal(Number(recoveredReserveBucket.rows[0].pending_tokens), 320, 'ambiguous reserve retry must reserve tokens once');
 
     console.log('Real PostgreSQL quota integration tests passed');
   } finally {
