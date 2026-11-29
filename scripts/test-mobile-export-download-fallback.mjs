@@ -21,8 +21,10 @@ assert.match(css, /\.export-download-fallback\s*\{/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 console.log('Mobile export download fallback tests passed.');
 
-assert.equal((main.match(/cleanupExportDownloadFallback\(downloadFallback\)/g) || []).length, 2,
-  'both initial and retried fallback expiry paths must use the resilient cleanup helper');
+assert.match(main, /function scheduleExportDownloadFallbackCleanup\(element\)/,
+  'initial and retry fallback expiry must share the resilient cleanup helper');
+assert.match(main, /exportDownloadFallbackTimer = null;[\\s\\S]*?cleanupExportDownloadFallback\(element\)/,
+  'expiry callback must clear its retained timer handle before releasing the fallback');
 assert.ok(fallbackCleanup.includes("try { element.onclick = null; } catch (_) {}"),
   'the Blob-holding click closure must be released even if another DOM cleanup operation fails');
 
@@ -31,4 +33,5 @@ assert.match(main, /let exportDownloadFallbackTimer = null/);
 assert.match(main, /downloadFallback\.onclick = event =>/);
 assert.match(main, /event\.preventDefault\(\)/);
 assert.match(main, /const retryUrl = downloadBlob\(blob, filename\)/);
-assert.match(main, /if \(exportDownloadFallbackTimer\) clearTimeout\(exportDownloadFallbackTimer\)/);
+assert.match(main, /clearExportDownloadFallbackTimer\(exportDownloadFallbackTimer\)/);
+assert.match(main, /resetExportDownloadFallback\(/);
