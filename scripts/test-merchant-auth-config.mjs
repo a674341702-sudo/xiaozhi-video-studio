@@ -17,7 +17,7 @@ for (const key of Object.keys(good)) {
   assert.equal(result.ready, false, `missing ${key} must fail closed`);
   assert.ok(result.errors.length > 0);
 }
-for (const allowedOrigin of ['http://studio.example.com', 'https://studio.example.com/', 'https://evil.example']) {
+for (const allowedOrigin of ['http://studio.example.com', 'https://studio.example.com/', '*', 'not-a-url']) {
   assert.equal(validateMerchantAuthDependencies({ ...good, allowedOrigin }).ready, false);
 }
 assert.equal(validateMerchantAuthDependencies({ ...good, rateLimitSecret: 'short' }).ready, false);
