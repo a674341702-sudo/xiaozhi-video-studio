@@ -1,0 +1,91 @@
+name: Kokoro TTS Docker Build
+
+on:
+  push:
+    branches:
+      - feat/unified-chinese-tts
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
+  pull_request:
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build-and-smoke:
+    name: Build and smoke-test Kokoro TTS image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend/modelscope-tts
+          file: ./backend/modelscope-tts/Dockerfile
+          push: false
+          load: true
+          tags: xiaozhi-kokoro-tts:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start container and wait for real model readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/xiaozhi-kokoro-data"
+          docker run -d --name xiaozhi-kokoro-smoke \
+            -p 7860:7860 \
+            -v "$RUNNER_TEMP/xiaozhi-kokoro-data:/mnt/workspace" \
+            xiaozhi-kokoro-tts:ci
+          cleanup() {
+            docker logs xiaozhi-kokoro-smoke 2>&1 | tail -n 160 || true
+            docker rm -f xiaozhi-kokoro-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 900); do
+            if ! docker inspect -f '{{.State.Running}}' xiaozhi-kokoro-smoke 2>/dev/null | grep -q true; then
+              echo "Kokoro container exited before readiness" >&2
+              exit 1
+            fi
+            response="$(curl -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"
+            if [[ -n "$response" ]] && python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ready") is True; assert len(d.get("voice_catalog", [])) == 4' "$response"; then
+              ready=1
+              echo "Kokoro backend is ready with four Mandarin voice profiles."
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" -ne 1 ]]; then
+            echo "Kokoro backend did not become ready within 15 minutes" >&2
+            exit 1
+          fi
+          for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_m_steady xiaozhi_zh_m_bright; do
+            echo "Generating Mandarin voice sample: $voice"
+            curl --fail --silent --show-error --max-time 300 \
+              -H "Content-Type: application/json" \
+              -H "Accept: audio/wav" \
+              -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
+              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
+            python - "$RUNNER_TEMP/$voice.wav" <<'PY'
+          import sys
+          import numpy as np
+          import soundfile as sf
+          path = sys.argv[1]
+          audio, sample_rate = sf.read(path, dtype="float32")
+          assert audio.size > sample_rate, "generated audio is too short"
+          assert np.isfinite(audio).all(), "generated audio contains NaN or infinity"
+          rms = float(np.sqrt(np.mean(np.square(audio))))
+          peak = float(np.max(np.abs(audio)))
+          assert rms > 0.001 and peak > 0.01, "generated audio is silent"
+          print(f"validated {path}: {sample_rate} Hz, {audio.size / sample_rate:.2f}s, RMS={rms:.4f}")
+          PY
+          done

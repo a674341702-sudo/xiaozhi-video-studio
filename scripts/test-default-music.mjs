@@ -3,12 +3,19 @@ import {
   DEFAULT_MUSIC_LOOP_SECONDS,
   DEFAULT_MUSIC_SAMPLE_RATE,
   getDefaultMusicChordPlan,
+  resolveMerchantMusicStyle,
   encodeAudioBufferAsWav,
   createDefaultMusicFile,
   normalizeAudioBufferPeak
 } from '../src/default-music.js';
 
 const plan = getDefaultMusicChordPlan();
+assert.equal(resolveMerchantMusicStyle('餐饮探店'), 'dining');
+assert.equal(resolveMerchantMusicStyle('酒店民宿'), 'hotel');
+assert.equal(resolveMerchantMusicStyle('美容美发'), 'beauty');
+assert.equal(resolveMerchantMusicStyle('商品宣传'), 'retail');
+assert.notDeepEqual(getDefaultMusicChordPlan('餐饮探店'), getDefaultMusicChordPlan('酒店民宿'),
+  'merchant industries should receive distinct original music arrangements');
 const normalizationChannels = [
   Float32Array.from([0.1, -0.05, 0.025]),
   Float32Array.from([0.02, -0.08, 0.04])
@@ -57,6 +64,7 @@ const originalOffline = globalThis.OfflineAudioContext;
 const originalWebkitOffline = globalThis.webkitOfflineAudioContext;
 const originalFile = globalThis.File;
 let oscillatorCount = 0;
+let filterCount = 0;
 let renderShape = null;
 class TestFile extends Blob {
   constructor(parts, name, options = {}) {
@@ -72,9 +80,13 @@ class TestOfflineAudioContext {
   }
   createGain() {
     return {
-      gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} },
+      gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
       connect() {}
     };
+  }
+  createBiquadFilter() {
+    filterCount++;
+    return { type: '', frequency: { value: 0 }, Q: { value: 0 }, connect() {} };
   }
   createOscillator() {
     oscillatorCount++;
@@ -104,13 +116,14 @@ try {
   globalThis.webkitOfflineAudioContext = undefined;
   globalThis.File = TestFile;
   const generated = await createDefaultMusicFile();
-  assert.equal(oscillatorCount, 16, 'the generator should schedule four notes for each of four chords');
+  assert.equal(oscillatorCount, 36, 'the arrangement should schedule chord pads, bass notes and four plucks per chord');
+  assert.equal(filterCount, 32, 'pads and plucks should be softly filtered');
   assert.deepEqual(renderShape, {
     channels: 2,
     frames: DEFAULT_MUSIC_SAMPLE_RATE * DEFAULT_MUSIC_LOOP_SECONDS,
     sampleRate: DEFAULT_MUSIC_SAMPLE_RATE
   });
-  assert.equal(generated.name, 'xiaozhi-original-ambient-bed.wav');
+  assert.equal(generated.name, 'xiaozhi-original-default-music.wav');
   assert.equal(generated.type, 'audio/wav');
   assert.ok(generated.size > 44, 'generated file must contain PCM audio data');
   const generatedWav = new DataView(await generated.arrayBuffer());

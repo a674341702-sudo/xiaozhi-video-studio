@@ -12,6 +12,21 @@ assert.equal(getMerchantRequirementStats('要求一；要求二', 16).omitted, 0
 assert.equal(isRestrictionRequirement('不要出现其他品牌'), true);
 assert.equal(isRestrictionRequirement('禁止使用未经授权的音乐'), true);
 assert.equal(isRestrictionRequirement('重点突出招牌产品'), false);
+assert.deepEqual(getMerchantAudioMix(), {
+  video: 0, music: 0.28, voice: 1
+}, 'music-only exports should use a moderate background level with camera audio muted');
+assert.deepEqual(getMerchantAudioMix({ hasVoice: true }), {
+  video: 0, music: 0.12, voice: 1
+}, 'background music must duck automatically when narration is present');
+assert.deepEqual(getMerchantAudioMix({ hasVoice: true, keepOriginalAudio: true }), {
+  video: 0.12, music: 0.12, voice: 1
+}, 'camera audio must remain quiet when narration is present');
+assert.deepEqual(getMerchantAudioMix({
+  hasVoice: true, musicVolume: 0.2, voiceVolume: 1.2, keepOriginalAudio: false
+}), {
+  video: 0, music: 0.2, voice: 1.2
+}, 'manual audio levels should override safe defaults');
+console.log('配音与背景音乐自动混音默认值测试通过');
 console.log('商家需求拆解与禁止项规则测试通过');
 assert.equal(mergeCaptionRequirements('招牌牛肉面，香气十足！', ['招牌牛肉面香气十足', '到店尝鲜']), '招牌牛肉面，香气十足！ · 到店尝鲜');
 assert.equal(mergeCaptionRequirements('到店体验 · 环境舒适', ['环境舒适', '环境舒适', '']), '到店体验 · 环境舒适');
@@ -153,7 +168,7 @@ assert.ok(autoWorkflowSource.includes('copyByShot.get(index)'), 'merchant copy p
 assert.ok(autoWorkflowSource.includes('没有明显线索时按上传顺序自动安排，不需要逐张确认'), 'unknown media filenames must be assigned automatically by upload order without forcing manual confirmation');
 assert.ok(autoWorkflowSource.includes('系统已自动安排镜头，可直接生成'), 'upload feedback must tell merchants that automatic shot assignment is ready');
 assert.ok(autoWorkflowSource.includes("import { createDefaultMusicFile } from './default-music.js'"), 'merchant workflow must load the built-in original music generator');
-assert.ok(autoWorkflowSource.includes("musicFile = await createDefaultMusicFile()"), 'missing uploaded music must trigger local original music generation');
+assert.ok(autoWorkflowSource.includes("musicFile = await createDefaultMusicFile({ industry: profile.industry })"), 'missing uploaded music must trigger industry-matched local original music generation');
 assert.ok(autoWorkflowSource.includes("usingDefaultMusic ? '、内置原创轻音乐'"), 'completion feedback must distinguish built-in music from merchant-uploaded music');
 
 const captionRefreshIndex = autoWorkflowSource.indexOf("if (!captionsManuallyEdited)");
