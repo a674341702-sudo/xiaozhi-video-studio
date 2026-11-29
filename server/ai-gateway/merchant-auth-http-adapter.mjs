@@ -15,7 +15,12 @@ export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX
   const rawLength = request.headers?.['content-length'];
   if (rawLength !== undefined) {
     if (!/^\d+$/.test(String(rawLength))) return fail(400, 'invalid_content_length');
-    if (Number(rawLength) > maxBytes) return fail(413, 'request_body_too_large');
+    if (Number(rawLength) > maxBytes) {
+      // Consume the rejected body so a keep-alive connection cannot retain unread bytes.
+      // The transport layer must still enforce request/header timeouts and connection limits.
+      if (typeof request.resume === 'function') request.resume();
+      return fail(413, 'request_body_too_large');
+    }
   }
   const chunks = [];
   let bytes = 0;
