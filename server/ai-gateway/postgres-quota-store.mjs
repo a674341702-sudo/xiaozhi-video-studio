@@ -56,6 +56,10 @@ export function createPostgresQuotaStore(pool) {
         const existing = existingResult.rows?.[0];
         if (existing) {
           if (existing.status === 'pending') {
+            const sameReservation = existing.day_key === dayKey
+              && existing.model === model
+              && Number(existing.reserved_tokens) === maxTokens;
+            if (!sameReservation) return { allowed: false, reason: 'request_id_payload_conflict' };
             return { allowed: true, requestId, reservationId: existing.id };
           }
           return { allowed: false, reason: 'request_already_finalized' };
