@@ -29,6 +29,7 @@ try {
   globalThis.fetch = async url => ({
     ok: true,
     json: async () => ({
+      ready: true,
       voice_catalog: [
         { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔亲切' },
         { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰知性' },
