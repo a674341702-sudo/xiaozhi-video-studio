@@ -34,6 +34,26 @@ assert.ok(pool.calls.every((call) => !call.sql.includes('merchant-1')), 'merchan
 assert.equal(pool.calls.at(-1).sql, 'COMMIT');
 assert.equal(pool.released, 1);
 
+const timeoutSetting = pool.calls.find((call) => call.sql.includes("set_config('lock_timeout'"));
+assert.deepEqual(timeoutSetting?.params, ['2000', '15000'], 'transactions must apply bounded default lock and statement timeouts');
+
+const customTimeoutPool = makePool((sql) => {
+  if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
+  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
+  if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: '00000000-0000-4000-8000-000000000003' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
+  return { rows: [] };
+});
+await createPostgresQuotaStore(customTimeoutPool, { lockTimeoutMs: 500, statementTimeoutMs: 5000 }).reserveAtomic({
+  principalId: 'merchant-timeout', requestId: 'request_timeout_000001', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+});
+assert.deepEqual(customTimeoutPool.calls.find((call) => call.sql.includes("set_config('lock_timeout'"))?.params, ['500', '5000']);
+
+assert.throws(() => createPostgresQuotaStore(pool, { lockTimeoutMs: 0 }), /timeouts are invalid/);
+assert.throws(() => createPostgresQuotaStore(pool, { statementTimeoutMs: 120001 }), /timeouts are invalid/);
+
+
 const counterRacePool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
   if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
