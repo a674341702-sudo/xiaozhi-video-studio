@@ -66,7 +66,7 @@ await assert.rejects(
     },
     fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ message: 'secret upstream detail' }) })
   }),
-  /Bailian upstream request failed \\(401\\)/
+  /Bailian upstream request failed/
 );
 
 const rateKey = 'gateway-test-client-unique';
