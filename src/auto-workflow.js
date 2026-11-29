@@ -238,6 +238,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   }, true);
   let productionPreviewReady = false;
   let productionGeneration = 0;
+  let activeProductionRun = null;
   let captionsManuallyEdited = false;
   let orderedMediaFiles = [];
   const mediaRoleByFile = new Map();
@@ -1059,6 +1060,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       videoVolume: readVolumePercent('xzw-video-volume', 0.12)
     });
     const generationVersion = productionGeneration;
+    const generationRun = {};
+    activeProductionRun = generationRun;
     const assertGenerationCurrent = () => {
       if (generationVersion !== productionGeneration) {
         throw new Error('制作过程中商家资料或素材发生变化，已停止旧任务。请重新确认后生成。');
@@ -1239,17 +1242,22 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         (requirementCards.length ? '<p class="xzw-note">本次检查了 '+requirementCards.length+' 条商家要求。请预览视频，检查字幕是否完整清晰。</p>' : '');
     } catch (error) {
       console.error('[小智商家短视频]', error);
-      // Treat automatic arrangement as one operation: do not leave a partial
-      // timeline that could be mistaken for a finished merchant video.
-      if (releaseMediaUrls) releaseMediaUrls();
-      composition.clear();
-      onCompositionChanged();
-      canvasPreview.setCurrentTime(0);
-      $('xzw-shots').innerHTML = '';
-      setStatus(getMerchantWorkflowErrorMessage(error));
+      // A failed or cancelled run may clean up only the timeline it still owns.
+      // This prevents a late async import from erasing a newer production attempt.
+      if (activeProductionRun === generationRun) {
+        if (releaseMediaUrls) releaseMediaUrls();
+        composition.clear();
+        onCompositionChanged();
+        canvasPreview.setCurrentTime(0);
+        $('xzw-shots').innerHTML = '';
+        setStatus(getMerchantWorkflowErrorMessage(error));
+      }
     } finally {
-      productionPreviewReady = false;
-      $('xzw-generate').disabled = false;
+      if (activeProductionRun === generationRun) {
+        activeProductionRun = null;
+        productionPreviewReady = false;
+        $('xzw-generate').disabled = false;
+      }
     }
   });
 
