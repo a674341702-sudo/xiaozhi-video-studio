@@ -19,6 +19,12 @@ assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'applic
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, [Buffer.from([0xc3, 0x28])]))).error, 'invalid_utf8');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['"scalar"']))).error, 'json_object_required');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{}']), { maxBytes: 0 })).error, 'invalid_request');
+const unreadableBody = { headers: { 'content-type': 'application/json' }, async *[Symbol.asyncIterator]() { yield '{"phone":'; throw new Error('socket reset'); } };
+assert.equal((await readMerchantAuthJsonBody(unreadableBody)).error, 'request_body_unreadable');
+const exactLimit = await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{}']), { maxBytes: 2 });
+assert.equal(exactLimit.success, true);
+assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{}']), { maxBytes: 1 })).statusCode, 413);
+
 console.log('Merchant auth HTTP body boundary tests passed');
 
 import { randomBytes } from 'node:crypto';
@@ -58,6 +64,9 @@ assert.equal(blockedMetadata.statusCode, 403);
 const missingOrigin = await handleMerchantAuthHttpRequest({ method: 'POST', url: '/api/merchant/login', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '203.0.113.22' }, async *[Symbol.asyncIterator]() { yield '{}'; } }, deps);
 assert.equal(missingOrigin.statusCode, 403);
 assert.equal(otpProviderCalls, 1, 'missing-Origin requests must be rejected before OTP provider invocation');
+const nonCanonicalOrigin = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/login', headers: { origin: 'https://studio.example.com/' }, chunks: ['{}'] }), deps);
+assert.equal(nonCanonicalOrigin.statusCode, 403);
+assert.equal(otpProviderCalls, 1, 'non-canonical Origin must be rejected before OTP provider invocation');
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
 
