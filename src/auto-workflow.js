@@ -157,11 +157,11 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>AI 中文人声（服务端生成）</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">普通话女声 A · 温柔</option><option value="hojo_zh_f_02">普通话女声 B · 清晰</option></select></label>
+        <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01" selected>温柔女声（默认）</option><option value="hojo_zh_f_02">清晰女声</option></select></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
         <div id="xzw-ai-voice-preview-player"></div>
         <p class="xzw-note">点击试听会把当前配音稿发送到统一中文 AI 服务，生成的 WAV 可直接用于本次成片；商家手机不下载模型。当前测试模型只有两种真实中文女声，8–10 种音色仍在扩展，未试听的音色不会显示。</p>
-        <label class="xzw-field"><span>背景音乐（留空自动使用项目内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
+        <label class="xzw-field"><span>背景音乐（默认智能匹配商家行业）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
         <div class="xzw-grid">
@@ -170,7 +170,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           <label class="xzw-field"><span>原视频现场声（0–50%）</span><input id="xzw-video-volume" type="number" min="0" max="50" step="1" value="12" inputmode="numeric"></label>
         </div>
         <p class="xzw-note">建议配音 100%；有配音时背景音乐建议 8–15%，没有配音时默认 28%，让纯音乐成片更容易听清。现场声建议 0–12%。</p>
-        <p class="xzw-note">未上传配乐时会在本机生成一段原创轻音乐并循环铺底；上传自己的音乐时优先使用上传文件。配乐会自动降低音量，配音放在独立音轨并优先突出。手机首测时，配乐和配音分别不超过40MB、合计不超过60MB。默认关闭拍摄视频自带声音，避免环境噪声影响成片；需要保留现场声时可勾选。当前版本不再加载境外配音模型；需要人声时，请上传手机录音或已有的中文配音音频。</p>
+        <p class="xzw-note">未上传配乐时，系统会根据商家行业在本机生成对应风格的原创轻音乐并循环铺底；上传自己的音乐时优先使用上传文件。配乐会自动降低音量，配音放在独立音轨并优先突出。手机首测时，配乐和配音分别不超过40MB、合计不超过60MB。默认关闭拍摄视频自带声音，避免环境噪声影响成片；需要保留现场声时可勾选。当前版本不再加载境外配音模型；需要人声时，请上传手机录音或已有的中文配音音频。</p>
       </div>
 
       <label class="xzw-field"><span>手机导出方案</span><select id="xzw-export-preset"><option value="mobile">手机稳定优先 · 720p / 24fps / 中等画质</option><option value="clear">画面清晰优先 · 720p / 30fps / 高画质</option></select></label>
@@ -1040,7 +1040,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       if (!musicFile) {
         setStatus('正在本机生成原创轻音乐……');
         try {
-          musicFile = await createDefaultMusicFile();
+          musicFile = await createDefaultMusicFile({ industry: profile.industry });
           assertGenerationCurrent();
           usingDefaultMusic = Boolean(musicFile);
         } catch (musicError) {
