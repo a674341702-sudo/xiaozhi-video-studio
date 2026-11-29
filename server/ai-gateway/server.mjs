@@ -1,5 +1,4 @@
 import { createServer } from 'node:http';
-
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 'qwen3.8-max'];
@@ -7,7 +6,6 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const MAX_RATE_BUCKETS = 5000;
 const requestBuckets = new Map();
-
 export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
     throw new Error('messages must contain between 1 and 30 items');
@@ -26,10 +24,8 @@ export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1
   const boundedMaxTokens = Number.isInteger(maxTokens) ? Math.min(Math.max(maxTokens, 1), 1000) : 1000;
   return { model, messages: normalized, max_tokens: boundedMaxTokens, stream: false };
 }
-
 function getValidatedBaseUrl(rawValue) {
-  let baseUrl = rawValue || DEFAULT_BASE_URL;
-  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+  const baseUrl = getValidatedBaseUrl(env.BAILIAN_BASE_URL);
   let parsed;
   try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
   const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.maas.aliyuncs.com');
@@ -39,12 +35,10 @@ function getValidatedBaseUrl(rawValue) {
   }
   return baseUrl;
 }
-
 export async function callBailianChat({ messages, model, maxTokens, env = process.env, fetchImpl = fetch }) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('AI gateway is not configured: DASHSCOPE_API_KEY is missing');
-  let baseUrl = rawValue || DEFAULT_BASE_URL;
-  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+  const baseUrl = getValidatedBaseUrl(env.BAILIAN_BASE_URL);
   const payload = createChatPayload({ messages, model, maxTokens, env });
   const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -58,12 +52,10 @@ export async function callBailianChat({ messages, model, maxTokens, env = proces
   if (typeof content !== 'string' || !content.trim()) throw new Error('AI provider returned an empty response');
   return { content, model: data?.model || model };
 }
-
 function sendJson(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
-
 async function readJson(req) {
   let raw = '';
   for await (const chunk of req) {
@@ -72,7 +64,6 @@ async function readJson(req) {
   }
   return JSON.parse(raw || '{}');
 }
-
 export function isRateLimited(key, now = Date.now()) {
   const current = requestBuckets.get(key);
   if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
@@ -88,7 +79,6 @@ export function isRateLimited(key, now = Date.now()) {
   current.count += 1;
   return current.count > RATE_LIMIT;
 }
-
 export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/ai/health') {
@@ -121,7 +111,6 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
   });
   return server.listen(port, host);
 }
-
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   startAiGateway();
 }
