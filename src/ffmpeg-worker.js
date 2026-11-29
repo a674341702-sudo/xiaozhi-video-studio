@@ -432,6 +432,9 @@ function seekVideoToOffset(video, offset, abortSignal) {
       }
     };
     const onSeeked = () => {
+      // loadeddata and canplay may both fire for the same seek. Schedule only
+      // one completion callback so duplicate events cannot retain extra closures.
+      if (handled || frameCallbackId !== null) return;
       // Wait for a decoded frame where supported, otherwise wait one paint.
       // Some embedded/mobile browsers expose the API but fail to schedule it;
       // fall back to animation-frame instead of leaving the seek until timeout.
