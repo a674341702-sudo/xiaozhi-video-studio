@@ -3,6 +3,7 @@ name: Kokoro TTS Docker Build
 on:
   push:
     branches:
+      - main
       - feat/unified-chinese-tts
     paths:
       - "backend/modelscope-tts/**"
@@ -70,11 +71,17 @@ jobs:
           fi
           for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_m_steady xiaozhi_zh_m_bright; do
             echo "Generating Mandarin voice sample: $voice"
-            curl --fail --silent --show-error --max-time 300 \
+            http_code="$(curl --silent --show-error --max-time 300 \
               -H "Content-Type: application/json" \
               -H "Accept: audio/wav" \
               -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
-              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
+              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice-response.bin" -w '%{http_code}')"
+            if [[ "$http_code" != "200" ]]; then
+              echo "TTS request failed for $voice (HTTP $http_code). Upstream diagnostic:"
+              cat "$RUNNER_TEMP/$voice-response.bin" || true
+              exit 1
+            fi
+            mv "$RUNNER_TEMP/$voice-response.bin" "$RUNNER_TEMP/$voice.wav"
             python - "$RUNNER_TEMP/$voice.wav" <<'PY'
           import sys
           import numpy as np
