@@ -55,6 +55,20 @@ jobs:
             echo "TTS service did not become ready with ten voices" >&2
             exit 1
           fi
+          echo "Checking that all configured Mandarin voice IDs exist upstream"
+          docker exec xiaozhi-tts-smoke python - <<'PY'
+          import asyncio
+          import edge_tts
+          from app import EDGE_VOICES
+          async def main():
+              available = {item["ShortName"] for item in await edge_tts.list_voices()}
+              missing = sorted({item["voice"] for item in EDGE_VOICES.values()} - available)
+              print("Configured Mandarin voices:", len(EDGE_VOICES))
+              if missing:
+                  raise SystemExit("Unavailable upstream voice IDs: " + ", ".join(missing))
+              print("All configured voice IDs exist in the live Edge voice catalogue.")
+          asyncio.run(main())
+          PY
           for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_f_sweet xiaozhi_zh_f_mature xiaozhi_zh_f_lively xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep xiaozhi_zh_m_natural; do
             echo "Generating real Chinese voice: $voice"
             curl --fail --silent --show-error --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
@@ -81,5 +95,6 @@ jobs:
           assert rms > 32 and peak > 300, "audio is silent"
           print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
           PY
+            sleep 3
             sleep 3
           done
