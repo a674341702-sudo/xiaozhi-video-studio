@@ -4,6 +4,7 @@
  */
 import { uid } from './utils.js';
 import { History } from './history.js';
+import { releaseDetachedMediaElements } from './history-media-cleanup.js';
 
 function createHistoryMediaElement(clip) {
   if (!clip?.src) return null;
@@ -297,8 +298,13 @@ export class Composition {
     this.height = snapshot.height;
     this.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
 
+    // Release decoders for clips leaving the active state. Keep their source
+    // URLs untouched because older/newer history entries may restore them.
+    releaseDetachedMediaElements(this.clips, snapshot.clips);
     const existingElements = new Map(
-      this.clips.filter(clip => clip.element).map(clip => [clip.id, clip.element])
+      this.clips
+        .filter(clip => clip.element && snapshot.clips.some(source => source.id === clip.id && source.src === clip.src))
+        .map(clip => [clip.id, clip.element])
     );
     this.clips = snapshot.clips.map(source => {
       const clip = {
@@ -316,6 +322,9 @@ export class Composition {
 
   // --- Project serialization ---
   clear() {
+    // Clear active decoders before dropping clips; URL ownership is managed by
+    // the project-level media registry so undo/history cleanup stays separate.
+    releaseDetachedMediaElements(this.clips, []);
     this.clips = [];
     this._clipMap.clear();
     this.selectedClipId = null;
