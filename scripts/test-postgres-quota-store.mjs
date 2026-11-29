@@ -204,5 +204,33 @@ await assert.rejects(() => validationStore.settleAtomic({ reservationId: '000000
 await assert.rejects(() => validationStore.releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: '' }), /release reason/);
 assert.equal(invalidConnects, 0, 'invalid direct adapter inputs must be rejected before opening a database connection');
 
+
+// A missing daily bucket or underflowing counters must prevent finalizing a reservation.
+const missingSettleBucketPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 0 };
+  return { rows: [] };
+});
+await assert.rejects(
+  () => createPostgresQuotaStore(missingSettleBucketPool).settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 250 }),
+  /Quota bucket is missing or its counters cannot safely settle/
+);
+assert.equal(missingSettleBucketPool.calls.some((call) => call.sql.includes("status = 'settled'")), false, 'settlement must not finalize when daily counters were not updated');
+assert.equal(missingSettleBucketPool.calls.at(-1).sql, 'ROLLBACK');
+
+const underflowReleaseBucketPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 0 };
+  return { rows: [] };
+});
+await assert.rejects(
+  () => createPostgresQuotaStore(underflowReleaseBucketPool).releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'upstream_failed' }),
+  /Quota bucket is missing or its counters cannot safely release/
+);
+assert.equal(underflowReleaseBucketPool.calls.some((call) => call.sql.includes("status = 'released'")), false, 'release must not finalize when counters would underflow');
+assert.equal(underflowReleaseBucketPool.calls.at(-1).sql, 'ROLLBACK');
+
 assert.throws(() => createPostgresQuotaStore({}), /Pool-compatible/);
 console.log('PostgreSQL quota store adapter contract tests passed');
