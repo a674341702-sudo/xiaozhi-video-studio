@@ -4,7 +4,7 @@ const ALLOWED_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
 export function getRemoteTtsEndpoint() {
   const configured = globalThis.XIAOZHI_CONFIG?.ttsEndpoint;
   if (typeof configured !== 'string' || !configured.trim()) return '';
-  const endpoint = configured.trim().replace(/\\/+$/, '');
+  const endpoint = configured.trim().replace(/\/+$/, '');
   let parsed;
   try {
     parsed = new URL(endpoint);
