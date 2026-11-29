@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   docker-build-and-smoke:
-    name: Build and generate four real Mandarin voice samples
+    name: Build and generate ten real Mandarin voice samples
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,14 +45,14 @@ jobs:
           ready=0
           for attempt in $(seq 1 60); do
             response="$(curl -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"
-            if [[ -n "$response" ]] && python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ready") is True; assert len(d.get("voice_catalog", [])) == 4' "$response"; then
+            if [[ -n "$response" ]] && python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ready") is True; assert len(d.get("voice_catalog", [])) == 10' "$response"; then
               ready=1
               break
             fi
             sleep 2
           done
           if [[ "$ready" -ne 1 ]]; then
-            echo "TTS service did not become ready with four voices" >&2
+            echo "TTS service did not become ready with ten voices" >&2
             exit 1
           fi
           for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_f_sweet xiaozhi_zh_f_mature xiaozhi_zh_f_lively xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep xiaozhi_zh_m_natural; do
