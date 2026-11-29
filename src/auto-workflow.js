@@ -158,7 +158,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="xiaozhi_zh_f_warm" selected>温柔女声（默认）</option><option value="xiaozhi_zh_f_clear">清晰女声</option><option value="xiaozhi_zh_m_steady">沉稳男声</option><option value="xiaozhi_zh_m_bright">阳光男声</option></select></label>
+        <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="xiaozhi_zh_f_warm" selected>温柔女声（默认）</option><option value="xiaozhi_zh_f_clear">清晰女声</option><option value="xiaozhi_zh_f_soft">柔和女声</option><option value="xiaozhi_zh_f_sweet">甜美女声</option><option value="xiaozhi_zh_f_mature">成熟女声</option><option value="xiaozhi_zh_f_lively">活力女声</option><option value="xiaozhi_zh_m_steady">沉稳男声</option><option value="xiaozhi_zh_m_bright">阳光男声</option><option value="xiaozhi_zh_m_deep">磁性男声</option><option value="xiaozhi_zh_m_natural">自然男声</option></select></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
         <div id="xzw-ai-voice-preview-player"></div>
         <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。试听会调用统一中文人声服务并生成可用于成片的 WAV；商家手机不下载模型。当前使用在线中文神经语音引擎，提供温柔女声、清晰女声、沉稳男声、阳光男声四种音色；实际可用性以真实语音生成测试为准。</p>
