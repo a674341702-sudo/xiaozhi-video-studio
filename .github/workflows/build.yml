@@ -34,3 +34,5 @@ jobs:
           done
       - name: Build production bundle
         run: npm run build
+      - name: Syntax-check unified TTS backend
+        run: python -m py_compile backend/modelscope-tts/app.py backend/modelscope-tts/vendor/hojo/infer.py backend/modelscope-tts/vendor/hojo/onnx_model.py backend/modelscope-tts/vendor/hojo/text_normalize.py
