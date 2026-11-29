@@ -21,3 +21,10 @@ assert.match(workerSource, /Some embedded\/mobile browsers expose the API but fa
   'video-frame callback failures must use the animation-frame fallback on embedded browsers');
 assert.match(workerSource, /catch \(_\) \{\s*frameCallbackKind = null;\s*frameCallbackId = null;\s*\}\s*\}\s*try \{\s*frameCallbackKind = 'animation'/,
   'a synchronous video-frame callback failure must fall back instead of waiting for timeout');
+
+assert.match(workerSource, /video\.addEventListener\('loadeddata', onDataReady\)/,
+  'an already-positioned video must finish waiting when its first decoded frame becomes available');
+assert.match(workerSource, /video\.addEventListener\('canplay', onDataReady\)/,
+  'canplay must also release a same-timestamp seek wait');
+assert.match(workerSource, /if \(!\(Math\.abs\(video\.currentTime - safeOffset\) <= 0\.01 && video\.readyState < 2\)\) \{\s*video\.currentTime = safeOffset;/,
+  'do not assign the same timestamp when waiting for the initial decoded frame');
