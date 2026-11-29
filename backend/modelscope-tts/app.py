@@ -32,7 +32,9 @@ YOVOICE_API_TOKEN = os.getenv("YOVOICE_API_TOKEN", "")
 SAMPLE_RATE = 24000
 
 app = FastAPI(title="Xiaozhi Unified Chinese TTS", version="1.0.1")
+from merchant_pipeline import router as merchant_pipeline_router
 origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "https://a674341702-sudo.github.io").split(",") if item.strip()]
+app.include_router(merchant_pipeline_router)
 app.add_middleware(CORSMiddleware, allow_origins=origins or ["*"],
                    allow_methods=["GET", "POST", "OPTIONS"],
                    allow_headers=["Content-Type"],
