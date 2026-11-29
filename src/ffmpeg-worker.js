@@ -30,6 +30,16 @@ export function rethrowExportAbort(error) {
   if (error?.name === 'AbortError') throw error;
 }
 
+function reportFFmpegProgress(onProgress, value) {
+  if (typeof onProgress !== 'function') return;
+  try {
+    onProgress(value);
+  } catch (error) {
+    // UI progress reporting must never invalidate a healthy FFmpeg instance.
+    console.warn('FFmpeg progress callback failed:', error);
+  }
+}
+
 const CORE_FILES = ['ffmpeg-core.js', 'ffmpeg-core.wasm'];
 
 function resolveCoreUrl(filename) {
@@ -49,7 +59,7 @@ export async function loadFFmpeg(onProgress, abortSignal) {
   if (ffmpegLoadPromise) {
     const instance = await waitForSharedTask(ffmpegLoadPromise, abortSignal);
     if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-    if (onProgress) onProgress(100);
+    reportFFmpegProgress(onProgress, 100);
     return instance;
   }
 
@@ -89,7 +99,7 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
       console.log('[ffmpeg]', message);
     });
 
-    if (onProgress) onProgress(0);
+    reportFFmpegProgress(onProgress, 0);
 
     try {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
