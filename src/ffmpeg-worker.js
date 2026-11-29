@@ -18,6 +18,7 @@ import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
 import { cleanupFFmpegFiles } from './ffmpeg-file-cleanup.js';
 import { invalidateFFmpegInstance } from './ffmpeg-instance-recovery.js';
+import { loadFFmpegCoreWithTemporaryWasmUrl } from './ffmpeg-core-loader.js';
 import { trackExportFile } from './export-file-tracker.js';
 import { assertFrameMemoryBudget, assertMp4OutputPeakMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
@@ -96,8 +97,15 @@ async function loadFFmpegInternal() {
 
     try {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
-      const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
-      await instance.load({ coreURL, wasmURL });
+      await loadFFmpegCoreWithTemporaryWasmUrl({
+        instance,
+        coreURL,
+        createWasmUrl: () => toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm'),
+        revokeObjectURL: url => URL.revokeObjectURL(url),
+      });
+      if (ffmpeg !== instance) {
+        throw new Error('FFmpeg instance was replaced during initialization.');
+      }
       ffmpegLoaded = true;
       return instance;
     } catch (err) {
