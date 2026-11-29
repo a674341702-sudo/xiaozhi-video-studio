@@ -1,0 +1,40 @@
+const DEFAULT_MAX_BODY_BYTES = 8 * 1024;
+
+/** Read a small JSON request body without trusting Content-Length as the only size guard. */
+export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX_BODY_BYTES } = {}) {
+  const fail = (statusCode, error) => ({ success: false, statusCode, error });
+  if (!request || typeof request[Symbol.asyncIterator] !== 'function' ||
+      !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 64 * 1024) {
+    return fail(400, 'invalid_request');
+  }
+  const contentType = String(request.headers?.['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json') return fail(415, 'unsupported_content_type');
+
+  const rawLength = request.headers?.['content-length'];
+  if (rawLength !== undefined) {
+    if (!/^\d+$/.test(String(rawLength))) return fail(400, 'invalid_content_length');
+    if (Number(rawLength) > maxBytes) return fail(413, 'request_body_too_large');
+  }
+
+  const chunks = [];
+  let bytes = 0;
+  try {
+    for await (const chunk of request) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buffer.length;
+      if (bytes > maxBytes) return fail(413, 'request_body_too_large');
+      chunks.push(buffer);
+    }
+  } catch {
+    return fail(400, 'request_body_unreadable');
+  }
+
+  let value;
+  try {
+    value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    return fail(400, 'invalid_json');
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(400, 'json_object_required');
+  return { success: true, body: value };
+}
