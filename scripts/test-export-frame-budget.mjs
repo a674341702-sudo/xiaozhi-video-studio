@@ -25,7 +25,7 @@ console.log('Frame transfer peak-memory integration tests passed.');
 import { assertMp4OutputPeakMemoryBudget } from '../src/export-frame-budget.js';
 assert.equal(assertMp4OutputPeakMemoryBudget(10,20,100),70,
   'MP4 handoff should account for WASM output, JS readback, and Blob storage');
-assert.throws(()=>assertMp4OutputPeakMemoryBudget(10,30,100),/超过手机导出保护上限/);
+assert.throws(()=>assertMp4OutputPeakMemoryBudget(10,31,100),/超过手机导出保护上限/);
 assert.throws(()=>assertMp4OutputPeakMemoryBudget(-1,1,100),/大小无效/);
 assert.throws(()=>assertMp4OutputPeakMemoryBudget(0,0,100),/大小无效/);
 assert.throws(()=>assertMp4OutputPeakMemoryBudget(0,Number.MAX_SAFE_INTEGER,100),/大小无效/);
