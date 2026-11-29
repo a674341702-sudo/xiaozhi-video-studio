@@ -167,14 +167,28 @@ def _check_rate_limit(request: Request):
 async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
     if edge_tts is None:
         raise RuntimeError("edge-tts 依赖未安装")
-    communicator = edge_tts.Communicate(text, EDGE_VOICES[voice_id]["voice"])
-    chunks = []
-    async for chunk in communicator.stream():
-        if chunk.get("type") == "audio" and chunk.get("data"):
-            chunks.append(chunk["data"])
-    mp3_audio = b"".join(chunks)
-    if len(mp3_audio) < 1024:
-        raise ValueError("在线语音服务未返回有效音频")
+
+    # Edge's upstream websocket can occasionally return 502. Retry transient
+    # failures with a fresh Communicate instance, but never return partial audio.
+    last_error = None
+    mp3_audio = b""
+    for attempt in range(3):
+        try:
+            communicator = edge_tts.Communicate(text, EDGE_VOICES[voice_id]["voice"])
+            chunks = []
+            async for chunk in communicator.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    chunks.append(chunk["data"])
+            mp3_audio = b"".join(chunks)
+            if len(mp3_audio) < 1024:
+                raise ValueError("在线语音服务未返回有效音频")
+            break
+        except Exception as exc:
+            last_error = exc
+            if attempt == 2:
+                raise RuntimeError("在线中文语音连续请求失败：" + type(exc).__name__) from exc
+            await asyncio.sleep(0.8 * (attempt + 1))
+
     converted = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "mp3", "-i", "pipe:0",
          "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "wav", "pipe:1"],
@@ -184,10 +198,23 @@ async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
     if converted.returncode != 0 or len(converted.stdout) < 1024:
         detail = converted.stderr.decode("utf-8", errors="replace")[-500:]
         raise RuntimeError("MP3 转 WAV 失败：" + detail)
+
     waveform, sample_rate = sf.read(io.BytesIO(converted.stdout), dtype="float32", always_2d=True)
-    if waveform.shape[0] < sample_rate // 4 or not np.isfinite(waveform).all() or float(np.max(np.abs(waveform))) <= 1e-6:
+    if (waveform.shape[0] < sample_rate // 4 or not np.isfinite(waveform).all()
+            or float(np.max(np.abs(waveform))) <= 1e-6):
         raise ValueError("在线语音服务返回了空音频或静音")
-    return converted.stdout
+
+    # ffmpeg writing WAV to stdout cannot seek back to update RIFF sizes and
+    # may leave 0xFFFFFFFF in the header (appearing as many hours of audio).
+    # Re-encode with soundfile so the WAV header contains the real frame count.
+    buffer = io.BytesIO()
+    sf.write(buffer, waveform, sample_rate, format="WAV", subtype="PCM_16")
+    wav_audio = buffer.getvalue()
+    with sf.SoundFile(io.BytesIO(wav_audio)) as wav_file:
+        duration = wav_file.frames / wav_file.samplerate
+        if duration < 0.25 or duration > 90:
+            raise ValueError(f"配音时长异常：{duration:.2f} 秒")
+    return wav_audio
 
 
 @app.post("/v1/tts")
