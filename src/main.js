@@ -26,6 +26,7 @@ import { createSerialTaskQueue } from './serial-task-queue.js';
 import { shouldWarnBeforeProjectExit } from './local-save-guard.js';
 import { getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
 import { revokeProxy } from './proxy.js';
+import { createMediaUrlRegistry } from './media-url-registry.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
@@ -104,7 +105,10 @@ let activeProjectId = 'last-open-project';
 let activeProjectName = '小智视频项目';
 const localSaveStatusEl = document.getElementById('local-save-status');
 
-const mediaUrlRegistry = new Map(); // clipId -> objectUrl for cleanup
+const mediaUrlRegistry = createMediaUrlRegistry(url => {
+  try { revokeProxy(url); } catch (_) {}
+  try { URL.revokeObjectURL(url); } catch (_) {}
+});
 
 function bindHomeDashboard() {
   document.addEventListener('click', event => {
@@ -419,19 +423,14 @@ function applyDeviceExportDefaults() {
 }
 
 function onMediaUrlRegistered(clipId, objectUrl) {
-  if (objectUrl) mediaUrlRegistry.set(clipId, objectUrl);
-  else mediaUrlRegistry.delete(clipId);
+  mediaUrlRegistry.register(clipId, objectUrl);
 }
 
 // Release all temporary media URLs before replacing or rolling back a composition.
 function releaseMediaUrls() {
   // Prevent a slow file read from inserting old-project media after a project switch.
   mediaManager?.cancelPendingImports?.();
-  for (const url of mediaUrlRegistry.values()) {
-    try { revokeProxy(url); } catch (_) {}
-    try { URL.revokeObjectURL(url); } catch (_) {}
-  }
-  mediaUrlRegistry.clear();
+  mediaUrlRegistry.releaseAll();
 }
 
 function onCompositionChanged() {
