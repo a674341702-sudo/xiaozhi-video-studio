@@ -55,4 +55,27 @@ const common = {
   const result = await runAuthenticatedMerchantAiRequest({ ...common, quotaStore: unavailableStore });
   assert.equal(result.statusCode, 503);
 }
+
+{
+  calls.length = 0;
+  const result = await runAuthenticatedMerchantAiRequest({
+    ...common,
+    callProvider: async () => { throw new Error('socket timeout'); }
+  });
+  assert.equal(result.statusCode, 503);
+  assert.equal(result.reason, 'provider_outcome_unknown_pending_reconciliation');
+  assert.deepEqual(calls.map((entry) => entry[0]), ['reserve'], 'unknown provider outcome must keep reservation pending');
+}
+{
+  calls.length = 0;
+  const result = await runAuthenticatedMerchantAiRequest({
+    ...common,
+    callProvider: async () => { throw new Error('rejected before execution'); },
+    isDefinitelyNonBillableError: (error) => error.message === 'rejected before execution'
+  });
+  assert.equal(result.statusCode, 502);
+  assert.equal(result.reason, 'upstream_rejected_non_billable');
+  assert.deepEqual(calls.map((entry) => entry[0]), ['reserve', 'release']);
+}
+
 console.log('Authenticated merchant quota request tests passed');
