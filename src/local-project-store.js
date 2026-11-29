@@ -5,6 +5,8 @@ const META_STORE = 'meta';
 const LAST_PROJECT_ID = 'last-open-project';
 const LAST_ACTIVE_KEY = 'last-active-project';
 
+import { createIndexedDbOpenHandlers } from './indexeddb-open-handlers.js';
+
 function openDatabase() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in globalThis)) {
@@ -12,6 +14,7 @@ function openDatabase() {
       return;
     }
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const handlers = createIndexedDbOpenHandlers(resolve, reject);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -21,9 +24,9 @@ function openDatabase() {
         db.createObjectStore(META_STORE, { keyPath: 'key' });
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('打开本机存储失败'));
-    request.onblocked = () => reject(new Error('本机存储正在被其他页面占用，请关闭重复打开的工作台后重试'));
+    request.onsuccess = () => handlers.success(request.result);
+    request.onerror = () => handlers.error(request.error || new Error('打开本机存储失败'));
+    request.onblocked = () => handlers.blocked();
   });
 }
 
