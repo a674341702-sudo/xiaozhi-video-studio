@@ -19,8 +19,8 @@ const seek = worker.match(/function seekVideoToOffset\(video, offset, abortSigna
 assert.ok(seek, 'export video seek helper must remain identifiable');
 assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\(\(\) => \{/ ,
   'a bounded timer must guard against a stalled requestVideoFrameCallback');
-assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\([\s\S]*?requestAnimationFrame\(/,
-  'embedded browsers with a stalled requestVideoFrameCallback must fall back to the next paint');
+assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\([\s\S]*?scheduleNextPaint\(/,
+  'embedded browsers with a stalled requestVideoFrameCallback must use the shared next-paint fallback');
 assert.match(seek[1], /\}, 250\);/,
   'the video-frame fallback must happen after the intended short delay');
 assert.match(seek[1], /clearTimeout\(videoFrameFallbackTimer\)/,
