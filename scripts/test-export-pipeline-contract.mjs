@@ -41,4 +41,7 @@ assert.match(main, /signal\.aborted/,
 assert.match(main, /isExporting = false/,
   '导出成功或失败后都必须恢复导出按钮状态');
 
+assert.match(worker, /const exportFFmpeg = ffmpeg;[\\s\\S]*?await exportFFmpeg\\.writeFile\\('audio\\.wav', wavData\\)[\\s\\S]*?await exportFFmpeg\\.writeFile\\(frameName, frameBuffer\\)[\\s\\S]*?exportFFmpeg\\.on\\('log', logCb\\)[\\s\\S]*?const encoder = exportFFmpeg/,
+  'all writes, logging, encoding and readback for one export must use its captured FFmpeg instance');
+
 console.log('MP4端到端导出契约测试通过：混音、H.264/AAC、MP4 Blob、手机浏览器下载与取消流程均已核对。');
