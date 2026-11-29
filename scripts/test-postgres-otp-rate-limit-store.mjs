@@ -25,6 +25,14 @@ assert.equal(released, 1);
 assert.match(calls.find(x => x.sql.startsWith('INSERT')).sql, /ON CONFLICT/);
 assert.equal(calls.find(x => x.sql.startsWith('INSERT')).params[0], `phone:${phoneKey}`);
 assert.ok(calls.find(x => x.sql.startsWith('INSERT')).params[1] === 1_800_000_000);
+const insertCalls = calls.filter(x => x.sql.startsWith('INSERT'));
+assert.deepEqual(insertCalls.map(x => x.params[0]), [
+  `phone:${phoneKey}`,
+  `challenge:${(await import('node:crypto')).createHash('sha256').update('challenge_123456789012').digest('hex')}`,
+  `ip:${ipKey}`
+]);
+assert.ok(insertCalls.every(x => !x.params[0].includes('challenge_123456789012')), 'raw challenge ID must never be stored');
+
 
 const deniedClient = {
   async query(sql) {
