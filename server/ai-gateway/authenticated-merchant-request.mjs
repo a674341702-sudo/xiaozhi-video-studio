@@ -17,7 +17,8 @@ export async function runAuthenticatedMerchantAiRequest({
   maxTokens,
   limits,
   callProvider,
-  getActualTokens
+  getActualTokens,
+  isDefinitelyNonBillableError
 } = {}) {
   const session = verifyMerchantSession({
     cookieHeader,
@@ -37,14 +38,15 @@ export async function runAuthenticatedMerchantAiRequest({
     maxTokens,
     limits,
     callProvider,
-    getActualTokens
+    getActualTokens,
+    isDefinitelyNonBillableError
   });
   const reason = result.reason || '';
   let statusCode = 200;
   if (!result.success) {
     if (reason === 'quota_store_unavailable' || reason === 'atomic_quota_store_required' ||
         reason.includes('pending_reconciliation') || reason.includes('release_failed')) statusCode = 503;
-    else if (reason.startsWith('upstream_failed')) statusCode = 502;
+    else if (reason.startsWith('upstream_failed') || reason === 'upstream_rejected_non_billable') statusCode = 502;
     else if (reason.startsWith('daily_') || reason === 'request_token_limit_exceeded') statusCode = 429;
     else statusCode = 400;
   }
