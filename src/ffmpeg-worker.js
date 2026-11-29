@@ -113,8 +113,10 @@ async function loadFFmpegInternal() {
       throw new Error('本地视频导出组件加载失败。请刷新页面后重试；如果仍失败，请联系小智检查站点资源部署。');
     }
   } catch (err) {
+    // Always retire this initialization's worker, even if another instance
+    // replaced it while an asynchronous core load was still settling.
+    try { instance.terminate(); } catch (_) {}
     if (ffmpeg === instance) {
-      try { instance.terminate(); } catch (_) {}
       ffmpeg = null;
       ffmpegLoaded = false;
     }
