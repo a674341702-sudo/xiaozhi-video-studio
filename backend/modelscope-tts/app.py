@@ -172,7 +172,7 @@ async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
     # failures with a fresh Communicate instance, but never return partial audio.
     last_error = None
     mp3_audio = b""
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             communicator = edge_tts.Communicate(text, EDGE_VOICES[voice_id]["voice"])
             chunks = []
@@ -185,9 +185,10 @@ async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
             break
         except Exception as exc:
             last_error = exc
-            if attempt == 2:
-                raise RuntimeError("在线中文语音连续请求失败：" + type(exc).__name__) from exc
-            await asyncio.sleep(0.8 * (attempt + 1))
+            if attempt == 4:
+                raise RuntimeError("在线中文语音连续请求失败（已重试5次）：" + type(exc).__name__) from exc
+            # Gradually back off to avoid hammering a throttled upstream endpoint.
+            await asyncio.sleep(min(2 ** attempt, 8))
 
     converted = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "mp3", "-i", "pipe:0",
