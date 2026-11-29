@@ -965,6 +965,7 @@ async function handleExport() {
           downloadFallback.hidden = true;
           downloadFallback.removeAttribute('href');
           downloadFallback.removeAttribute('download');
+          downloadFallback.onclick = null;
         }, 5 * 60 * 1000);
       };
       if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
@@ -972,6 +973,7 @@ async function handleExport() {
         downloadFallback.hidden = true;
         downloadFallback.removeAttribute('href');
         downloadFallback.removeAttribute('download');
+          downloadFallback.onclick = null;
       }, 5 * 60 * 1000);
     }
     showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
