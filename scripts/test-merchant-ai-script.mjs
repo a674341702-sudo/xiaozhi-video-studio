@@ -15,6 +15,10 @@ assert.equal(messages[0].role, 'system');
 assert.match(messages[0].content, /不得编造价格/);
 assert.match(messages[1].content, /云朵咖啡/);
 assert.throws(() => createMerchantScriptMessages({ industry: '咖啡店' }), /name and industry/);
+assert.throws(() => createMerchantScriptMessages(null), /brief must be an object/);
+assert.throws(() => createMerchantScriptMessages({ name: { value: '店' }, industry: '餐饮' }), /name.*must be text/);
+assert.throws(() => createMerchantScriptMessages({ name: '超'.repeat(81), industry: '餐饮' }), /name.*too long/);
+assert.throws(() => createMerchantScriptMessages({ name: '店', industry: '餐饮', sellingPoints: ['卖点'] }), /sellingPoints.*must be text/);
 assert.equal(createMerchantScriptMessages({ name: '店', industry: '餐饮', targetDuration: 999 })[1].content.includes('60 秒'), true);
 
 const valid = {
