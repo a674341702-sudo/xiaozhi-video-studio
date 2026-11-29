@@ -13,11 +13,12 @@ SELECT
   r.reserved_tokens,
   r.created_at,
   EXTRACT(EPOCH FROM (NOW() - r.created_at))::BIGINT AS pending_age_seconds,
+  (d.principal_id IS NOT NULL) AS daily_bucket_exists,
   d.request_count,
   d.used_tokens,
   d.pending_tokens
 FROM xz_ai_quota_reservations AS r
-JOIN xz_ai_quota_daily AS d
+LEFT JOIN xz_ai_quota_daily AS d
   ON d.principal_id = r.principal_id
  AND d.day_key = r.day_key
 WHERE r.status = 'pending'
