@@ -68,3 +68,24 @@ jobs:
             echo "Kokoro backend did not become ready within 15 minutes" >&2
             exit 1
           fi
+          for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_m_steady xiaozhi_zh_m_bright; do
+            echo "Generating Mandarin voice sample: $voice"
+            curl --fail --silent --show-error --max-time 300 \
+              -H "Content-Type: application/json" \
+              -H "Accept: audio/wav" \
+              -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
+              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
+            python - "$RUNNER_TEMP/$voice.wav" <<'PY'
+          import sys
+          import numpy as np
+          import soundfile as sf
+          path = sys.argv[1]
+          audio, sample_rate = sf.read(path, dtype="float32")
+          assert audio.size > sample_rate, "generated audio is too short"
+          assert np.isfinite(audio).all(), "generated audio contains NaN or infinity"
+          rms = float(np.sqrt(np.mean(np.square(audio))))
+          peak = float(np.max(np.abs(audio)))
+          assert rms > 0.001 and peak > 0.01, "generated audio is silent"
+          print(f"validated {path}: {sample_rate} Hz, {audio.size / sample_rate:.2f}s, RMS={rms:.4f}")
+          PY
+          done
