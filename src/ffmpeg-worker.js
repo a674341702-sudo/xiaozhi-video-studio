@@ -619,20 +619,27 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     // Encode mixed audio now, then release its large AudioBuffer before the
     // JPEG frame sequence accumulates in FFmpeg's virtual filesystem.
     if (hasAudio) {
-      // Reject an oversized WAV before allocating its full ArrayBuffer/Blob.
-      const expectedWavBytes = getAudioWavByteLength(audioBuffer);
-      assertFrameMemoryBudget(0, expectedWavBytes, maxFrameBytes);
-      let wavBlob = await audioBufferToWav(audioBuffer, abortSignal);
-      let wavData = await fetchFile(wavBlob);
-      if (wavData.byteLength !== expectedWavBytes) {
-        throw new Error('音频转换结果尺寸异常，已停止导出以保护手机内存。');
+      let wavBlob = null;
+      let wavData = null;
+      try {
+        // Reject an oversized WAV before allocating its full ArrayBuffer/Blob.
+        const expectedWavBytes = getAudioWavByteLength(audioBuffer);
+        assertFrameMemoryBudget(0, expectedWavBytes, maxFrameBytes);
+        wavBlob = await audioBufferToWav(audioBuffer, abortSignal);
+        wavData = await fetchFile(wavBlob);
+        if (wavData.byteLength !== expectedWavBytes) {
+          throw new Error('音频转换结果尺寸异常，已停止导出以保护手机内存。');
+        }
+        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
+        trackExportFile(inputFiles, 'audio.wav');
+        await ffmpeg.writeFile('audio.wav', wavData);
+      } finally {
+        // Release every large JS-side audio representation on success, error,
+        // or cancellation before video frames begin accumulating.
+        wavData = null;
+        wavBlob = null;
+        audioBuffer = null;
       }
-      totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
-      trackExportFile(inputFiles, 'audio.wav');
-      await ffmpeg.writeFile('audio.wav', wavData);
-      wavData = null;
-      wavBlob = null;
-      audioBuffer = null;
     }
 
     reportFFmpegProgress(onProgress, 20, 'Rendering video frames');
