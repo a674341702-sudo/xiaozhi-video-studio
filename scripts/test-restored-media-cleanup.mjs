@@ -6,12 +6,12 @@ for (const kind of ['video', 'audio', 'image']) {
   const element = {
     src: 'blob:temporary',
     pause() { calls.push('pause'); },
-    removeAttribute(name) { calls.push('remove:' + name); },
+    removeAttribute(name) { calls.push('remove:' + name); this.src = ''; },
     load() { calls.push('load'); }
   };
   assert.equal(cleanupRestoredMediaElement(element), true);
   assert.deepEqual(calls, ['pause', 'remove:src', 'load'], kind + ' should release its media source');
-  assert.equal(element.src, 'blob:temporary', 'removeAttribute is the source-detach contract in this mock');
+  assert.equal(element.src, '', 'removing src should detach the resource in this mock');
 }
 
 assert.equal(cleanupRestoredMediaElement(null), false, 'cleanup should tolerate failure before element construction');
