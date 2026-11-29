@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { handleMerchantAuthHttpRequest } from './merchant-auth-http-adapter.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_MODELS = ['qwen3.7-plus', 'qwen4-max'];
@@ -149,8 +150,20 @@ export function isRateLimited(key, now = Date.now()) {
   return current.count > RATE_LIMIT;
 }
 
-export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
+export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1', merchantAuthDependencies = null } = {}) {
   const server = createServer(async (req, res) => {
+    if (req.url === '/api/merchant/login' || req.url === '/api/merchant/logout') {
+      if (!merchantAuthDependencies) {
+        return sendJson(res, 503, { success: false, error: 'Merchant authentication is unavailable until identity, durable session, and atomic rate-limit services are configured' });
+      }
+      try {
+        const result = await handleMerchantAuthHttpRequest(req, merchantAuthDependencies);
+        res.writeHead(result.statusCode, result.headers);
+        return res.end(JSON.stringify(result.body));
+      } catch {
+        return sendJson(res, 503, { success: false, error: 'Merchant authentication is unavailable' });
+      }
+    }
     if (req.method === 'GET' && req.url === '/api/ai/health') {
       return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', enabled: process.env.AI_GATEWAY_ENABLED === 'true', configured: Boolean(process.env.DASHSCOPE_API_KEY), protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN) });
     }
