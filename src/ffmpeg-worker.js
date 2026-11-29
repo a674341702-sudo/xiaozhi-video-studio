@@ -758,13 +758,12 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     const encoder = ffmpeg;
     const terminateEncoder = () => {
       // FFmpeg.wasm cannot interrupt an active exec command through AbortSignal.
-      // Terminating its worker is the supported hard-cancel path; a later export
-      // will lazily create and load a fresh instance.
-      try { encoder.terminate(); } catch (_) {}
-      if (ffmpeg === encoder) {
+      // Use the same identity-guarded retirement path as runtime failures so a
+      // late cancellation can never clear a newer worker instance.
+      invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
         ffmpeg = null;
         ffmpegLoaded = false;
-      }
+      });
     };
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     try {
