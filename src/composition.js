@@ -368,6 +368,10 @@ export class Composition {
     this.height = data.height || 1080;
     this.tracks = data.tracks ? JSON.parse(JSON.stringify(data.tracks)) : this.tracks;
     this.selectedClipId = data.selectedClipId || null;
+    // Loading a replacement project must release active decoders before the
+    // old clip objects are discarded. History snapshots retain only metadata,
+    // File references and source URLs; they do not need live media elements.
+    releaseDetachedMediaElements(this.clips, []);
     this.clips = [];
     this._clipMap.clear();
 
