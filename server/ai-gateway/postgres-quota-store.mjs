@@ -50,7 +50,7 @@ export function createPostgresQuotaStore(pool) {
         }
 
         const existingResult = await client.query(
-          'SELECT id, status FROM xz_ai_quota_reservations WHERE principal_id = $1 AND request_id = $2 FOR UPDATE',
+          'SELECT id, day_key, model, reserved_tokens, status FROM xz_ai_quota_reservations WHERE principal_id = $1 AND request_id = $2 FOR UPDATE',
           [principalId, requestId]
         );
         const existing = existingResult.rows?.[0];
