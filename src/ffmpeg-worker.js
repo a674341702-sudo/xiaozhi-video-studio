@@ -55,25 +55,26 @@ export async function loadFFmpeg(onProgress, abortSignal) {
   if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
   if (ffmpegLoaded && ffmpeg) return ffmpeg;
 
-  // Reuse the editor's background preload instead of creating a second WASM worker.
-  if (ffmpegLoadPromise) {
-    const instance = await waitForSharedTask(ffmpegLoadPromise, abortSignal);
-    if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-    reportFFmpegProgress(onProgress, 100);
-    return instance;
+  // The shared WASM initialization must outlive any one caller. Each caller
+  // can cancel its own wait without terminating the worker for other waiters.
+  if (!ffmpegLoadPromise) {
+    const pending = loadFFmpegInternal(onProgress);
+    ffmpegLoadPromise = pending;
+    // Clear the shared slot only when initialization itself settles, not when
+    // an individual caller stops waiting for it.
+    pending.then(
+      () => { if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null; },
+      () => { if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null; }
+    );
   }
 
-  const pending = loadFFmpegInternal(onProgress, abortSignal);
-  ffmpegLoadPromise = pending;
-  try {
-    return await pending;
-  } finally {
-    if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null;
-  }
+  const instance = await waitForSharedTask(ffmpegLoadPromise, abortSignal);
+  if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+  reportFFmpegProgress(onProgress, 100);
+  return instance;
 }
 
-async function loadFFmpegInternal(onProgress, abortSignal) {
-  if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+async function loadFFmpegInternal(onProgress) {
   if (ffmpegLoaded && ffmpeg) return ffmpeg;
 
   const instance = new FFmpeg();
@@ -87,11 +88,6 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
       ffmpegLoaded = false;
     }
   };
-  const checkAborted = () => {
-    if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-  };
-  abortSignal?.addEventListener('abort', terminateOnAbort, { once: true });
-
   try {
     // Keep listener registration and progress reporting inside the cleanup boundary:
     // either can throw in an embedded browser or from a caller-provided callback.
@@ -104,25 +100,15 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
     try {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
       const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
-      checkAborted();
       await instance.load({ coreURL, wasmURL });
-      checkAborted();
       ffmpegLoaded = true;
       reportFFmpegProgress(onProgress, 100);
       return instance;
     } catch (err) {
-      if (abortSignal?.aborted || err?.name === 'AbortError') {
-        terminateOnAbort();
-        throw new DOMException('Export aborted', 'AbortError');
-      }
       console.error('本地 FFmpeg 核心文件加载失败；已禁用境外 CDN 备用下载。', err);
       throw new Error('本地视频导出组件加载失败。请刷新页面后重试；如果仍失败，请联系小智检查站点资源部署。');
     }
   } catch (err) {
-    if (abortSignal?.aborted || err?.name === 'AbortError') {
-      terminateOnAbort();
-      throw new DOMException('Export aborted', 'AbortError');
-    }
     if (ffmpeg === instance) {
       try { instance.terminate(); } catch (_) {}
       ffmpeg = null;
@@ -130,8 +116,6 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
     }
     const msg = err?.message || String(err) || 'Unknown error';
     throw new Error(`FFmpeg load failed: ${msg}`);
-  } finally {
-    abortSignal?.removeEventListener('abort', terminateOnAbort);
   }
 }
 
