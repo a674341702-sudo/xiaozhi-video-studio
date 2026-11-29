@@ -3,7 +3,7 @@ import { createMerchantSession } from './session-auth.mjs';
 function normalizeMainlandPhone(value) {
   if (typeof value !== 'string') return null;
   const phone = value.replace(/[\s-]/g, '');
-  const mainlandPhone = phone.replace(/^\\+86/, '');
+  const mainlandPhone = phone.replace(/^\+86/, '');
   return /^1[3-9]\d{9}$/.test(mainlandPhone) ? mainlandPhone : null;
 }
 
