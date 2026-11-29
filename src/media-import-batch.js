@@ -5,11 +5,12 @@
  */
 export async function importMediaBatch(files, isCurrent, importOne, onError = () => {}) {
   const summary = { imported: 0, failed: 0, skipped: 0 };
-  for (const file of files) {
+  for (let index = 0; index < files.length; index += 1) {
     if (!isCurrent()) {
-      summary.skipped += 1;
-      continue;
+      summary.skipped += files.length - index;
+      break;
     }
+    const file = files[index];
     try {
       const result = await importOne(file);
       if (result === null || result === undefined || result === false) {
