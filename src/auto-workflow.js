@@ -15,7 +15,7 @@ import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
-import { isRemoteTtsConfigured, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
+import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
 
@@ -578,7 +578,27 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     closeMediaPreview();
     modal.classList.remove('open');
   };
-  launcher.addEventListener('click', () => modal.classList.add('open'));
+  launcher.addEventListener('click', async () => {
+    modal.classList.add('open');
+    const selector = $('xzw-ai-voice');
+    if (!selector || !isRemoteTtsConfigured()) return;
+    try {
+      const catalog = await getRemoteTtsVoiceCatalog();
+      if (!catalog.length) return;
+      const selected = selector.value;
+      selector.replaceChildren(...catalog.map(voice => {
+        const option = document.createElement('option');
+        option.value = voice.id;
+        option.textContent = voice.name + (voice.style ? '（' + voice.style + '）' : '');
+        return option;
+      }));
+      selector.value = catalog.some(voice => voice.id === selected)
+        ? selected
+        : (catalog.find(voice => voice.id === 'hojo_zh_f_01')?.id || catalog[0].id);
+    } catch (error) {
+      console.warn('[小智 TTS] 音色目录暂不可用，保留内置真实音色列表：', error);
+    }
+  });
   modal.querySelector('.xzw-close').addEventListener('click', closeWorkflow);
   modal.addEventListener('click', event => { if (event.target === modal) closeWorkflow(); });
   document.addEventListener('keydown', event => {
