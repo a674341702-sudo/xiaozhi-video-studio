@@ -27,5 +27,13 @@ assert.match(seek[1], /clearTimeout\(videoFrameFallbackTimer\)/,
   'the fallback timer must be released when seek completes or is cancelled');
 assert.match(seek[1], /cancelVideoFrameCallback\?\.\(frameCallbackId\)/,
   'the stalled video-frame callback must be cancelled before scheduling its fallback');
+assert.match(seek[1], /const scheduleNextPaint = callback =>/,
+  'video seek completion must use a shared paint scheduler');
+assert.match(seek[1], /typeof requestAnimationFrame === 'function'/,
+  'video seek must detect WebViews without requestAnimationFrame');
+assert.match(seek[1], /kind: 'timeout', id: setTimeout\(callback, 16\)/,
+  'older WebViews must fall back to a short timer when animation frames are unavailable');
+assert.match(seek[1], /frameCallbackKind === 'timeout'[\s\S]*?clearTimeout\(frameCallbackId\)/,
+  'timer-based paint fallback must be cancellable during seek cleanup');
 
 console.log('Preview video seek and stale-frame regression tests passed.');
