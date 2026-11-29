@@ -23,4 +23,7 @@ for (const allowedOrigin of ['http://studio.example.com', 'https://studio.exampl
 assert.equal(validateMerchantAuthDependencies({ ...good, rateLimitSecret: 'short' }).ready, false);
 assert.equal(validateMerchantAuthDependencies({ ...good, sessionOptions: { secret: 'short' } }).ready, false);
 assert.equal(validateMerchantAuthDependencies({ ...good, sessionOptions: { secret: 's'.repeat(32), ttlSeconds: 10 } }).ready, false);
+assert.equal(validateMerchantAuthDependencies({ ...good, sessionOptions: { secret: 's'.repeat(32), keyId: 'bad.key' } }).ready, false);
+assert.equal(validateMerchantAuthDependencies({ ...good, sessionOptions: { secret: 's'.repeat(32), issuer: '' } }).ready, false);
+assert.equal(validateMerchantAuthDependencies({ ...good, sessionOptions: { secret: 's'.repeat(32), audience: 'x'.repeat(161) } }).ready, false);
 console.log('Merchant auth dependency configuration tests passed');
