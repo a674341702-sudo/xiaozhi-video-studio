@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createAbortableSerialTaskQueue } from '../src/abortable-serial-task-queue.js';
+import { readFile } from 'node:fs/promises';
 
 const enqueue = createAbortableSerialTaskQueue();
 const events = [];
@@ -46,3 +47,11 @@ await assert.rejects(enqueue(async () => 'should not run', preAborted.signal),
   error => error?.name === 'AbortError');
 
 console.log('Abortable FFmpeg export queue tests passed.');
+
+const workerSource = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
+assert.match(workerSource, /const enqueueFFmpegExport = createAbortableSerialTaskQueue\(\)/,
+  'the FFmpeg worker must own one module-wide export queue');
+assert.match(workerSource, /async function exportCompositionInternal\([\s\S]*?await cleanupFiles\(inputFiles, exportFFmpeg\)/,
+  'the queued internal task must include FFmpeg file cleanup before releasing the queue');
+assert.match(workerSource, /export function exportComposition\([\s\S]*?return enqueueFFmpegExport\([\s\S]*?exportCompositionInternal\(composition, canvasPreview, onProgress, abortSignal, options\),\s*abortSignal\s*\)/,
+  'every public export must enter the shared serial queue and pass its cancellation signal');
