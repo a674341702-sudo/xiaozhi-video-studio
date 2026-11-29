@@ -72,8 +72,11 @@ assert.equal(composition.undo(), true);
 assert.notEqual(composition.getClip('history-video').element, mediaElement);
 assert.equal(composition.getClip('history-video').element.src, 'blob:history-video');
 assert.equal(composition.getClip('history-video').file, mediaFile);
+const restoredForRedo = composition.getClip('history-video').element;
 assert.equal(composition.redo(), true);
 assert.equal(composition.clips.length, 0);
+assert.equal(restoredForRedo.paused, true, 'redo deletion must stop the restored decoder');
+assert.equal(restoredForRedo.removedSource, true, 'redo deletion must detach the restored source');
 assert.equal(composition.undo(), true);
 
 // Grouped timeline/canvas gestures produce one history entry and restore both ends.
@@ -106,5 +109,13 @@ composition.getClip('history-video').startTime = 8;
 assert.equal(composition.cancelBatch(), true);
 assert.equal(composition.getClip('history-video').startTime, beforeCancel);
 assert.equal(composition.history.stack.length, noOpCount);
+
+// Clearing a project must release active decoders while preserving project URL
+// ownership for the outer project-level registry to revoke.
+const activeBeforeClear = composition.getClip('history-video').element;
+composition.clear();
+assert.equal(activeBeforeClear.paused, true, 'clearing a project must stop active media');
+assert.equal(activeBeforeClear.removedSource, true, 'clearing a project must detach active media URLs');
+assert.equal(composition.clips.length, 0);
 
 console.log('Composition undo/redo, media restoration, grouped edits and cancel tests passed.');
