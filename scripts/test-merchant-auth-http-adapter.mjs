@@ -16,6 +16,7 @@ assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'applic
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[' + 'x'.repeat(9000) + ']']))).statusCode, 413);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[]']))).error, 'json_object_required');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{bad']))).error, 'invalid_json');
+assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, [Buffer.from([0xc3, 0x28])]))).error, 'invalid_utf8');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['"scalar"']))).error, 'json_object_required');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{}']), { maxBytes: 0 })).error, 'invalid_request');
 console.log('Merchant auth HTTP body boundary tests passed');
