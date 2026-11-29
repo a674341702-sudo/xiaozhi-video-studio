@@ -103,6 +103,7 @@ const enqueueLocalSave = createSerialTaskQueue();
 let localAutosaveDirty = false;
 let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
+let activeProjectRestoreToken = null;
 const projectRestoreGeneration = createProjectRestoreGeneration();
 let activeProjectId = 'last-open-project';
 let activeProjectName = '小智视频项目';
@@ -1131,6 +1132,7 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
   if (!record?.project || !Array.isArray(record.project.clips)) throw new Error('项目记录不完整，无法恢复');
   const safeProject = sanitizeProjectDocument(record.project);
   isRestoringLocalProject = true;
+  activeProjectRestoreToken = restoreToken;
   releaseMediaUrls();
   try {
     // Project records restore original media from their IndexedDB Blob entries;
@@ -1167,7 +1169,7 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
           element = new Audio();
           element.preload = 'metadata';
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata')) throw new Error('音频元数据读取超时');
+          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('音频元数据读取超时');
         }
         if (!projectRestoreGeneration.isCurrent(restoreToken)) {
           cleanupRestoredMediaElement(element);
@@ -1202,7 +1204,10 @@ async function applyLocalProjectRecord(record, notify = true, restoreToken = nul
     }
     return { restored, missing };
   } finally {
-    if (projectRestoreGeneration.isCurrent(restoreToken)) isRestoringLocalProject = false;
+    if (activeProjectRestoreToken === restoreToken) {
+      isRestoringLocalProject = false;
+      activeProjectRestoreToken = null;
+    }
   }
 }
 
