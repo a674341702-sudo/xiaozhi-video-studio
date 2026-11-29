@@ -62,6 +62,40 @@ assert.equal((await authenticateMerchantWithOtp({
 assert.equal((await authenticateMerchantWithOtp({
   ...base, identityProvider: { async verifyOtp(input) { return { verified: true, consumed: false, merchantId: 'trusted-merchant-42', phone: input.phone }; } }
 })).reason, 'identity_verification_failed');
+
+const consumedChallenges = new Set();
+let replayProviderCalls = 0;
+const oneTimeProvider = {
+  async verifyOtp(input) {
+    replayProviderCalls += 1;
+    if (consumedChallenges.has(input.challengeId)) {
+      return { verified: false, consumed: false };
+    }
+    // Models the identity provider's required atomic compare-and-consume operation.
+    consumedChallenges.add(input.challengeId);
+    return { verified: true, consumed: true, merchantId: 'one-time-merchant', phone: input.phone };
+  }
+};
+const firstUse = await authenticateMerchantWithOtp({ ...base, identityProvider: oneTimeProvider });
+const replayUse = await authenticateMerchantWithOtp({ ...base, identityProvider: oneTimeProvider });
+assert.equal(firstUse.success, true);
+assert.equal(replayUse.statusCode, 401, 'a consumed OTP challenge must not issue a second session');
+assert.equal(replayUse.reason, 'identity_verification_failed');
+assert.equal(replayProviderCalls, 2);
+assert.equal('cookie' in replayUse, false, 'replayed challenge must not receive a session cookie');
+
+for (const invalidIdentity of [
+  { verified: true, consumed: true, merchantId: '  ', phone: '13800138000' },
+  { verified: true, consumed: true, merchantId: 'merchant-1', phone: '13900139000' },
+  { verified: true, consumed: true, merchantId: 'x'.repeat(161), phone: '13800138000' }
+]) {
+  const rejected = await authenticateMerchantWithOtp({
+    ...base,
+    identityProvider: { async verifyOtp() { return invalidIdentity; } }
+  });
+  assert.equal(rejected.statusCode, 401);
+  assert.equal('cookie' in rejected, false);
+}
 assert.equal((await authenticateMerchantWithOtp({
   ...base, identityProvider: { async verifyOtp() { return { verified: true, consumed: true, merchantId: 'forged' }; } }
 })).reason, 'identity_verification_failed');
