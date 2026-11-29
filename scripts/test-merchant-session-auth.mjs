@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
-import { merchantSessionCookie, verifyMerchantSession } from '../server/ai-gateway/session-auth.mjs';
+import { createMerchantSession, merchantSessionCookie, verifyMerchantSession } from '../server/ai-gateway/session-auth.mjs';
 
 const secret = randomBytes(32).toString('hex');
 const csrf = randomBytes(24).toString('base64url');
@@ -15,6 +15,13 @@ function verify(token, csrfToken = csrf, options = {}) {
   return verifyMerchantSession({ cookieHeader: `xz_merchant_session=${token}`, csrfToken, secret, nowSeconds: now, ...options });
 }
 
+const issued = createMerchantSession({ principalId: 'merchant-issued-9', secret, nowSeconds: now, ttlSeconds: 1800 });
+assert.equal(issued.expiresAt, now + 1800);
+assert.match(issued.cookie, /HttpOnly; Secure; SameSite=Strict/);
+assert.equal(verifyMerchantSession({ cookieHeader: issued.cookie, csrfToken: issued.csrfToken, secret, nowSeconds: now }).principalId, 'merchant-issued-9');
+assert.throws(() => createMerchantSession({ principalId: 'merchant', secret: 'short', nowSeconds: now }), /at least 32 bytes/);
+assert.throws(() => createMerchantSession({ principalId: '', secret, nowSeconds: now }), /verified merchant principal/);
+assert.throws(() => createMerchantSession({ principalId: 'merchant', secret, nowSeconds: now, ttlSeconds: 30 }), /lifetime/);
 assert.equal(verify(signedSession()).authenticated, true);
 assert.equal(verify(signedSession()).principalId, 'merchant-123');
 assert.equal(verify(signedSession(), 'wrong-csrf').reason, 'csrf_token_invalid');
