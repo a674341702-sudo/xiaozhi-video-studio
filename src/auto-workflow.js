@@ -157,10 +157,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01" selected>温柔女声（默认）</option><option value="hojo_zh_f_02">清晰女声</option></select></label>
+        <label class="xzw-field"><span>AI 中文人声（默认温柔女声）</span><select id="xzw-ai-voice"><option value="xiaozhi_zh_f_warm" selected>温柔女声（默认）</option><option value="xiaozhi_zh_f_clear">清晰女声</option><option value="xiaozhi_zh_m_steady">沉稳男声</option><option value="xiaozhi_zh_m_bright">阳光男声</option></select></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
         <div id="xzw-ai-voice-preview-player"></div>
-        <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。正式接入后，试听会调用统一中文 AI 服务并生成可用于成片的 WAV；商家手机不下载模型。当前后端仍只有两种真实中文女声，服务未部署或未配置时，AI 试听暂不可用；未接入并验收的男声音色不会显示。</p>
+        <p class="xzw-note">第一版目标为 2 女声 + 2 男声，默认温柔女声。正式接入后，试听会调用统一中文 AI 服务并生成可用于成片的 WAV；商家手机不下载模型。当前接入目标为 Kokoro 中文预设音色；只有后端模型就绪并返回音色目录后，试听与生成才可用。</p>
         <label class="xzw-field"><span>背景音乐（默认智能匹配商家行业）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
@@ -537,7 +537,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     try {
       const wav = await synthesizeMerchantVoice({
         text,
-        voice: $('xzw-ai-voice').value || 'hojo_zh_f_01'
+        voice: $('xzw-ai-voice').value || 'xiaozhi_zh_f_warm'
       });
       const file = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
       pendingVoiceFile = file;
