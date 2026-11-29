@@ -5,9 +5,12 @@ const controller = new AbortController();
 let resolveShared;
 const shared = new Promise(resolve => { resolveShared = resolve; });
 const waiting = waitForSharedTask(shared, controller.signal);
+const otherCaller = waitForSharedTask(shared, new AbortController().signal);
 controller.abort();
 await assert.rejects(waiting, error => error?.name === 'AbortError');
 resolveShared('background preload survives');
+assert.equal(await otherCaller, 'background preload survives',
+  'cancelling one waiter must not reject another waiter on the same shared task');
 assert.equal(await shared, 'background preload survives');
 
 const completed = await waitForSharedTask(Promise.resolve('ready'), new AbortController().signal);
