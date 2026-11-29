@@ -51,6 +51,8 @@ const blocked = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/mer
 assert.equal(blocked.statusCode, 403);
 const blockedMetadata = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { 'sec-fetch-site': 'same-site' } }), deps);
 assert.equal(blockedMetadata.statusCode, 403);
+const missingOrigin = await handleMerchantAuthHttpRequest({ method: 'POST', url: '/api/merchant/login', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '203.0.113.22' }, async *[Symbol.asyncIterator]() { yield '{}'; } }, deps);
+assert.equal(missingOrigin.statusCode, 403);
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
 
