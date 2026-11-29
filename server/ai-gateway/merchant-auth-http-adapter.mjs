@@ -28,7 +28,11 @@ export async function readMerchantAuthJsonBody(request, { maxBytes = DEFAULT_MAX
     for await (const chunk of request) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bytes += buffer.length;
-      if (bytes > maxBytes) return fail(413, 'request_body_too_large');
+      if (bytes > maxBytes) {
+        // Stop parsing immediately; ask Node to discard the remaining incoming bytes.
+        if (typeof request.resume === 'function') request.resume();
+        return fail(413, 'request_body_too_large');
+      }
       chunks.push(buffer);
     }
   } catch {
