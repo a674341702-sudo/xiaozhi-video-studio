@@ -105,9 +105,10 @@ export function isRateLimited(key, now = Date.now()) {
 export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/ai/health') {
-      return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', configured: Boolean(process.env.DASHSCOPE_API_KEY), protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN) });
+      return sendJson(res, 200, { success: true, provider: 'aliyun-bailian', enabled: process.env.AI_GATEWAY_ENABLED === 'true', configured: Boolean(process.env.DASHSCOPE_API_KEY), protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN) });
     }
     if (req.method !== 'POST' || req.url !== '/api/ai/chat') return sendJson(res, 404, { success: false, error: 'Not found' });
+    if (process.env.AI_GATEWAY_ENABLED !== 'true') return sendJson(res, 503, { success: false, error: 'AI gateway is disabled' });
     const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
     if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
     const suppliedToken = String(req.headers.authorization || '').startsWith('Bearer ')
