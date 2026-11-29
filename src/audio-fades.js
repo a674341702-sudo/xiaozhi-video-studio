@@ -11,14 +11,15 @@ export function getAudioFadeKeyframes(duration, peakVolume = 1, fadeInSeconds = 
     : 1;
   const fadeIn = Math.min(Math.max(0, Number(fadeInSeconds) || 0), length / 3);
   const fadeOut = Math.min(Math.max(0, Number(fadeOutSeconds) || 0), length / 3);
-  const cleanTime = value => Math.round(value * 1e6) / 1e6;
-  const holdStart = cleanTime(fadeIn);
-  const holdEnd = cleanTime(Math.max(holdStart, length - fadeOut));
-  const endTime = cleanTime(length);
+
+  // Keep full floating-point precision: rounding to microseconds can collapse
+  // every keyframe of a very short clip onto the same timestamp.
+  const holdStart = fadeIn;
+  const holdEnd = Math.max(holdStart, length - fadeOut);
   return [
     { time: 0, value: 0, easing: 'easeOut' },
     { time: holdStart, value: peak, easing: 'easeInOut' },
     { time: holdEnd, value: peak, easing: 'easeInOut' },
-    { time: endTime, value: 0, easing: 'easeIn' }
+    { time: length, value: 0, easing: 'easeIn' }
   ];
 }
