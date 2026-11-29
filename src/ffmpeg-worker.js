@@ -19,6 +19,7 @@ import { assertFrameMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
+import { inspectAudioBufferSignal } from './audio-buffer-validation.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -287,6 +288,13 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
 
   const mixed = await offlineCtx.startRendering();
   if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+  const signal = inspectAudioBufferSignal(mixed);
+  console.info('[小智音频验收] 混音信号检查通过', {
+    peak: Number(signal.peak.toFixed(4)),
+    rms: Number(signal.rms.toFixed(4)),
+    mean: Number(signal.mean.toFixed(5)),
+    clipped: signal.clippedSamples
+  });
   return mixed;
   } finally {
     // Also runs when decoding, rendering, or cancellation fails midway.
