@@ -17,14 +17,15 @@ try {
     assert.ok(calls.includes('load'));
     if (type !== 'image') assert.ok(calls.includes('pause'));
   }
+  const pauseFailureCalls = [];
   const brokenPause = {
     pause() { throw new Error('pause failed'); },
-    removeAttribute(name) { calls.push('remove:' + name); },
-    load() { calls.push('load-after-pause-failure'); }
+    removeAttribute(name) { pauseFailureCalls.push('remove:' + name); },
+    load() { pauseFailureCalls.push('load-after-pause-failure'); }
   };
   cleanupFailedMediaElement(brokenPause, 'blob:pause-failure', 'video');
-  assert.ok(calls.includes('remove:src'), 'pause failure must not prevent detaching the source');
-  assert.ok(calls.includes('load-after-pause-failure'), 'pause failure must not prevent resetting the element');
+  assert.ok(pauseFailureCalls.includes('remove:src'), 'pause failure must not prevent detaching the source');
+  assert.ok(pauseFailureCalls.includes('load-after-pause-failure'), 'pause failure must not prevent resetting the element');
 
   assert.throws(() => createMediaElementSafely(() => {
     throw new Error('element construction failed');
@@ -34,7 +35,7 @@ try {
 
   const broken = { removeAttribute() { throw new Error('test'); } };
   cleanupFailedMediaElement(broken, 'blob:broken', 'video');
-  assert.deepEqual(revoked, ['blob:video', 'blob:audio', 'blob:image', 'blob:broken']);
+  assert.deepEqual(revoked, ['blob:video', 'blob:audio', 'blob:image', 'blob:pause-failure', 'blob:constructor-failure', 'blob:broken']);
 } finally {
   URL.revokeObjectURL = originalRevoke;
 
