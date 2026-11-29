@@ -42,3 +42,9 @@ assert.match(workerSource, /function reportFFmpegProgress\(onProgress, value\)[\
   'a faulty UI progress callback must not invalidate a healthy FFmpeg instance');
 assert.match(workerSource, /reportFFmpegProgress\(onProgress, 100\)/,
   'shared and newly loaded FFmpeg instances must use guarded progress reporting');
+const loadInternalBlock = workerSource.match(/async function loadFFmpegInternal\\(onProgress, abortSignal\\) \\{([\\s\\S]*?)\\n\\}/);
+assert.ok(loadInternalBlock, 'FFmpeg internal loader must remain identifiable');
+assert.match(loadInternalBlock[1], /reportFFmpegProgress\\(onProgress, 100\\)/,
+  'successful FFmpeg loading must use guarded completion progress reporting');
+assert.doesNotMatch(loadInternalBlock[1], /onProgress\\(100\\)/,
+  'a throwing completion callback must not turn a successful FFmpeg load into failure');
