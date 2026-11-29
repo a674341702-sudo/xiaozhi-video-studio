@@ -6,7 +6,7 @@ const capacityWarning = await getLocalStorageCapacityWarning(
   { usage: 450 * 1024 * 1024, quota: 500 * 1024 * 1024 }
 );
 assert.match(capacityWarning, /剩余空间约 50(?:\.0)? MB/);
-assert.match(capacityWarning, /项目素材约 80 MB/);
+assert.match(capacityWarning, /项目素材约 80(?:\.0)? MB/);
 
 const enoughCapacity = await getLocalStorageCapacityWarning(
   80 * 1024 * 1024,
