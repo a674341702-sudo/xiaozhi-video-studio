@@ -4,6 +4,7 @@
 
 ## 服务端环境变量
 
+- `AI_GATEWAY_ENABLED`：必须显式设置为 `true` 才会开放聊天路由；默认关闭，即使误配置 API Key 和访问令牌也不会调用模型。
 - `DASHSCOPE_API_KEY`：与 Base URL 对应的百炼 API Key。
 - `BAILIAN_BASE_URL`：OpenAI 兼容 Base URL，必须使用 HTTPS，格式为 `https://<API-Host>/compatible-mode/v1`。未设置时仅为兼容测试回退到旧的 DashScope Host；生产建议配置业务空间专属 Host。网关只允许 `dashscope.aliyuncs.com` 或 `*.maas.aliyuncs.com`，避免把 API Key 发往任意第三方地址。
   - 北京按量计费生产环境优先使用业务空间专属 Host：`https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`。
@@ -23,7 +24,7 @@ node server/ai-gateway/server.mjs
 
 ## 安全与费用边界
 
-- 聊天接口默认关闭：未配置 `AI_GATEWAY_ACCESS_TOKEN` 时返回 503；未通过 Bearer 认证返回 401。
+- 聊天接口默认关闭：只有 `AI_GATEWAY_ENABLED=true` 才会进入认证流程；默认关闭时直接返回 503，即使已配置 API Key 和访问令牌也不会调用模型。开启后，未配置 `AI_GATEWAY_ACCESS_TOKEN` 返回 503，未通过 Bearer 认证返回 401。
 - 网关内置每 IP 每分钟 10 次的基础内存限流（最多保留 5000 个活动计数桶）、64 KiB 请求体上限、只接受 JSON 请求、单次最多 1000 输出 Token 的上限；Bearer 令牌比较使用常量时间比较。HTTP 请求/请求头/Keep-Alive 均设置超时，并添加 `nosniff` 与 `no-referrer` 响应头。
 - 多实例部署时还需在 API 网关/WAF/反向代理层配置共享限流、用户身份认证、每日费用/Token预算、告警与日志脱敏；不要把单实例内存限流当作完整的生产级成本控制。
 - 上游错误不向客户端透传原始内容，避免泄露服务商响应细节；畸形 JSON 返回 400，错误 Content-Type 返回 415，超大请求返回 413。
