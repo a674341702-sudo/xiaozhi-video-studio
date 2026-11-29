@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const COOKIE_NAME = 'xz_merchant_session';
 const DEFAULT_ISSUER = 'xiaozhi-video';
@@ -57,6 +57,30 @@ export function merchantSessionCookie(token, maxAgeSeconds) {
     throw new Error('Invalid merchant session cookie parameters');
   }
   return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAgeSeconds}`;
+}
+
+
+/**
+ * Issue a short-lived session only after an upstream identity provider has
+ * authenticated the person. This helper does not authenticate credentials.
+ */
+export function createMerchantSession({
+  principalId,
+  secret = process.env.MERCHANT_SESSION_SECRET,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  ttlSeconds = 3600,
+  issuer = DEFAULT_ISSUER,
+  audience = DEFAULT_AUDIENCE
+} = {}) {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) throw new Error('Merchant session signing secret must be at least 32 bytes');
+  if (typeof principalId !== 'string' || !principalId.trim() || principalId.length > 160) throw new Error('A verified merchant principal is required');
+  if (!Number.isInteger(nowSeconds) || nowSeconds < 0 || !Number.isInteger(ttlSeconds) || ttlSeconds < 60 || ttlSeconds > 86400) throw new Error('Invalid merchant session lifetime');
+  const csrfToken = randomBytes(32).toString('base64url');
+  const payload = { sub: principalId.trim(), iat: nowSeconds, exp: nowSeconds + ttlSeconds, iss: issuer, aud: audience, csrf: csrfToken };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = createHmac('sha256', secret).update(encoded).digest('base64url');
+  const token = `${encoded}.${signature}`;
+  return { token, csrfToken, expiresAt: payload.exp, cookie: merchantSessionCookie(token, ttlSeconds) };
 }
 
 export const MERCHANT_SESSION_COOKIE_NAME = COOKIE_NAME;
