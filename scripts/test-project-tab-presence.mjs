@@ -25,6 +25,7 @@ first.receive({ type: 'close', tabId: 'tab-b' });
 assert.deepEqual(first.getConflicts(), []);
 second.setProject('project-1');
 first.receive(second.message('open'));
+assert.equal(conflicts.length, 2, 'returning to a previously shared project should notify again');
 clock += 6000;
 assert.deepEqual(first.getConflicts(), [], 'stale tabs should expire');
 assert.equal(first.receive({ type: 'heartbeat', tabId: 'tab-a', projectId: 'project-1' }), null);
