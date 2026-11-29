@@ -4,7 +4,10 @@ export async function cleanupFFmpegFiles(instance, fileList = []) {
   const failedFiles = [];
   for (const name of fileList) {
     try {
-      await instance.deleteFile?.(name);
+      if (typeof instance.deleteFile !== 'function') {
+        throw new Error('FFmpeg virtual filesystem does not expose deleteFile.');
+      }
+      await instance.deleteFile(name);
     } catch (_) {
       failedFiles.push(name);
     }
