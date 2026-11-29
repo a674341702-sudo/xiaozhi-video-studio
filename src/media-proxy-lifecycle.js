@@ -3,10 +3,9 @@
  * belongs to the active composition. Undo may recreate the clip with the same
  * id and source URL, so object identity is intentionally not required.
  */
-export function applyGeneratedProxy(composition, clipId, sourceUrl, proxyUrl, revokeProxy, onCompositionChanged) {
+export function applyGeneratedProxy(composition, clipId, sourceUrl, proxyUrl, onCompositionChanged) {
   const currentClip = composition?.getClip?.(clipId);
   if (!currentClip || currentClip.src !== sourceUrl) {
-    revokeProxy(sourceUrl);
     return false;
   }
 
