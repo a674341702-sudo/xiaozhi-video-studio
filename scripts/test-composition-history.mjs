@@ -8,16 +8,34 @@ const mediaElement = { marker: 'original-media-element' };
 const createdElements = [];
 globalThis.document = {
   createElement(type) {
-    const element = { tagName: type.toUpperCase(), src: '', preload: '', playsInline: false, muted: false };
+    const element = {
+      tagName: type.toUpperCase(), src: '', preload: '', playsInline: false, muted: false,
+      paused: false, removedSource: false, loadCount: 0,
+      pause() { this.paused = true; },
+      removeAttribute(name) { if (name === 'src') { this.src = ''; this.removedSource = true; } },
+      load() { this.loadCount++; }
+    };
     createdElements.push(element);
     return element;
   }
 };
 globalThis.Image = class ImageMock {
-  constructor() { this.tagName = 'IMG'; this.src = ''; createdElements.push(this); }
+  constructor() {
+    this.tagName = 'IMG'; this.src = ''; this.removedSource = false; this.loadCount = 0;
+    this.removeAttribute = name => { if (name === 'src') { this.src = ''; this.removedSource = true; } };
+    this.load = () => { this.loadCount++; };
+    createdElements.push(this);
+  }
 };
 globalThis.Audio = class AudioMock {
-  constructor(src) { this.tagName = 'AUDIO'; this.src = src; this.preload = ''; createdElements.push(this); }
+  constructor(src) {
+    this.tagName = 'AUDIO'; this.src = src; this.preload = ''; this.paused = false;
+    this.removedSource = false; this.loadCount = 0;
+    this.pause = () => { this.paused = true; };
+    this.removeAttribute = name => { if (name === 'src') { this.src = ''; this.removedSource = true; } };
+    this.load = () => { this.loadCount++; };
+    createdElements.push(this);
+  }
 };
 const mediaFile = new Blob(['original media'], { type: 'video/mp4' });
 const clip = composition.addClip({
@@ -44,8 +62,12 @@ assert.equal(composition._lastHistorySnapshot.clips[0].element, null, 'history s
 assert.equal(composition.getClip('history-video').file, mediaFile, 'redo must preserve the source file');
 
 // Deleting a media clip must be reversible without losing its source File or URL; its DOM element is recreated.
+const deletedElement = composition.getClip('history-video').element;
 assert.equal(composition.removeClip('history-video'), true);
 assert.equal(composition.clips.length, 0);
+assert.equal(deletedElement.paused, true, 'deleting a video must stop its decoder immediately');
+assert.equal(deletedElement.removedSource, true, 'deleting a video must detach its source URL from the DOM element');
+assert.equal(deletedElement.loadCount, 1, 'deleting a video must reset the media element');
 assert.equal(composition.undo(), true);
 assert.notEqual(composition.getClip('history-video').element, mediaElement);
 assert.equal(composition.getClip('history-video').element.src, 'blob:history-video');
