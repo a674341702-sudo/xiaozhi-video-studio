@@ -10,6 +10,11 @@ export function adaptMerchantAiScript(script) {
     throw new Error('A validated merchant AI script with 3 to 8 shots is required');
   }
 
+  const tooLong = (value, max) => typeof value !== 'string' || Array.from(value.trim()).length > max;
+  if (tooLong(script.title, 80) || tooLong(script.hook, 120) ||
+      tooLong(script.narration, 480) || tooLong(script.cta, 100)) {
+    throw new Error('Merchant AI script contains an overlong text field');
+  }
   const title = clean(script.title, 80);
   const hook = clean(script.hook, 120);
   const narration = clean(script.narration, 480);
@@ -19,6 +24,9 @@ export function adaptMerchantAiScript(script) {
   }
 
   const shotPlan = script.shots.map((shot, index) => {
+    if (tooLong(shot?.visual, 180) || tooLong(shot?.caption, 48)) {
+      throw new Error('Merchant AI script contains an overlong shot field at index ' + index);
+    }
     const role = clean(shot?.visual, 180);
     const caption = clean(shot?.caption, 48);
     const durationSeconds = Number(shot?.durationSeconds);
