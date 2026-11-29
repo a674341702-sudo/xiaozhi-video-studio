@@ -9,15 +9,26 @@ function hasUnsafeLength(value, max) {
   return typeof value !== 'string' || Array.from(value.trim()).length > max;
 }
 
+function readBriefText(brief, key, max) {
+  const value = brief[key];
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new Error(`Merchant field "${key}" must be text`);
+  if (hasUnsafeLength(value, max)) throw new Error(`Merchant field "${key}" is too long`);
+  return cleanText(value, max);
+}
+
 export function createMerchantScriptMessages(brief = {}) {
+  if (!brief || typeof brief !== 'object' || Array.isArray(brief)) {
+    throw new Error('Merchant brief must be an object');
+  }
   const merchant = {
-    name: cleanText(brief.name, 80),
-    industry: cleanText(brief.industry, 60),
-    location: cleanText(brief.location, 120),
-    sellingPoints: cleanText(brief.sellingPoints, 400),
-    offer: cleanText(brief.offer, 160),
-    restrictions: cleanText(brief.restrictions, 240),
-    tone: cleanText(brief.tone, 40) || '自然、真实、有吸引力',
+    name: readBriefText(brief, 'name', 80),
+    industry: readBriefText(brief, 'industry', 60),
+    location: readBriefText(brief, 'location', 120),
+    sellingPoints: readBriefText(brief, 'sellingPoints', 400),
+    offer: readBriefText(brief, 'offer', 160),
+    restrictions: readBriefText(brief, 'restrictions', 240),
+    tone: readBriefText(brief, 'tone', 40) || '自然、真实、有吸引力',
     targetDuration: Math.min(60, Math.max(15, Number.isFinite(Number(brief.targetDuration)) ? Math.round(Number(brief.targetDuration)) : 30))
   };
   if (!merchant.name || !merchant.industry) {
