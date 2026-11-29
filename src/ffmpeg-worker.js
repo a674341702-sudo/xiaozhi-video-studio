@@ -17,6 +17,7 @@ import { getExportableVideoClips } from './export-video-clips.js';
 import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
 import { cleanupFFmpegFiles } from './ffmpeg-file-cleanup.js';
+import { invalidateFFmpegInstance } from './ffmpeg-instance-recovery.js';
 import { trackExportFile } from './export-file-tracker.js';
 import { assertFrameMemoryBudget, assertMp4OutputPeakMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
@@ -768,8 +769,20 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     try {
       checkAborted();
-      ret = await encoder.exec(args);
-      checkAborted();
+      try {
+        ret = await encoder.exec(args);
+        checkAborted();
+      } catch (error) {
+        // A rejected worker command can leave the WASM instance unusable.
+        // Retire only this instance; never clear a newer replacement worker.
+        if (error?.name !== 'AbortError' && !abortSignal?.aborted) {
+          invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
+            ffmpeg = null;
+            ffmpegLoaded = false;
+          });
+        }
+        throw error;
+      }
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
       try { encoder.off('log', logCb); } catch (_) {}
@@ -789,8 +802,18 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     let mp4Data;
     try {
-      mp4Data = await encoder.readFile('export.mp4');
-      checkAborted();
+      try {
+        mp4Data = await encoder.readFile('export.mp4');
+        checkAborted();
+      } catch (error) {
+        if (error?.name !== 'AbortError' && !abortSignal?.aborted) {
+          invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
+            ffmpeg = null;
+            ffmpegLoaded = false;
+          });
+        }
+        throw error;
+      }
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
     }
