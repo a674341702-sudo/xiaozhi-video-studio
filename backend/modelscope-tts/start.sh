@@ -29,8 +29,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+READY=0
 for attempt in $(seq 1 90); do
   if curl -fsS -H "Authorization: Bearer $YOVOICE_API_TOKEN" "$YOVOICE_API_URL/v1/status" >/dev/null; then
+    READY=1
     break
   fi
   if ! kill -0 "$YOVOICE_PID" 2>/dev/null; then
@@ -39,5 +41,10 @@ for attempt in $(seq 1 90); do
   fi
   sleep 1
 done
+
+if [[ "$READY" -ne 1 ]]; then
+  echo "yovoice inference service did not become ready within 90 seconds" >&2
+  exit 1
+fi
 
 exec uvicorn app:app --host 0.0.0.0 --port 7860 --workers 1
