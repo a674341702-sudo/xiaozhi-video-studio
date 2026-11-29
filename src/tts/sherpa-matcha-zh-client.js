@@ -27,6 +27,7 @@ export function createSherpaMatchaZhClient({
   let readyTimer = null;
   let readyResolve;
   let readyReject;
+  let readySettled = false;
 
   const ready = new Promise((resolve, reject) => {
     readyResolve = resolve;
@@ -83,6 +84,7 @@ export function createSherpaMatchaZhClient({
         return;
       }
       clearReadyTimer();
+      readySettled = true;
       readyResolve({
         modelType: data.modelType,
         sampleRate: Number.isInteger(data.sampleRate) ? data.sampleRate : null,
@@ -129,6 +131,10 @@ export function createSherpaMatchaZhClient({
     if (disposed) return;
     disposed = true;
     clearReadyTimer();
+    if (!readySettled) {
+      readySettled = true;
+      readyReject(new Error('Chinese TTS client was closed before initialization.'));
+    }
     if (pendingGeneration) {
       clearTimeout(pendingGeneration.timer);
       const reject = pendingGeneration.reject;
