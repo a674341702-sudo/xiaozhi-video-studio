@@ -125,5 +125,22 @@ assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: '000000
 assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'client_cancelled' }), { released: false, reason: 'release_payload_conflict' });
 assert.equal(releasedRetryPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'release retries must not decrement counters twice');
 
+
+let invalidConnects = 0;
+const validationPool = { async connect() { invalidConnects += 1; throw new Error('must not connect'); } };
+const validationStore = createPostgresQuotaStore(validationPool);
+await assert.rejects(() => validationStore.reserveAtomic({
+  principalId: 'merchant-1', requestId: 'request_000000000004', dayKey: '2026-02-30',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /day key/);
+await assert.rejects(() => validationStore.reserveAtomic({
+  principalId: 'merchant-1', requestId: 'short', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /request ID/);
+await assert.rejects(() => validationStore.settleAtomic({ reservationId: 'not-a-uuid', actualTokens: 10 }), /UUID/);
+await assert.rejects(() => validationStore.settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: -1 }), /actual token/);
+await assert.rejects(() => validationStore.releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: '' }), /release reason/);
+assert.equal(invalidConnects, 0, 'invalid direct adapter inputs must be rejected before opening a database connection');
+
 assert.throws(() => createPostgresQuotaStore({}), /Pool-compatible/);
 console.log('PostgreSQL quota store adapter contract tests passed');
