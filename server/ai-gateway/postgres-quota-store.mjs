@@ -45,6 +45,9 @@ export function createPostgresQuotaStore(pool) {
         );
         const bucket = bucketResult.rows?.[0];
         if (!bucket) throw new Error('Quota bucket could not be locked');
+        if (!Number.isInteger(limits?.dailyRequests) || limits.dailyRequests < 1 || !Number.isInteger(limits?.dailyTokens) || limits.dailyTokens < 1) {
+          throw new Error('Quota limits are invalid');
+        }
 
         const existingResult = await client.query(
           'SELECT id, status FROM xz_ai_quota_reservations WHERE principal_id = $1 AND request_id = $2 FOR UPDATE',
@@ -83,6 +86,18 @@ export function createPostgresQuotaStore(pool) {
 
     async settleAtomic({ reservationId, actualTokens }) {
       return inTransaction(pool, async (client) => {
+        // Read identifiers first, then lock daily bucket before reservation.
+        // All mutation paths use this same lock order to avoid deadlocks with reserve.
+        const identityResult = await client.query(
+          'SELECT principal_id, day_key FROM xz_ai_quota_reservations WHERE id = $1',
+          [reservationId]
+        );
+        const identity = identityResult.rows?.[0];
+        if (!identity) return { settled: false, reason: 'reservation_not_pending' };
+        await client.query(
+          'SELECT principal_id FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2 FOR UPDATE',
+          [identity.principal_id, identity.day_key]
+        );
         const result = await client.query(
           'SELECT principal_id, day_key, reserved_tokens, status FROM xz_ai_quota_reservations WHERE id = $1 FOR UPDATE',
           [reservationId]
@@ -105,6 +120,17 @@ export function createPostgresQuotaStore(pool) {
 
     async releaseAtomic({ reservationId, reason }) {
       return inTransaction(pool, async (client) => {
+        // Keep the same daily-bucket -> reservation lock order as reserve/settle.
+        const identityResult = await client.query(
+          'SELECT principal_id, day_key FROM xz_ai_quota_reservations WHERE id = $1',
+          [reservationId]
+        );
+        const identity = identityResult.rows?.[0];
+        if (!identity) return { released: false, reason: 'reservation_not_pending' };
+        await client.query(
+          'SELECT principal_id FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2 FOR UPDATE',
+          [identity.principal_id, identity.day_key]
+        );
         const result = await client.query(
           'SELECT principal_id, day_key, reserved_tokens, status FROM xz_ai_quota_reservations WHERE id = $1 FOR UPDATE',
           [reservationId]
