@@ -31,7 +31,7 @@ function getValidatedBaseUrl(rawValue) {
   const baseUrl = (rawValue || DEFAULT_BASE_URL).replace(/\\/+$/, '');
   let parsed;
   try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
-  const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.aliyuncs.com');
+  const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.maas.aliyuncs.com');
   if (parsed.protocol !== 'https:' || !allowedHost || parsed.username || parsed.password ||
       parsed.search || parsed.hash || parsed.pathname !== '/compatible-mode/v1' || parsed.port) {
     throw new Error('BAILIAN_BASE_URL must be an HTTPS Alibaba Cloud OpenAI-compatible v1 base URL');
