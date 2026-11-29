@@ -3,12 +3,19 @@ import {
   DEFAULT_MUSIC_LOOP_SECONDS,
   DEFAULT_MUSIC_SAMPLE_RATE,
   getDefaultMusicChordPlan,
+  resolveMerchantMusicStyle,
   encodeAudioBufferAsWav,
   createDefaultMusicFile,
   normalizeAudioBufferPeak
 } from '../src/default-music.js';
 
 const plan = getDefaultMusicChordPlan();
+assert.equal(resolveMerchantMusicStyle('餐饮探店'), 'dining');
+assert.equal(resolveMerchantMusicStyle('酒店民宿'), 'hotel');
+assert.equal(resolveMerchantMusicStyle('美容美发'), 'beauty');
+assert.equal(resolveMerchantMusicStyle('商品宣传'), 'retail');
+assert.notDeepEqual(getDefaultMusicChordPlan('餐饮探店'), getDefaultMusicChordPlan('酒店民宿'),
+  'merchant industries should receive distinct original music arrangements');
 const normalizationChannels = [
   Float32Array.from([0.1, -0.05, 0.025]),
   Float32Array.from([0.02, -0.08, 0.04])
