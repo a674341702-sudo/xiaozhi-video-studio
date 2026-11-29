@@ -1,4 +1,4 @@
-import { verifyMerchantSession } from './session-auth.mjs';
+import { verifyMerchantSessionWithStore } from './session-lifecycle.mjs';
 import { runQuotaProtectedAiRequest } from './quota-protected-request.mjs';
 
 /**
@@ -10,6 +10,7 @@ export async function runAuthenticatedMerchantAiRequest({
   cookieHeader,
   csrfToken,
   sessionOptions,
+  sessionStore,
   quotaStore,
   requestId,
   dayKey,
@@ -20,10 +21,11 @@ export async function runAuthenticatedMerchantAiRequest({
   getActualTokens,
   isDefinitelyNonBillableError
 } = {}) {
-  const session = verifyMerchantSession({
+  const session = await verifyMerchantSessionWithStore({
     cookieHeader,
     csrfToken,
-    ...(sessionOptions || {})
+    sessionStore,
+    sessionOptions
   });
   if (!session.authenticated) {
     return { success: false, statusCode: 401, reason: session.reason };
