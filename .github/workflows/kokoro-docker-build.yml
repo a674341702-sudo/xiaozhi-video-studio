@@ -62,15 +62,22 @@ jobs:
               -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
               "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
             python - "$RUNNER_TEMP/$voice.wav" <<'PY'
+          import math
+          import struct
           import sys
-          import numpy as np
-          import soundfile as sf
-          audio, rate = sf.read(sys.argv[1], dtype="float32")
-          assert rate >= 16000 and audio.size > rate, "audio is too short or sample rate is invalid"
-          assert np.isfinite(audio).all(), "audio contains NaN/Inf"
-          rms = float(np.sqrt(np.mean(audio ** 2)))
-          peak = float(np.max(np.abs(audio)))
-          assert rms > 0.001 and peak > 0.01, "audio is silent"
-          print(f"VALID WAV: {rate} Hz, {audio.size/rate:.2f}s, RMS={rms:.4f}")
+          import wave
+          with wave.open(sys.argv[1], "rb") as wav:
+              channels = wav.getnchannels()
+              rate = wav.getframerate()
+              width = wav.getsampwidth()
+              frames = wav.getnframes()
+              raw = wav.readframes(frames)
+          assert rate >= 16000 and frames > rate, "audio is too short or sample rate is invalid"
+          assert width == 2, f"expected 16-bit PCM WAV, got {width * 8}-bit"
+          samples = struct.unpack("<" + "h" * (len(raw) // 2), raw)
+          peak = max(abs(value) for value in samples)
+          rms = math.sqrt(sum(value * value for value in samples) / len(samples))
+          assert rms > 32 and peak > 300, "audio is silent"
+          print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
           PY
           done
