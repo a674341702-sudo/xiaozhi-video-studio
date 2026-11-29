@@ -20,5 +20,5 @@ import { readFile } from 'node:fs/promises';
 const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /getDecodedAudioMemoryBytes\(decoded\)/);
 assert.match(worker, /assertDecodedAudioMemoryBudget\(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes\)/);
-assert.match(worker, /Math\.floor\(maxFrameBytes \* 0\.5\)/);
+assert.match(worker, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioBytes\)/);
 console.log('Decoded audio source memory budget tests passed.');
