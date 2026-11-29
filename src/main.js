@@ -28,6 +28,7 @@ import { getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
 import { revokeProxy } from './proxy.js';
 import { createMediaUrlRegistry } from './media-url-registry.js';
 import { cleanupRestoredMediaElement } from './restored-media-cleanup.js';
+import { createProjectRestoreGeneration } from './project-restore-generation.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
@@ -102,6 +103,7 @@ const enqueueLocalSave = createSerialTaskQueue();
 let localAutosaveDirty = false;
 let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
+const projectRestoreGeneration = createProjectRestoreGeneration();
 let activeProjectId = 'last-open-project';
 let activeProjectName = '小智视频项目';
 const localSaveStatusEl = document.getElementById('local-save-status');
@@ -1117,7 +1119,8 @@ function waitForRestoredMedia(element, readyCheck, readyEvent) {
   });
 }
 
-async function applyLocalProjectRecord(record, notify = true) {
+async function applyLocalProjectRecord(record, notify = true, restoreToken = null) {
+  restoreToken = restoreToken ?? projectRestoreGeneration.begin();
   if (!record?.project || !Array.isArray(record.project.clips)) throw new Error('项目记录不完整，无法恢复');
   const safeProject = sanitizeProjectDocument(record.project);
   isRestoringLocalProject = true;
@@ -1125,12 +1128,16 @@ async function applyLocalProjectRecord(record, notify = true) {
   try {
     // Project records restore original media from their IndexedDB Blob entries;
     // never load a persisted external URL as a fallback.
-    await composition.fromJSON(safeProject, async () => null);
+    const loaded = await composition.fromJSON(safeProject, async () => null, {
+      isCurrent: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
+    if (!loaded || !projectRestoreGeneration.isCurrent(restoreToken)) return { restored: 0, missing: 0, cancelled: true };
     let restored = 0;
     let missing = 0;
     const restorePlan = buildProjectMediaRestorePlan(composition.clips, record.media || []);
     const mediaByClip = restorePlan.mediaByClip;
     for (const clip of composition.clips) {
+      if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
       if (!['video', 'image', 'audio'].includes(clip.type)) continue;
       const item = mediaByClip.get(clip.id);
       if (restorePlan.missingClipIds.includes(clip.id)) {
@@ -1155,6 +1162,11 @@ async function applyLocalProjectRecord(record, notify = true) {
           element.src = objectUrl;
           if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata')) throw new Error('音频元数据读取超时');
         }
+        if (!projectRestoreGeneration.isCurrent(restoreToken)) {
+          cleanupRestoredMediaElement(element);
+          try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+          return { restored, missing, cancelled: true };
+        }
         clip.src = objectUrl;
         clip.file = typeof File !== 'undefined'
           ? new File([item.blob], item.name || clip.name || '素材文件', { type: item.type || item.blob.type })
@@ -1168,6 +1180,7 @@ async function applyLocalProjectRecord(record, notify = true) {
         clip.src = null;
         clip.file = null;
         clip.element = null;
+        if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
         missing++;
         console.warn('[小智恢复素材]', clip.name, error);
       }
@@ -1182,19 +1195,21 @@ async function applyLocalProjectRecord(record, notify = true) {
     }
     return { restored, missing };
   } finally {
-    isRestoringLocalProject = false;
+    if (projectRestoreGeneration.isCurrent(restoreToken)) isRestoringLocalProject = false;
   }
 }
 
 async function restoreLastLocalProject() {
+  const restoreToken = projectRestoreGeneration.begin();
   setLocalSaveStatus('正在检查本机项目…');
   try {
     const record = await loadLastActiveLocalProject();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!record?.project) {
       setLocalSaveStatus('本机自动保存已开启');
       return;
     }
-    await applyLocalProjectRecord(record, true);
+    await applyLocalProjectRecord(record, true, restoreToken);
   } catch (error) {
     console.warn('[小智读取本机项目]', error);
     setLocalSaveStatus('本机项目读取失败', 'error');
@@ -1230,13 +1245,16 @@ async function renderProjectLibrary() {
       const open = document.createElement('button');
       open.type = 'button'; open.textContent = '打开';
       open.addEventListener('click', async () => {
+        const restoreToken = projectRestoreGeneration.begin();
         try {
           const currentSaved = await flushCurrentProjectLocally();
+          if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
           if (!currentSaved && composition.clips.length > 0) {
             throw new Error('当前项目没有成功保存，为避免丢失素材，已取消切换');
           }
           const record = await loadLocalProject(item.id);
-          await applyLocalProjectRecord(record, true);
+          if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+          await applyLocalProjectRecord(record, true, restoreToken);
           document.getElementById('project-library')?.setAttribute('hidden', '');
           renderProjectLibrary();
         } catch (error) {
@@ -1286,19 +1304,23 @@ async function exportCurrentProjectBundle() {
 }
 
 async function importProjectBundleFile(file) {
+  const restoreToken = projectRestoreGeneration.begin();
   try {
     const result = await readProjectBundle(file);
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     result.project = sanitizeProjectDocument(result.project);
     const projectName = result.project.name || file.name.replace(/\.(xzproj|zip)$/i, '') || '导入的商家项目';
     result.project.name = projectName;
     const currentSaved = await flushCurrentProjectLocally();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!currentSaved && composition.clips.length > 0) {
       throw new Error('当前项目没有成功保存，为避免丢失素材，已取消导入');
     }
     const id = createLocalProjectId();
     const savedAt = Date.now();
     await saveLocalProject(result.project, result.media, id);
-    await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false);
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+    await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false, restoreToken);
     document.getElementById('project-library')?.setAttribute('hidden', '');
     showToast('项目包导入成功：' + projectName + '，恢复素材 ' + result.media.length + ' 个', 'success', 9000);
   } catch (error) {
@@ -1331,7 +1353,9 @@ async function saveAsNewLocalProject() {
 }
 
 window.newProject = async function newProject() {
+  const restoreToken = projectRestoreGeneration.begin();
   const currentSaved = await flushCurrentProjectLocally();
+  if (!projectRestoreGeneration.isCurrent(restoreToken)) return false;
   if (!currentSaved && composition.clips.length > 0) {
     showToast('当前项目没有成功保存，已取消新建，避免丢失素材。请先导出完整项目包或检查浏览器存储空间。', 'warning', 9000);
     return false;
@@ -1374,7 +1398,9 @@ window.loadProject = async function loadProject(file) {
     const parsed = JSON.parse(text);
     const data = sanitizeProjectDocument(parsed);
     if (!window.confirm('打开项目会替换当前时间线。确定继续吗？')) return;
+    const restoreToken = projectRestoreGeneration.begin();
     const currentSaved = await flushCurrentProjectLocally();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!currentSaved && composition.clips.length > 0) {
       showToast('当前项目没有成功保存，已取消打开新项目，避免丢失素材。', 'warning', 9000);
       return;
@@ -1386,7 +1412,10 @@ window.loadProject = async function loadProject(file) {
     const missingMediaCount = data.clips.filter(clip =>
       ['video', 'image', 'audio'].includes(clip.type)
     ).length;
-    await composition.fromJSON(data, async () => null);
+    await composition.fromJSON(data, async () => null, {
+      isCurrent: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     onCompositionChanged();
     updateHeaderProjectName(data.name || file.name.replace(/\.json$/i, ''));
     showToast(missingMediaCount > 0
