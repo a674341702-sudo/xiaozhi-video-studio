@@ -155,3 +155,9 @@ OTP 登录现在要求调用方提供一个经过部署入口规范化的真实�
 ### 商家认证请求的同源保护
 
 HTTP 适配器现在要求部署方显式注入精确的 `allowedOrigin`（必须是规范化 origin，例如 `https://studio.example.com`），并要求请求 `Origin` 与之完全一致；若浏览器提供 `Sec-Fetch-Site`，只接受 `same-origin`。缺少配置、缺少 Origin、Origin 不匹配或 Fetch Metadata 显示跨站/仅同站时均返回 403。该策略不替代 Cookie 的 SameSite 属性、CSRF 双提交验证、CSP 或反向代理配置；部署时必须将 allowedOrigin 固定为真实前端 origin，不能从请求头动态推导，也不能使用通配符。测试覆盖跨源 Origin 与非 same-origin Fetch Metadata 拒绝。
+
+### PostgreSQL 额度事务等待上限与状态终结保护
+
+`postgres-quota-store.mjs` 为每笔额度事务设置事务级 `lock_timeout` 与 `statement_timeout`：默认锁等待 2 秒、单条 SQL 15 秒；可通过构造参数 `{ lockTimeoutMs, statementTimeoutMs }` 调整，锁等待允许 100–60,000 毫秒，语句执行允许 100–120,000 毫秒。配置通过事务内 `set_config(..., true)` 生效，不会修改连接池会话的长期设置。超时或 SQL 失败会触发回滚并释放连接；部署方仍应设置连接池获取超时、连接空闲回收与服务端请求总超时。
+
+结算和释放现在都要求额度计数器更新与预留记录状态更新各自恰好影响一行；如果计数器已更新但预留状态无法终结，整个事务回滚，避免出现“额度已扣/释放、预留仍 pending”的半完成状态。当前相关回归测试使用模拟 Pool，真实 PostgreSQL 锁等待、语句超时和故障注入仍需在专用隔离测试库验证；CI 未配置数据库连接串时会跳过真实集成测试。
