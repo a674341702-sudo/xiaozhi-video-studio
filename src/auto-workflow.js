@@ -160,11 +160,11 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <label class="xzw-field"><span>背景音乐（可上传已获授权音乐；留空自动使用内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>配音文件（手机录音或中文AI配音文件）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <div class="xzw-section">
-          <strong>中文 AI 配音（实验版）</strong>
-          <p class="xzw-note">普通话单音色，首次加载约160MB模型文件；只在本机浏览器运行。模型资源尚未完成正式托管与大陆网络验收，资源未部署时此功能会提示不可用，不影响手机录音和上传配音。</p>
-          <label class="xzw-field"><span>语速</span><select id="xzw-ai-voice-speed"><option value="0.9">稍慢 0.9×</option><option value="1" selected>标准 1.0×</option><option value="1.1">稍快 1.1×</option><option value="1.2">较快 1.2×</option></select></label>
-          <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice" type="button">✦ 用中文 AI 生成配音</button></div>
-          <p class="xzw-note" id="xzw-ai-voice-status" role="status">实验构建已通过自动中文 WAV 测试；等待模型资源部署。</p>
+          <strong>中文 AI 配音（授权审核中）</strong>
+          <p class="xzw-note">上一版 Matcha 中文模型使用的训练数据注明仅限非商业用途，因此已暂停商用接入。我们正在评估授权更清晰的中文模型。当前请使用手机录音或上传配音，不影响其他视频制作功能。</p>
+          <label class="xzw-field"><span>语速</span><select id="xzw-ai-voice-speed" disabled><option value="1" selected>标准 1.0×</option></select></label>
+          <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice" type="button" disabled>中文 AI 配音暂未开放</button></div>
+          <p class="xzw-note" id="xzw-ai-voice-status" role="status">商用模型和大陆资源托管通过验证后再开放。</p>
         </div>
         <div class="xzw-section">
           <strong>也可以直接用手机录旁白</strong>
