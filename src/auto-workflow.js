@@ -157,8 +157,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>AI 中文人声</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">温柔女声 01</option><option value="hojo_zh_f_02">清晰女声 02</option><option value="hojo_zh_m_01">自然男声 01</option><option value="hojo_zh_m_02">沉稳男声 02</option></select></label>
-        <p class="xzw-note">自动编排时优先调用项目统一 AI 配音服务，模型只在项目服务器运行，商家手机不下载模型。服务尚未部署或暂不可用时，会明确提示，不会把静音冒充人声。</p>
+        <label class="xzw-field"><span>AI 中文人声</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">中文女声样本 A</option><option value="hojo_zh_f_02">中文女声样本 B</option></select></label>
+        <p class="xzw-note">当前 Hojo 测试模型只有两种中文女声，尚不满足正式产品要求的 8–10 种普通话音色；这里只保留真实存在的两个样本，绝不把英文音色伪装成中文。正式服务尚未部署，模型只应在服务器运行，商家手机不下载模型。</p>
         <label class="xzw-field"><span>背景音乐（留空自动使用项目内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
