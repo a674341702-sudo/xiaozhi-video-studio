@@ -157,8 +157,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>AI 中文人声</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">中文女声样本 A</option><option value="hojo_zh_f_02">中文女声样本 B</option></select></label>
-        <p class="xzw-note">当前 Hojo 测试模型只有两种中文女声，尚不满足正式产品要求的 8–10 种普通话音色；这里只保留真实存在的两个样本，绝不把英文音色伪装成中文。正式服务尚未部署，模型只应在服务器运行，商家手机不下载模型。</p>
+        <label class="xzw-field"><span>AI 中文人声（服务端生成）</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">普通话女声 A · 温柔</option><option value="hojo_zh_f_02">普通话女声 B · 清晰</option></select></label>
+        <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice-preview" type="button">生成 AI 人声试听</button></div>
+        <div id="xzw-ai-voice-preview-player"></div>
+        <p class="xzw-note">点击试听会把当前配音稿发送到统一中文 AI 服务，生成的 WAV 可直接用于本次成片；商家手机不下载模型。当前测试模型只有两种真实中文女声，8–10 种音色仍在扩展，未试听的音色不会显示。</p>
         <label class="xzw-field"><span>背景音乐（留空自动使用项目内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
@@ -520,6 +522,42 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     $('xzw-captions').value = makeCaptions(profile, shotCount).join('\n');
     captionsManuallyEdited = false;
     setStatus('已根据商家资料和文档要求生成配音稿、逐镜字幕。请核对每一条信息，尤其价格、优惠和地址；限制类要求不会被写进字幕。' + (narrationDraftOmittedLines || narrationDraftTruncated ? '\n配音稿已控制在480字以内，较长内容可能未全部进入旁白；完整要求仍保留在商家文档和镜头清单中，请检查字幕。' : '') + (narrationDraftMissingPoints.length ? '\n以下商家重点未完整进入配音稿，请检查并补入字幕或手动精简：' + narrationDraftMissingPoints.join('；') : ''));
+  });
+  $('xzw-ai-voice-preview').addEventListener('click', async () => {
+    const text = $('xzw-narration').value.trim();
+    if (!text) {
+      setStatus('请先生成宣传文案，再试听 AI 中文人声。');
+      $('xzw-make-script').scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const button = $('xzw-ai-voice-preview');
+    button.disabled = true;
+    $('xzw-ai-voice-preview-player').textContent = '';
+    setStatus('正在连接统一中文 AI 配音服务并生成试听，请稍候……');
+    try {
+      const wav = await synthesizeMerchantVoice({
+        text,
+        voice: $('xzw-ai-voice').value || 'hojo_zh_f_01'
+      });
+      const file = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
+      pendingVoiceFile = file;
+      const url = URL.createObjectURL(wav);
+      const player = document.createElement('audio');
+      player.controls = true;
+      player.preload = 'metadata';
+      player.src = url;
+      player.style.width = '100%';
+      player.addEventListener('loadedmetadata', () => {
+        setStatus('AI 人声已生成，时长 ' + player.duration.toFixed(1) + ' 秒。试听满意后，点击“确认后自动编排”即可把这段人声放进成片。');
+      }, { once: true });
+      player.addEventListener('error', () => setStatus('WAV 已生成，但手机浏览器无法播放试听；可以继续尝试自动编排。'), { once: true });
+      $('xzw-ai-voice-preview-player').replaceChildren(player);
+      setStatus('AI 人声已生成并暂存。点击下方播放器试听；确认后自动编排时会直接使用这段配音。');
+    } catch (error) {
+      setStatus('AI 人声暂时无法生成：' + (error?.message || '未知错误') + '。请确认统一配音服务已部署并配置。');
+    } finally {
+      button.disabled = false;
+    }
   });
   $('xzw-copy-script').addEventListener('click', async () => {
     const script = $('xzw-narration').value.trim();
