@@ -153,10 +153,13 @@ export function createPostgresQuotaStore(pool) {
         if (reservation.status !== 'pending') return { settled: false, reason: 'reservation_not_pending' };
         const reservedTokens = Number(reservation.reserved_tokens);
         if (!Number.isSafeInteger(reservedTokens) || actualTokens > reservedTokens) return { settled: false, reason: 'actual_usage_exceeds_reservation' };
-        await client.query(
-          'UPDATE xz_ai_quota_daily SET pending_tokens = pending_tokens - $3, used_tokens = used_tokens + $4, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2',
+        const bucketUpdate = await client.query(
+          'UPDATE xz_ai_quota_daily SET pending_tokens = pending_tokens - $3, used_tokens = used_tokens + $4, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2 AND pending_tokens >= $3 AND used_tokens <= 2147483647 - $4',
           [reservation.principal_id, reservation.day_key, reservedTokens, actualTokens]
         );
+        if (bucketUpdate.rowCount === 0) {
+          throw new Error('Quota bucket is missing or its counters cannot safely settle this reservation');
+        }
         await client.query(
           "UPDATE xz_ai_quota_reservations SET status = 'settled', actual_tokens = $2, finalized_at = NOW() WHERE id = $1",
           [reservationId, actualTokens]
@@ -193,10 +196,13 @@ export function createPostgresQuotaStore(pool) {
         if (reservation.status !== 'pending') return { released: false, reason: 'reservation_not_pending' };
         const reservedTokens = Number(reservation.reserved_tokens);
         if (!Number.isSafeInteger(reservedTokens) || reservedTokens < 1) throw new Error('Stored reservation token count is invalid');
-        await client.query(
-          'UPDATE xz_ai_quota_daily SET request_count = request_count - 1, pending_tokens = pending_tokens - $3, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2',
+        const bucketUpdate = await client.query(
+          'UPDATE xz_ai_quota_daily SET request_count = request_count - 1, pending_tokens = pending_tokens - $3, updated_at = NOW() WHERE principal_id = $1 AND day_key = $2 AND request_count >= 1 AND pending_tokens >= $3',
           [reservation.principal_id, reservation.day_key, reservedTokens]
         );
+        if (bucketUpdate.rowCount === 0) {
+          throw new Error('Quota bucket is missing or its counters cannot safely release this reservation');
+        }
         await client.query(
           "UPDATE xz_ai_quota_reservations SET status = 'released', release_reason = $2, finalized_at = NOW() WHERE id = $1",
           [reservationId, reason]
