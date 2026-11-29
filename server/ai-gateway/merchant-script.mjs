@@ -2,7 +2,11 @@ const MAX_TEXT = 500;
 const MAX_SHOTS = 8;
 
 function cleanText(value, max = MAX_TEXT) {
-  return String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '').trim().slice(0, max);
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
+}
+
+function hasUnsafeLength(value, max) {
+  return typeof value !== 'string' || Array.from(value.trim()).length > max;
 }
 
 export function createMerchantScriptMessages(brief = {}) {
@@ -28,13 +32,13 @@ export function createMerchantScriptMessages(brief = {}) {
     'shots 必须 3 至 8 条；caption 每条最多 48 个 Unicode 字符；durationSeconds 每条 2 至 12 秒。',
     'narration 最多 480 个 Unicode 字符；内容口语化、适合普通话朗读。',
     '视觉建议优先使用商家自己拍摄的真实素材，不要求生成不存在的门店或商品画面。'
-  ].join('\\n');
+  ].join('\n');
   const user = [
     '请为以下商家制作短视频脚本与镜头计划。',
     JSON.stringify(merchant),
     '目标时长约 ' + merchant.targetDuration + ' 秒。镜头时长总和尽量接近目标时长。',
     '只返回符合约定字段的 JSON。'
-  ].join('\\n');
+  ].join('\n');
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
@@ -48,6 +52,10 @@ export function parseMerchantScriptResponse(content) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('AI script response must be an object');
   }
+  if (hasUnsafeLength(parsed.title, 80) || hasUnsafeLength(parsed.hook, 120) ||
+      hasUnsafeLength(parsed.narration, 480) || hasUnsafeLength(parsed.cta, 100)) {
+    throw new Error('AI script contains an overlong text field');
+  }
   const title = cleanText(parsed.title, 80);
   const hook = cleanText(parsed.hook, 120);
   const narration = cleanText(parsed.narration, 480);
@@ -57,9 +65,12 @@ export function parseMerchantScriptResponse(content) {
     throw new Error('AI script must contain between 3 and 8 shots');
   }
   const shots = parsed.shots.map((shot) => {
-    const visual = cleanText(shot?.visual, 180);
-    const caption = cleanText(shot?.caption, 48);
-    const durationSeconds = Number(shot?.durationSeconds);
+    if (hasUnsafeLength(shot?.visual, 180) || hasUnsafeLength(shot?.caption, 48)) {
+      throw new Error('AI script contains an overlong shot field');
+    }
+    const visual = cleanText(shot.visual, 180);
+    const caption = cleanText(shot.caption, 48);
+    const durationSeconds = Number(shot.durationSeconds);
     if (!visual || !caption || !Number.isFinite(durationSeconds) || durationSeconds < 2 || durationSeconds > 12) {
       throw new Error('AI script contains an invalid shot');
     }
