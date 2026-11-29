@@ -1340,12 +1340,7 @@ async function importProjectBundleFile(file) {
     const id = createLocalProjectId();
     const savedAt = Date.now();
     await saveLocalProject(result.project, result.media, id, {
-      shouldSetActive: () => ownsActiveProjectPointer({
-        targetProjectId: id,
-        activeProjectId: activeProjectId === id ? id : null,
-        targetGeneration: restoreToken,
-        currentGeneration: projectRestoreGeneration.capture()
-      })
+      shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
     });
     if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false, restoreToken);
