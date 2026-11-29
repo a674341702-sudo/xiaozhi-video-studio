@@ -28,3 +28,6 @@ assert.match(workerSource, /video\.addEventListener\('canplay', onDataReady\)/,
   'canplay must also release a same-timestamp seek wait');
 assert.match(workerSource, /if \(!\(Math\.abs\(video\.currentTime - safeOffset\) <= 0\.01 && video\.readyState < 2\)\) \{\s*video\.currentTime = safeOffset;/,
   'do not assign the same timestamp when waiting for the initial decoded frame');
+
+assert.match(workerSource, /const onSeeked = \(\) => \{\s*\/\/ loadeddata and canplay may both fire[\s\S]*?if \(handled \|\| frameCallbackId !== null\) return;/,
+  'multiple readiness events must not schedule duplicate frame callbacks for one seek');
