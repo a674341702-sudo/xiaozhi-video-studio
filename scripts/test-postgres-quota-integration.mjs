@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createPostgresQuotaStore } from '../server/ai-gateway/postgres-quota-store.mjs';
+
+const connectionString = process.env.XIAOZHI_QUOTA_TEST_DATABASE_URL;
+if (!connectionString) {
+  console.log('PostgreSQL integration tests skipped (XIAOZHI_QUOTA_TEST_DATABASE_URL is not set)');
+} else {
+  const parsed = new URL(connectionString);
+  const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  if (!/(^|_)(test|testing)$/.test(databaseName) && databaseName !== 'xiaozhi_quota_test') {
+    throw new Error('Refusing PostgreSQL integration tests: database name must end in _test/_testing or equal xiaozhi_quota_test');
+  }
+
+  const pg = await import('pg');
+  const { Pool } = pg;
+  const adminPool = new Pool({ connectionString, max: 2, connectionTimeoutMillis: 5000 });
+  const schema = 'xz_quota_it_' + randomBytes(8).toString('hex');
+  let testPool;
+  try {
+    await adminPool.query('SELECT 1');
+    await adminPool.query('CREATE SCHEMA "' + schema + '"');
+    testPool = new Pool({
+      connectionString,
+      max: 12,
+      connectionTimeoutMillis: 5000,
+      options: '-c search_path=' + schema
+    });
+    const migration = await readFile(new URL('../server/ai-gateway/migrations/001_ai_quota_ledger.sql', import.meta.url), 'utf8');
+    await testPool.query(migration);
+
+    const store = createPostgresQuotaStore(testPool);
+    const principalId = 'integration-' + randomBytes(6).toString('hex');
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const limits = { dailyRequests: 5, dailyTokens: 5000 };
+    const attempts = await Promise.all(Array.from({ length: 20 }, (_, i) => store.reserveAtomic({
+      principalId,
+      requestId: 'integration_request_' + String(i).padStart(4, '0'),
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 500,
+      limits
+    })));
+    assert.equal(attempts.filter((x) => x.allowed).length, 5, 'concurrent reservations must enforce daily request limit');
+    assert.equal(attempts.filter((x) => !x.allowed && x.reason === 'daily_request_quota_exceeded').length, 15);
+
+    const accepted = attempts.filter((x) => x.allowed);
+    const retry = await store.reserveAtomic({
+      principalId,
+      requestId: 'integration_request_0000',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 500,
+      limits
+    });
+    assert.deepEqual(retry, accepted[0], 'pending reservation retry must be idempotent');
+
+    const settled = await store.settleAtomic({ reservationId: accepted[0].reservationId, actualTokens: 240 });
+    assert.deepEqual(settled, { settled: true });
+    assert.deepEqual(await store.settleAtomic({ reservationId: accepted[0].reservationId, actualTokens: 240 }), { settled: true, alreadySettled: true });
+    assert.deepEqual(await store.settleAtomic({ reservationId: accepted[0].reservationId, actualTokens: 241 }), { settled: false, reason: 'settlement_payload_conflict' });
+
+    assert.deepEqual(await store.releaseAtomic({ reservationId: accepted[1].reservationId, reason: 'integration_cleanup' }), { released: true });
+    assert.deepEqual(await store.releaseAtomic({ reservationId: accepted[1].reservationId, reason: 'integration_cleanup' }), { released: true, alreadyReleased: true });
+    assert.deepEqual(await store.releaseAtomic({ reservationId: accepted[1].reservationId, reason: 'different_reason' }), { released: false, reason: 'release_payload_conflict' });
+
+    const bucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [principalId, dayKey]
+    );
+    assert.equal(Number(bucket.rows[0].request_count), 4, 'one settled and one released request leave four counted requests');
+    assert.equal(Number(bucket.rows[0].used_tokens), 240);
+    assert.equal(Number(bucket.rows[0].pending_tokens), 1500);
+
+    const broken = await store.settleAtomic({ reservationId: accepted[2].reservationId, actualTokens: 501 });
+    assert.deepEqual(broken, { settled: false, reason: 'actual_usage_exceeds_reservation' });
+    console.log('Real PostgreSQL quota integration tests passed');
+  } finally {
+    if (testPool) await testPool.end();
+    await adminPool.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
+    await adminPool.end();
+  }
+}
