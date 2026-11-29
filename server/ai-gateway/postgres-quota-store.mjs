@@ -42,13 +42,14 @@ function assertReleaseInput({ reservationId, reason }) {
   if (typeof reason !== 'string' || !reason.trim() || reason.length > 120) throw new Error('A valid quota release reason is required');
 }
 
-async function inTransaction(pool, operation) {
+async function inTransaction(pool, operation, transactionTimeouts) {
   assertPool(pool);
   const client = await pool.connect();
   let began = false;
   try {
     await client.query('BEGIN');
     began = true;
+    await client.query("SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true)", [String(transactionTimeouts.lockTimeoutMs), String(transactionTimeouts.statementTimeoutMs)]);
     const result = await operation(client);
     await client.query('COMMIT');
     return result;
@@ -62,8 +63,15 @@ async function inTransaction(pool, operation) {
   }
 }
 
-export function createPostgresQuotaStore(pool) {
+export function createPostgresQuotaStore(pool, options = {}) {
   assertPool(pool);
+  const lockTimeoutMs = options.lockTimeoutMs ?? 2000;
+  const statementTimeoutMs = options.statementTimeoutMs ?? 15000;
+  if (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs < 100 || lockTimeoutMs > 60000 ||
+      !Number.isInteger(statementTimeoutMs) || statementTimeoutMs < 100 || statementTimeoutMs > 120000) {
+    throw new Error('PostgreSQL quota transaction timeouts are invalid');
+  }
+  const transactionTimeouts = { lockTimeoutMs, statementTimeoutMs };
 
   return {
     async reserveAtomic({ principalId, requestId, dayKey, model, maxTokens, limits }) {
@@ -131,7 +139,7 @@ export function createPostgresQuotaStore(pool) {
           throw new Error('Quota bucket changed or reached a database counter limit during reservation');
         }
         return { allowed: true, requestId, reservationId };
-      });
+      }, transactionTimeouts);
     },
 
     async settleAtomic({ reservationId, actualTokens }) {
@@ -175,7 +183,7 @@ export function createPostgresQuotaStore(pool) {
           [reservationId, actualTokens]
         );
         return { settled: true };
-      });
+      }, transactionTimeouts);
     },
 
     async releaseAtomic({ reservationId, reason }) {
@@ -218,7 +226,7 @@ export function createPostgresQuotaStore(pool) {
           [reservationId, reason]
         );
         return { released: true };
-      });
+      }, transactionTimeouts);
     }
   };
 }
