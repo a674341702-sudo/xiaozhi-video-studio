@@ -33,6 +33,25 @@ export function createMediaUrlRegistry(releaseUrl) {
     releaseIfUnused(previousUrl);
   }
 
+  function sync(references = []) {
+    const next = new Map();
+    for (const reference of references) {
+      if (!reference || reference.ownerId === undefined || reference.ownerId === null) continue;
+      if (!reference.url) continue;
+      next.set(reference.ownerId, reference.url);
+    }
+
+    const previousUrls = new Set(clipReferencesByUrl.keys());
+    urlsByClip.clear();
+    clipReferencesByUrl.clear();
+    for (const [ownerId, url] of next) {
+      urlsByClip.set(ownerId, url);
+      clipReferencesByUrl.set(url, (clipReferencesByUrl.get(url) || 0) + 1);
+    }
+    for (const url of previousUrls) releaseIfUnused(url);
+    return urlsByClip.size;
+  }
+
   function releaseAll() {
     const urls = [...clipReferencesByUrl.keys()];
     urlsByClip.clear();
@@ -43,6 +62,7 @@ export function createMediaUrlRegistry(releaseUrl) {
 
   return {
     register,
+    sync,
     releaseAll,
     get size() { return urlsByClip.size; },
     get uniqueUrlCount() { return clipReferencesByUrl.size; }
