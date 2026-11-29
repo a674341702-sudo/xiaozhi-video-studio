@@ -54,3 +54,49 @@ WHERE d.request_count <> COALESCE(t.expected_request_count, 0)
    OR d.used_tokens <> COALESCE(t.expected_used_tokens, 0)
    OR d.pending_tokens <> COALESCE(t.expected_pending_tokens, 0)
 ORDER BY d.day_key DESC, d.principal_id;
+
+
+-- 3) Reservation state-integrity audit.
+-- These conditions should be impossible through the adapter's normal transaction
+-- paths, but can expose manual edits, legacy rows, or schema drift. This report
+-- is read-only; investigate each row before making any correction.
+SELECT
+  r.id AS reservation_id,
+  r.principal_id,
+  r.request_id,
+  r.day_key,
+  r.status,
+  r.reserved_tokens,
+  r.actual_tokens,
+  r.release_reason,
+  r.created_at,
+  r.finalized_at,
+  CASE
+    WHEN r.status = 'pending'
+      AND (r.actual_tokens IS NOT NULL OR r.release_reason IS NOT NULL OR r.finalized_at IS NOT NULL)
+      THEN 'pending_row_has_finalization_fields'
+    WHEN r.status = 'settled'
+      AND (r.actual_tokens IS NULL OR r.actual_tokens < 0
+        OR r.actual_tokens > r.reserved_tokens
+        OR r.release_reason IS NOT NULL OR r.finalized_at IS NULL)
+      THEN 'settled_row_fields_inconsistent'
+    WHEN r.status = 'released'
+      AND (r.actual_tokens IS NOT NULL OR r.release_reason IS NULL
+        OR r.finalized_at IS NULL)
+      THEN 'released_row_fields_inconsistent'
+    ELSE 'unknown_status_or_schema_drift'
+  END AS integrity_issue
+FROM xz_ai_quota_reservations AS r
+WHERE
+  (r.status = 'pending'
+    AND (r.actual_tokens IS NOT NULL OR r.release_reason IS NOT NULL OR r.finalized_at IS NOT NULL))
+  OR (r.status = 'settled'
+    AND (r.actual_tokens IS NULL OR r.actual_tokens < 0
+      OR r.actual_tokens > r.reserved_tokens
+      OR r.release_reason IS NOT NULL OR r.finalized_at IS NULL))
+  OR (r.status = 'released'
+    AND (r.actual_tokens IS NOT NULL OR r.release_reason IS NULL
+      OR r.finalized_at IS NULL))
+  OR r.status NOT IN ('pending', 'settled', 'released')
+ORDER BY r.created_at ASC
+LIMIT 500;
