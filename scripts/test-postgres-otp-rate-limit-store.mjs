@@ -49,7 +49,7 @@ const broken = createPostgresOtpRateLimitStore({ async connect() {
   };
 } });
 await assert.rejects(() => broken.consumeAttemptAtomic({
-  phoneKey, challengeId: 'challenge_123456789012', nowSeconds: 1_800_000_000
+  phoneKey, challengeId: 'challenge_123456789012', ipKey, nowSeconds: 1_800_000_000
 }), /database unavailable/);
 assert.equal(rolledBack, true);
 assert.equal(releasedAfterError, true);
