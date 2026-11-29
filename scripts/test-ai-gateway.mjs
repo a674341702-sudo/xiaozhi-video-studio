@@ -138,6 +138,21 @@ try {
   assert.equal(disabled.status, 503);
   assert.match((await disabled.json()).error, /disabled/i);
 
+  const merchantLoginUnavailable = await fetch(endpoint.replace('/api/ai/chat', '/api/merchant/login'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1' },
+    body: JSON.stringify({ phone: '13800138000', code: '123456', challengeId: 'challenge_test_123456789' })
+  });
+  assert.equal(merchantLoginUnavailable.status, 503);
+  assert.match((await merchantLoginUnavailable.json()).error, /identity, durable session, and atomic rate-limit services/i);
+  assert.equal(merchantLoginUnavailable.headers.get('cache-control'), 'no-store');
+
+  const merchantLogoutUnavailable = await fetch(endpoint.replace('/api/ai/chat', '/api/merchant/logout'), {
+    method: 'POST',
+    headers: { Origin: 'http://127.0.0.1' }
+  });
+  assert.equal(merchantLogoutUnavailable.status, 503);
+
   process.env.AI_GATEWAY_ENABLED = 'true';
   const unauthorized = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
   assert.equal(unauthorized.status, 401);
