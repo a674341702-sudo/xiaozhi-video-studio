@@ -894,11 +894,16 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
     mp4Data = null;
     return { blob: outputBlob, ext: 'mp4' };
   } finally {
-    await cleanupFiles(inputFiles, exportFFmpeg);
-    if (offscreenCanvas) {
-      offscreenCanvas.width = 0;
-      offscreenCanvas.height = 0;
-      offscreenCanvas = null;
+    try {
+      await cleanupFiles(inputFiles, exportFFmpeg);
+    } finally {
+      // Canvas backing stores can be large on mobile. Release them even if
+      // virtual-filesystem cleanup unexpectedly fails.
+      if (offscreenCanvas) {
+        try { offscreenCanvas.width = 0; } catch (_) {}
+        try { offscreenCanvas.height = 0; } catch (_) {}
+        offscreenCanvas = null;
+      }
     }
   }
 }
