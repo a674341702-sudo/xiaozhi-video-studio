@@ -76,6 +76,20 @@ export async function saveLocalProject(project, media, projectId = LAST_PROJECT_
   }
 }
 
+export async function setLastActiveLocalProject(projectId, { shouldSetActive = () => true } = {}) {
+  if (typeof projectId !== 'string' || !projectId) throw new Error('项目 ID 无效');
+  const db = await openDatabase();
+  try {
+    if (!shouldSetActive()) return false;
+    const tx = db.transaction(META_STORE, 'readwrite');
+    tx.objectStore(META_STORE).put({ key: LAST_ACTIVE_KEY, value: projectId });
+    await transactionDone(tx);
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
 export async function loadLocalProject(projectId = LAST_PROJECT_ID) {
   const db = await openDatabase();
   try {
