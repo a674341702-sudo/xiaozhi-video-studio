@@ -1,3 +1,5 @@
+import { downloadBlob } from './download-blob.js';
+export { downloadBlob } from './download-blob.js';
 import { createAudioMasterBus } from './audio-master-bus.js';
 /**
  * High-Quality Offline FFmpeg Composition Exporter
@@ -835,28 +837,4 @@ export function createMp4Blob(data) {
   return new Blob([data], { type: 'video/mp4' });
 }
 
-export function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-
-  try {
-    // Mobile browsers may take longer than desktop browsers to hand the
-    // object URL to the download manager. Keep the URL alive long enough
-    // for Android Chrome/WebView to begin reading the MP4.
-    a.click();
-  } catch (error) {
-    URL.revokeObjectURL(url);
-    a.remove();
-    throw error;
-  }
-
-  // Keep the URL available briefly so mobile users can tap the visible
-  // fallback link if the browser does not start the automatic download.
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-  return url;
-}
+// Keep the public export surface stable for the application orchestrator.
