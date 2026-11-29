@@ -70,4 +70,23 @@ const makeRequest = ({ cookie = issued.cookie, csrf = issued.csrfToken, body = {
   assert.equal(response.statusCode, 503);
   assert.equal(calls.length, 0);
 }
+{
+  const response = await handleMerchantAiHttpRequest(makeRequest(), {
+    ...dependencies,
+    quotaStore: {
+      async reserveAtomic() { throw new Error('database credentials or SQL details must not leak'); }
+    }
+  });
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(response.body, { success: false, error: 'merchant_ai_temporarily_unavailable' });
+  assert.equal(JSON.stringify(response).includes('database credentials'), false);
+}
+{
+  const response = await handleMerchantAiHttpRequest(makeRequest(), {
+    ...dependencies,
+    callProvider: async () => { throw new Error('upstream secret detail'); }
+  });
+  assert.equal(response.statusCode, 503);
+  assert.equal(JSON.stringify(response).includes('upstream secret detail'), false);
+}
 console.log('Authenticated merchant AI HTTP adapter tests passed');
