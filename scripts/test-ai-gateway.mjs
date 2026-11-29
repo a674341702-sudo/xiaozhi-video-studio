@@ -140,6 +140,14 @@ try {
   });
   assert.equal(malformed.status, 400);
 
+  const merchantRouteClosed = await fetch(endpoint.replace('/chat', '/merchant-script'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ brief: { name: '测试商家', industry: '餐饮' } })
+  });
+  assert.equal(merchantRouteClosed.status, 503);
+  assert.match((await merchantRouteClosed.json()).error, /verified merchant sessions and persistent quota/i);
+
   const missingProviderKey = await fetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
