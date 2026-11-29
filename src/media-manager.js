@@ -12,6 +12,7 @@ import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } f
 import { isMobileMediaDevice } from './utils.js';
 import { cleanupFailedMediaElement, addMediaClipSafely } from './media-element-cleanup.js';
 import { waitForMediaReady } from './wait-for-media-ready.js';
+import { importMediaBatch } from './media-import-batch.js';
 
 
 export class MediaManager {
@@ -374,27 +375,33 @@ export class MediaManager {
   async _onVideoSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importVideo(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importVideo(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 
   async _onImageSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importImage(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importImage(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 
   async _onAudioSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importAudio(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importAudio(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 }
