@@ -73,5 +73,6 @@ assert.match(httpLogout.headers['Set-Cookie'], /Max-Age=0/);
 const wrongMethod = await handleMerchantAuthHttpRequest(httpRequest({
   method: 'GET', url: '/api/merchant/login'
 }), deps);
-assert.equal(wrongMethod.statusCode, 404);
+assert.equal(wrongMethod.statusCode, 405);
+assert.equal(wrongMethod.headers.Allow, 'POST');
 console.log('Merchant auth HTTP composition tests passed');
