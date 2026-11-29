@@ -50,7 +50,18 @@ export async function callBailianChat({ messages, model, maxTokens, env = proces
   if (!response.ok) throw new Error(`Bailian upstream request failed (${response.status})`);
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('AI provider returned an empty response');
-  return { content, model: data?.model || model };
+  const rawUsage = data?.usage;
+  const usage = rawUsage &&
+    Number.isSafeInteger(rawUsage.prompt_tokens) && rawUsage.prompt_tokens >= 0 &&
+    Number.isSafeInteger(rawUsage.completion_tokens) && rawUsage.completion_tokens >= 0 &&
+    Number.isSafeInteger(rawUsage.total_tokens) && rawUsage.total_tokens >= 0
+    ? {
+        promptTokens: rawUsage.prompt_tokens,
+        completionTokens: rawUsage.completion_tokens,
+        totalTokens: rawUsage.total_tokens
+      }
+    : null;
+  return { content, model: data?.model || model, usage };
 }
 
 function sendJson(res, status, body) {
