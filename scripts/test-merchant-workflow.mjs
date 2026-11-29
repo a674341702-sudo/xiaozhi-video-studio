@@ -213,6 +213,15 @@ assert.deepEqual(resolveMerchantMediaAssignments([
 ], 'blank shot choices must fall back to upload order while preserving explicit choices');
 assert.deepEqual(resolveMerchantMediaAssignments([{ fileIndex: 4, shotIndex: null }], 0),
   [{ fileIndex: 4, shotIndex: 0 }], 'fallback must remain safe when no shot plan is supplied');
+assert.deepEqual(resolveMerchantMediaAssignments([
+  { fileIndex: 0, shotIndex: 99 },
+  { fileIndex: 1, shotIndex: 3 },
+  { fileIndex: 2, shotIndex: 2 }
+], 3), [
+  { fileIndex: 0, shotIndex: 0 },
+  { fileIndex: 1, shotIndex: 1 },
+  { fileIndex: 2, shotIndex: 2 }
+], 'out-of-range shot roles must fall back to a valid upload-order assignment');
 
 
 
