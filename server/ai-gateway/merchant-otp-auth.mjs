@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { createMerchantSession } from './session-auth.mjs';
 
 function normalizeMainlandPhone(value) {
@@ -32,14 +33,13 @@ export async function authenticateMerchantWithOtp({
     return { success: false, statusCode: 503, reason: 'identity_provider_unavailable' };
   }
   if (!rateLimitStore || typeof rateLimitStore.consumeAttemptAtomic !== 'function' ||
-      typeof rateLimitSecret !== 'string' || Buffer.byteLength(rateLimitSecret) < 32) {
+      typeof rateLimitSecret !== 'string' || Buffer.byteLength(rateLimitSecret) < 32 ||
+      typeof clientIp !== 'string' || isIP(clientIp) === 0) {
     return { success: false, statusCode: 503, reason: 'otp_rate_limit_unavailable' };
   }
 
   const phoneKey = createHmac('sha256', rateLimitSecret).update(normalizedPhone).digest('hex');
-  const ipKey = typeof clientIp === 'string' && clientIp.length <= 64
-    ? createHmac('sha256', rateLimitSecret).update(clientIp).digest('hex')
-    : null;
+  const ipKey = createHmac('sha256', rateLimitSecret).update(clientIp.toLowerCase()).digest('hex');
   let attempt;
   try {
     attempt = await rateLimitStore.consumeAttemptAtomic({
