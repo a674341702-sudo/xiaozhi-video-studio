@@ -41,6 +41,14 @@ const stopSummary = await importMediaBatch(
 assert.deepEqual(stopped, ['good-1.jpg']);
 assert.deepEqual(stopSummary, { imported: 1, failed: 0, skipped: 2 });
 
+let untouchedCalls = 0;
+const alreadyCancelled = await importMediaBatch(files, () => false, async () => {
+  untouchedCalls += 1;
+  return { id: 'unexpected' };
+});
+assert.equal(untouchedCalls, 0, 'a stale batch must not invoke the importer');
+assert.deepEqual(alreadyCancelled, { imported: 0, failed: 0, skipped: 3 });
+
 const continued = await importMediaBatch(
   files.slice(0, 2),
   () => true,
