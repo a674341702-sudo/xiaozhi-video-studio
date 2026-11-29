@@ -1,7 +1,7 @@
 /**
  * 小智·商家短视频生产线
  * 手机优先的本地工作流：商家资料 → 素材 → 文案/镜头 → 配乐/配音 → 时间线 → MP4。
- * 当前不冒充云端 AI：脚本由本地模板辅助；配乐与配音通过用户上传的合法音频文件混入成片。
+ * 文案由本地规则辅助；AI 人声由统一服务生成，背景音乐默认按行业本机生成原创配乐。
  */
 import { initReferenceVideoStudio } from './reference-video-studio.js';
 import { getMerchantExportReadiness } from './merchant-export-readiness.js';
@@ -144,7 +144,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <h3>03 · 生成宣传文案与镜头安排</h3>
         <label class="xzw-field"><span>配音稿（可修改；可复制或用于录音）</span><textarea id="xzw-narration" placeholder="先点击“生成宣传文案”，再按商家实际情况修改旁白。"></textarea></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-make-script" type="button">✦ 生成宣传文案</button><button class="xzw-secondary" id="xzw-copy-script" type="button">复制配音稿</button></div>
-        <p class="xzw-note">配音稿可点击“复制配音稿”保存。当前版本已停用需要境外下载的旧配音引擎，避免在国内网络下反复失败；可先使用手机录音或已有的中文配音文件。</p>
+        <p class="xzw-note">配音稿可点击“复制配音稿”保存。统一中文 AI 人声服务部署并配置后，系统会自动生成旁白；也可选用手机录音作为备用。</p>
         <label class="xzw-field"><span>画面字幕（每行一句；可单独修改）</span><textarea id="xzw-captions" placeholder="点击生成宣传文案后会自动填入，可按镜头逐句修改。"></textarea></label>
         <div class="xzw-grid">
           <label class="xzw-field"><span>视频画幅</span><select id="xzw-ratio"><option value="9:16">9:16 竖屏（抖音）</option><option value="4:5">4:5（小红书）</option><option value="1:1">1:1 方形</option><option value="16:9">16:9 横屏</option></select></label>
@@ -170,7 +170,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           <label class="xzw-field"><span>原视频现场声（0–50%）</span><input id="xzw-video-volume" type="number" min="0" max="50" step="1" value="12" inputmode="numeric"></label>
         </div>
         <p class="xzw-note">建议配音 100%；有配音时背景音乐建议 8–15%，没有配音时默认 28%，让纯音乐成片更容易听清。现场声建议 0–12%。</p>
-        <p class="xzw-note">未上传配乐时，系统会根据商家行业在本机生成对应风格的原创轻音乐并循环铺底；上传自己的音乐时优先使用上传文件。配乐会自动降低音量，配音放在独立音轨并优先突出。手机首测时，配乐和配音分别不超过40MB、合计不超过60MB。默认关闭拍摄视频自带声音，避免环境噪声影响成片；需要保留现场声时可勾选。当前版本不再加载境外配音模型；需要人声时，请上传手机录音或已有的中文配音音频。</p>
+        <p class="xzw-note">不上传音乐也能自动成片：系统会按餐饮、酒店、美容、零售等行业生成原创背景音乐并循环铺底；上传自有授权音乐时优先使用。有人声时自动降低背景音乐音量，让旁白更清楚。统一中文 AI 人声服务就绪后，系统自动生成旁白；服务未就绪时会明确提示，不会用杂音冒充人声。默认关闭拍摄视频自带声音，避免环境噪声影响成片。手机首测时，单个音频文件不超过40MB、音频合计不超过60MB。</p>
       </div>
 
       <label class="xzw-field"><span>手机导出方案</span><select id="xzw-export-preset"><option value="mobile">手机稳定优先 · 720p / 24fps / 中等画质</option><option value="clear">画面清晰优先 · 720p / 30fps / 高画质</option></select></label>
