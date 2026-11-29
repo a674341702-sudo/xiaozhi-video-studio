@@ -18,6 +18,7 @@ assert.equal(createChatPayload({ messages, maxTokens: 5000 }).max_tokens, 1000);
 assert.equal(createChatPayload({ messages, maxTokens: 64 }).max_tokens, 64);
 
 await assert.rejects(callBailianChat({ messages, env: {} }), /DASHSCOPE_API_KEY is missing/);
+await assert.rejects(callBailianChat({ messages, env: { DASHSCOPE_API_KEY: 'test-only-key' }, fetchImpl: async () => { throw new Error('fetch should not run without an explicit workspace endpoint'); } }), /BAILIAN_BASE_URL must be explicitly configured/);
 
 let captured;
 const result = await callBailianChat({
