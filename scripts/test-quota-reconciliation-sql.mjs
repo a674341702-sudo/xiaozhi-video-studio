@@ -13,6 +13,6 @@ assert.match(sql, /expected_request_count/);
 assert.match(sql, /expected_used_tokens/);
 assert.match(sql, /expected_pending_tokens/);
 assert.match(sql, /integrity_issue/);
-assert.match(sql, /r\\.status IS NULL/i, 'state audit must detect NULL statuses instead of silently filtering them out');
+assert.match(sql, /r\.status IS NULL/i, 'state audit must detect NULL statuses instead of silently filtering them out');
 assert.doesNotMatch(sql, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\s+(?:INTO\s+)?xz_ai_quota_/i, 'reconciliation report must not mutate quota tables');
 console.log('Quota reconciliation SQL contract tests passed');
