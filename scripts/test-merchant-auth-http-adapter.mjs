@@ -19,3 +19,54 @@ assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'applic
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['"scalar"']))).error, 'json_object_required');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['{}']), { maxBytes: 0 })).error, 'invalid_request');
 console.log('Merchant auth HTTP body boundary tests passed');
+
+import { randomBytes } from 'node:crypto';
+import { handleMerchantAuthHttpRequest } from '../server/ai-gateway/merchant-auth-http-adapter.mjs';
+
+const secret = randomBytes(32).toString('hex');
+const rateSecret = randomBytes(32).toString('hex');
+const revoked = new Set();
+const deps = {
+  sessionOptions: { secret, ttlSeconds: 900 },
+  sessionStore: { async isRevoked(id) { return revoked.has(id); }, async revoke(id) { revoked.add(id); } },
+  rateLimitStore: { async consumeAttemptAtomic() { return { allowed: true }; } },
+  rateLimitSecret: rateSecret,
+  identityProvider: { async verifyOtp({ phone, consumeChallenge }) {
+    assert.equal(consumeChallenge, true);
+    return { verified: true, consumed: true, merchantId: 'merchant-http-test', phone };
+  } }
+};
+function httpRequest({ method = 'POST', url, headers = {}, chunks = [], remoteAddress = '203.0.113.22' }) {
+  return { method, url, headers, socket: { remoteAddress },
+    async *[Symbol.asyncIterator]() { for (const chunk of chunks) yield chunk; } };
+}
+const httpLogin = await handleMerchantAuthHttpRequest(httpRequest({
+  url: '/api/merchant/login',
+  headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+  chunks: ['{"phone":"13800138000","code":"123456","challengeId":"challenge_http_123456789"}']
+}), deps);
+assert.equal(httpLogin.statusCode, 200);
+assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
+assert.equal(httpLogin.body.success, true);
+
+const missingIp = await handleMerchantAuthHttpRequest(httpRequest({
+  url: '/api/merchant/login',
+  headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+  chunks: ['{}'],
+  remoteAddress: 'not-an-ip'
+}), deps);
+assert.equal(missingIp.statusCode, 503);
+assert.equal(missingIp.body.error, 'trusted_client_ip_unavailable');
+
+const httpLogout = await handleMerchantAuthHttpRequest(httpRequest({
+  url: '/api/merchant/logout',
+  headers: { cookie: httpLogin.headers['Set-Cookie'], 'x-csrf-token': httpLogin.body.csrfToken }
+}), deps);
+assert.equal(httpLogout.statusCode, 200);
+assert.match(httpLogout.headers['Set-Cookie'], /Max-Age=0/);
+
+const wrongMethod = await handleMerchantAuthHttpRequest(httpRequest({
+  method: 'GET', url: '/api/merchant/login'
+}), deps);
+assert.equal(wrongMethod.statusCode, 404);
+console.log('Merchant auth HTTP composition tests passed');
