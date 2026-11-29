@@ -34,27 +34,34 @@ assert.equal(pool.calls.at(-1).sql, 'COMMIT');
 assert.equal(pool.released, 1);
 
 const settledPool = makePool((sql) => {
-  if (sql.startsWith('SELECT principal_id')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
   return { rows: [] };
 });
 const settled = await createPostgresQuotaStore(settledPool).settleAtomic({ reservationId: 'reservation-1', actualTokens: 250 });
 assert.deepEqual(settled, { settled: true });
 assert.ok(settledPool.calls.some((call) => call.sql.includes("status = 'settled'")));
+assert.ok(settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'settlement must lock daily bucket before reservation');
 assert.equal(settledPool.calls.at(-1).sql, 'COMMIT');
 
-const overrunPool = makePool((sql) => sql.startsWith('SELECT principal_id')
-  ? { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] }
-  : { rows: [] });
+const overrunPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  return { rows: [] };
+});
 const overrun = await createPostgresQuotaStore(overrunPool).settleAtomic({ reservationId: 'reservation-1', actualTokens: 401 });
 assert.equal(overrun.reason, 'actual_usage_exceeds_reservation');
 assert.equal(overrunPool.calls.at(-1).sql, 'COMMIT');
 assert.equal(overrunPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false);
 
-const releasedPool = makePool((sql) => sql.startsWith('SELECT principal_id')
-  ? { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] }
-  : { rows: [] });
+const releasedPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  return { rows: [] };
+});
 assert.deepEqual(await createPostgresQuotaStore(releasedPool).releaseAtomic({ reservationId: 'reservation-1', reason: 'upstream_failed' }), { released: true });
 assert.ok(releasedPool.calls.some((call) => call.sql.includes("status = 'released'")));
+assert.ok(releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'release must lock daily bucket before reservation');
 
 const failedPool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) throw new Error('simulated database outage');
@@ -66,6 +73,13 @@ await assert.rejects(() => createPostgresQuotaStore(failedPool).reserveAtomic({
 }));
 assert.equal(failedPool.calls.at(-1).sql, 'ROLLBACK');
 assert.equal(failedPool.released, 1);
+
+const invalidLimitsPool = makePool(() => ({ rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] }));
+await assert.rejects(() => createPostgresQuotaStore(invalidLimitsPool).reserveAtomic({
+  principalId: 'merchant-1', requestId: 'request_000000000003', dayKey: '2026-11-29',
+  model: 'qwen-plus', maxTokens: 100, limits: { dailyRequests: 20, dailyTokens: 0 }
+}), /Quota limits are invalid/);
+assert.equal(invalidLimitsPool.calls.at(-1).sql, 'ROLLBACK');
 
 assert.throws(() => createPostgresQuotaStore({}), /Pool-compatible/);
 console.log('PostgreSQL quota store adapter contract tests passed');
