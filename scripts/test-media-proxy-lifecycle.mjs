@@ -32,4 +32,15 @@ assert.equal(
 );
 assert.deepEqual(revoked, ['blob:deleted', 'blob:old-source']);
 
+
+const mobileClip = { id: 'clip-mobile', src: 'blob:mobile-source', proxySrc: null, proxyState: 'pending' };
+const mobileComposition = { getClip: id => id === mobileClip.id ? mobileClip : null };
+assert.equal(
+  applyGeneratedProxy(mobileComposition, 'clip-mobile', 'blob:mobile-source', 'blob:mobile-source', url => revoked.push(url)),
+  true,
+  'a skipped mobile proxy should leave the original media active'
+);
+assert.equal(mobileClip.proxySrc, null, 'the original URL must not be duplicated as a proxy URL');
+assert.equal(mobileClip.proxyState, 'skipped-mobile', 'mobile proxy skipping must not be reported as ready');
+
 console.log('Media proxy lifecycle tests passed.');
