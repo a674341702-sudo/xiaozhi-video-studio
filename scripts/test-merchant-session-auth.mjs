@@ -32,7 +32,9 @@ assert.equal(verifyMerchantSession({ cookieHeader: rotated.cookie, csrfToken: ro
 assert.equal(verifyMerchantSession({ cookieHeader: rotated.cookie, csrfToken: rotated.csrfToken, keyring: { primary: secret }, nowSeconds: now }).authenticated, false);
 assert.equal(verify(signedSession(), 'wrong-csrf').reason, 'csrf_token_invalid');
 const validToken = signedSession();
-const tamperedToken = `${validToken.slice(0, -1)}${validToken.endsWith('A') ? 'B' : 'A'}`;
+const [validKeyId, validPayload, validSignature] = validToken.split('.');
+const changedSignature = `${validSignature[0] === 'A' ? 'B' : 'A'}${validSignature.slice(1)}`;
+const tamperedToken = `${validKeyId}.${validPayload}.${changedSignature}`;
 assert.equal(verify(tamperedToken).reason, 'session_signature_invalid');
 assert.equal(verify(signedSession({ exp: now })).reason, 'session_claims_invalid_or_expired');
 assert.equal(verify(signedSession({ iat: now + 120 })).reason, 'session_claims_invalid_or_expired');
