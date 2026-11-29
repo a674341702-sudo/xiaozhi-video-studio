@@ -62,6 +62,9 @@ app.add_middleware(CORSMiddleware, allow_origins=origins or ["*"],
 _model = None
 _model_error = None
 _inference_lock = threading.Lock()
+# Limit simultaneous upstream Edge websocket sessions to reduce transient 502s.
+_EDGE_MAX_CONCURRENCY = max(1, int(os.getenv("XIAOZHI_TTS_MAX_CONCURRENCY", "2")))
+_edge_request_slots = threading.BoundedSemaphore(_EDGE_MAX_CONCURRENCY)
 _requests = defaultdict(deque)
 
 
@@ -227,6 +230,8 @@ def synthesize(payload: TTSRequest, request: Request):
     if TTS_ENGINE == "edge":
         if payload.voice not in EDGE_VOICES:
             raise HTTPException(status_code=400, detail="不支持的中文音色")
+        if not _edge_request_slots.acquire(timeout=15):
+            raise HTTPException(status_code=503, detail="当前配音任务较多，请稍后重试")
         try:
             audio = asyncio.run(_synthesize_edge_wav(text, payload.voice))
             with sf.SoundFile(io.BytesIO(audio)) as audio_file:
@@ -239,6 +244,8 @@ def synthesize(payload: TTSRequest, request: Request):
             raise
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"在线中文配音暂不可用：{type(exc).__name__}: {exc}") from exc
+        finally:
+            _edge_request_slots.release()
     if TTS_ENGINE == "kokoro":
         if payload.voice not in KOKORO_VOICES:
             raise HTTPException(status_code=400, detail="不支持的中文音色")
