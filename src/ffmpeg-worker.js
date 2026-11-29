@@ -239,6 +239,9 @@ async function renderMixedAudio(composition, onProgress, abortSignal, maxDecoded
         arrayBuffer = await readFileAsArrayBuffer(clip.file, abortSignal);
       } else if (clip.src) {
         const res = await fetch(clip.src, { signal: abortSignal });
+        if (!res.ok) {
+          throw new Error(`音频资源读取失败（HTTP ${res.status}）。请检查素材文件或重新导入。`);
+        }
         arrayBuffer = await res.arrayBuffer();
       }
 
