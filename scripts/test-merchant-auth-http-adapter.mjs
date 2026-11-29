@@ -27,6 +27,7 @@ import { handleMerchantAuthHttpRequest } from '../server/ai-gateway/merchant-aut
 const secret = randomBytes(32).toString('hex');
 const rateSecret = randomBytes(32).toString('hex');
 const revoked = new Set();
+let otpProviderCalls = 0;
 const deps = {
   allowedOrigin: 'https://studio.example.com',
   sessionOptions: { secret, ttlSeconds: 900 },
@@ -34,6 +35,7 @@ const deps = {
   rateLimitStore: { async consumeAttemptAtomic() { return { allowed: true }; } },
   rateLimitSecret: rateSecret,
   identityProvider: { async verifyOtp({ phone, consumeChallenge }) {
+    otpProviderCalls += 1;
     assert.equal(consumeChallenge, true);
     return { verified: true, consumed: true, merchantId: 'merchant-http-test', phone };
   } }
@@ -50,10 +52,17 @@ const httpLogin = await handleMerchantAuthHttpRequest(httpRequest({
 assert.equal(httpLogin.statusCode, 200);
 const blocked = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { origin: 'https://other.example', 'sec-fetch-site': 'cross-site' } }), deps);
 assert.equal(blocked.statusCode, 403);
+assert.equal(otpProviderCalls, 1, 'cross-origin requests must be rejected before OTP provider invocation');
 const blockedMetadata = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { 'sec-fetch-site': 'same-site' } }), deps);
 assert.equal(blockedMetadata.statusCode, 403);
 const missingOrigin = await handleMerchantAuthHttpRequest({ method: 'POST', url: '/api/merchant/login', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '203.0.113.22' }, async *[Symbol.asyncIterator]() { yield '{}'; } }, deps);
 assert.equal(missingOrigin.statusCode, 403);
+assert.equal(otpProviderCalls, 1, 'missing-Origin requests must be rejected before OTP provider invocation');
+for (const response of [httpLogin, blocked, blockedMetadata, missingOrigin, missingIp, httpLogout, replayLogout, invalidCsrf, wrongMethod]) {
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(response.headers.Pragma, 'no-cache');
+  assert.match(response.headers['Content-Type'], /^application\\/json/);
+}
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
 
