@@ -57,13 +57,14 @@ export async function authenticateMerchantWithOtp({
     identity = await identityProvider.verifyOtp({
       phone: normalizedPhone,
       code,
-      challengeId
+      challengeId,
+      consumeChallenge: true
     });
   } catch {
     return { success: false, statusCode: 503, reason: 'identity_provider_unavailable' };
   }
 
-  if (!identity || identity.verified !== true ||
+  if (!identity || identity.verified !== true || identity.consumed !== true ||
       typeof identity.merchantId !== 'string' ||
       !identity.merchantId.trim() || identity.merchantId.length > 160 ||
       identity.phone !== normalizedPhone) {
