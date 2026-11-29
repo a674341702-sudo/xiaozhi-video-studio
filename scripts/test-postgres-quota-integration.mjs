@@ -99,6 +99,44 @@ if (!connectionString) {
 
     const broken = await store.settleAtomic({ reservationId: accepted[2].reservationId, actualTokens: 501 });
     assert.deepEqual(broken, { settled: false, reason: 'actual_usage_exceeds_reservation' });
+
+    // Concurrent retries with the same request ID must create exactly one reservation.
+    const retryPrincipal = 'same-request-' + randomBytes(6).toString('hex');
+    const duplicateAttempts = await Promise.all(Array.from({ length: 12 }, () => store.reserveAtomic({
+      principalId: retryPrincipal,
+      requestId: 'same_request_id_0001',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 300,
+      limits: { dailyRequests: 20, dailyTokens: 2000 }
+    })));
+    assert.equal(duplicateAttempts.filter((x) => x.allowed).length, 12);
+    assert.equal(new Set(duplicateAttempts.map((x) => x.reservationId)).size, 1, 'concurrent duplicate retries must share one reservation ID');
+    const duplicateBucket = await testPool.query(
+      'SELECT request_count, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [retryPrincipal, dayKey]
+    );
+    assert.equal(Number(duplicateBucket.rows[0].request_count), 1, 'duplicate request ID must increment request count once');
+    assert.equal(Number(duplicateBucket.rows[0].pending_tokens), 300, 'duplicate request ID must reserve tokens once');
+
+    // Distinct requests racing for the final token capacity must not oversubscribe it.
+    const tokenRacePrincipal = 'token-race-' + randomBytes(6).toString('hex');
+    const tokenRaceAttempts = await Promise.all(Array.from({ length: 20 }, (_, i) => store.reserveAtomic({
+      principalId: tokenRacePrincipal,
+      requestId: 'token_race_' + String(i).padStart(4, '0'),
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 250,
+      limits: { dailyRequests: 30, dailyTokens: 1000 }
+    })));
+    assert.equal(tokenRaceAttempts.filter((x) => x.allowed).length, 4, 'concurrent reservations must not exceed the daily token budget');
+    const tokenRaceBucket = await testPool.query(
+      'SELECT request_count, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [tokenRacePrincipal, dayKey]
+    );
+    assert.equal(Number(tokenRaceBucket.rows[0].request_count), 4);
+    assert.equal(Number(tokenRaceBucket.rows[0].pending_tokens), 1000, 'pending tokens must equal the exact budget under contention');
+
     console.log('Real PostgreSQL quota integration tests passed');
   } finally {
     if (testPool) await testPool.end();
