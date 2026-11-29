@@ -4,6 +4,7 @@
  * Includes: Split Here, Extract/Split Audio, Copy, Paste, Duplicate, Delete.
  */
 import { showToast, uid } from './utils.js';
+import { releaseDetachedMediaElements } from './history-media-cleanup.js';
 
 export class ContextMenu {
   constructor({ composition, getPlayheadTime, onCompositionChanged, clipboardManager, onMediaUrlRegistered }) {
@@ -167,14 +168,27 @@ export class ContextMenu {
     };
 
     this.comp.startBatch('split clip');
-    this.comp.removeClip(clip.id, { skipHistory: true });
-    const c1 = this.comp.addClip(clip1Data, { skipHistory: true });
-    const c2 = this.comp.addClip(clip2Data, { skipHistory: true });
-    this.comp.commitBatch();
+    let c1;
+    let c2;
+    try {
+      this.comp.removeClip(clip.id, { skipHistory: true });
+      c1 = this.comp.addClip(clip1Data, { skipHistory: true });
+      c2 = this.comp.addClip(clip2Data, { skipHistory: true });
+      this.comp.commitBatch();
+    } catch (error) {
+      // A split is one user action: never leave half of it in the composition.
+      try { this.comp.cancelBatch?.(); } catch (_) {}
+      // The two replacement decoders were created before the transaction began.
+      releaseDetachedMediaElements([clip1Data, clip2Data], []);
+      throw error;
+    }
 
     if (clip.src) {
+      // Transfer ownership before releasing the replaced clip so the shared
+      // source URL never reaches a zero-reference state during the split.
       this.onMediaUrlRegistered?.(c1.id, clip.src);
       this.onMediaUrlRegistered?.(c2.id, clip.src);
+      this.onMediaUrlRegistered?.(clip.id, null);
     }
 
     this.comp.selectedClipId = c2.id;
