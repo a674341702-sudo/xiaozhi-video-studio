@@ -4,6 +4,7 @@
  */
 import { uid } from './utils.js';
 import { History } from './history.js';
+import { releaseDetachedMediaElements } from './history-media-cleanup.js';
 
 function createHistoryMediaElement(clip) {
   if (!clip?.src) return null;
@@ -45,9 +46,11 @@ export class Composition {
     this.clips = [];
     this.selectedClipId = null;
     this.history = new History(100);
+    this.onMediaUrlOwnershipChanged = null;
 
     // Internal clip registry by id for O(1) lookups
     this._clipMap = new Map();
+    this.history.onChange = () => this._notifyMediaUrlOwnershipChanged();
 
     // Keep a complete baseline snapshot so the first user edit can be undone.
     this._lastHistorySnapshot = null;
@@ -149,6 +152,9 @@ export class Composition {
   removeClip(clipId, { skipHistory = false } = {}) {
     const idx = this.clips.findIndex(c => c.id === clipId);
     if (idx !== -1) {
+      // Stop and detach the decoder immediately; the history snapshot retains
+      // only the File and source URL needed to restore this clip later.
+      releaseDetachedMediaElements([this.clips[idx]], []);
       this.clips.splice(idx, 1);
       this._clipMap.delete(clipId);
       if (this.selectedClipId === clipId) {
@@ -238,6 +244,37 @@ export class Composition {
     });
   }
 
+  _snapshotMediaReferences(snapshot) {
+    return (snapshot?.clips || [])
+      .filter(clip => typeof clip.src === 'string' && clip.src.startsWith('blob:'))
+      .map(clip => ({ clipId: clip.id, url: clip.src }));
+  }
+
+  _notifyMediaUrlOwnershipChanged() {
+    if (typeof this.onMediaUrlOwnershipChanged !== 'function') return;
+    const references = [];
+    for (const clip of this.clips) {
+      if (typeof clip.src === 'string' && clip.src.startsWith('blob:')) {
+        references.push({ ownerId: `active:${clip.id}`, url: clip.src });
+      }
+    }
+    this.history.stack.forEach((command, index) => {
+      const retained = command.mediaReferences;
+      if (!retained) return;
+      for (const side of ['before', 'after']) {
+        for (const reference of retained[side] || []) {
+          references.push({
+            ownerId: `history:${index}:${side}:${reference.clipId}`,
+            url: reference.url
+          });
+        }
+      }
+    });
+    try { this.onMediaUrlOwnershipChanged(references); } catch (error) {
+      console.error('Media URL ownership sync failed:', error);
+    }
+  }
+
   _recordSnapshotChange(name, before, after) {
     if (this._snapshotSignature(before) === this._snapshotSignature(after)) {
       this._lastHistorySnapshot = after;
@@ -246,6 +283,10 @@ export class Composition {
 
     this.history.push({
       name,
+      mediaReferences: {
+        before: this._snapshotMediaReferences(before),
+        after: this._snapshotMediaReferences(after)
+      },
       do: () => {},
       undo: () => this._applySnapshot(before),
       redo: () => this._applySnapshot(after)
@@ -263,6 +304,10 @@ export class Composition {
       this._lastHistorySnapshot = snapshot;
       this.history.push({
         name: 'initial state',
+        mediaReferences: {
+          before: this._snapshotMediaReferences(snapshot),
+          after: this._snapshotMediaReferences(snapshot)
+        },
         do: () => {},
         undo: () => this._applySnapshot(snapshot),
         redo: () => this._applySnapshot(snapshot)
@@ -297,8 +342,13 @@ export class Composition {
     this.height = snapshot.height;
     this.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
 
+    // Release decoders for clips leaving the active state. Keep their source
+    // URLs untouched because older/newer history entries may restore them.
+    releaseDetachedMediaElements(this.clips, snapshot.clips);
     const existingElements = new Map(
-      this.clips.filter(clip => clip.element).map(clip => [clip.id, clip.element])
+      this.clips
+        .filter(clip => clip.element && snapshot.clips.some(source => source.id === clip.id && source.src === clip.src))
+        .map(clip => [clip.id, clip.element])
     );
     this.clips = snapshot.clips.map(source => {
       const clip = {
@@ -316,6 +366,9 @@ export class Composition {
 
   // --- Project serialization ---
   clear() {
+    // Clear active decoders before dropping clips; URL ownership is managed by
+    // the project-level media registry so undo/history cleanup stays separate.
+    releaseDetachedMediaElements(this.clips, []);
     this.clips = [];
     this._clipMap.clear();
     this.selectedClipId = null;
@@ -351,11 +404,16 @@ export class Composition {
     };
   }
 
-  async fromJSON(data, resolveSrcUrl) {
+  async fromJSON(data, resolveSrcUrl, { isCurrent = () => true } = {}) {
+    if (!isCurrent()) return false;
     this.width = data.width || 1920;
     this.height = data.height || 1080;
     this.tracks = data.tracks ? JSON.parse(JSON.stringify(data.tracks)) : this.tracks;
     this.selectedClipId = data.selectedClipId || null;
+    // Loading a replacement project must release active decoders before the
+    // old clip objects are discarded. History snapshots retain only metadata,
+    // File references and source URLs; they do not need live media elements.
+    releaseDetachedMediaElements(this.clips, []);
     this.clips = [];
     this._clipMap.clear();
 
@@ -366,8 +424,11 @@ export class Composition {
 
       if (clip.src && resolveSrcUrl) {
         clip.src = await resolveSrcUrl(clip.src, clip.type);
+        // A newer project may have replaced this one while URL resolution awaited.
+        if (!isCurrent()) return false;
       }
 
+      if (!isCurrent()) return false;
       if (clip.src) {
         if (clip.type === 'video') {
           const video = document.createElement('video');
@@ -393,6 +454,7 @@ export class Composition {
     this._batchSnapshot = null;
     this._batchName = null;
     this._pushSnapshot('load project');
+    return true;
   }
 
   startBatch(name) {

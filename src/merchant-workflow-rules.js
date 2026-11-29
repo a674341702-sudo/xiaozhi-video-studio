@@ -292,7 +292,7 @@ export function resolveMerchantMediaAssignments(assignments = [], shotCount = 1)
   return Array.from(assignments || []).filter(item => item && Number.isInteger(item.fileIndex) && item.fileIndex >= 0)
     .map(item => ({
       fileIndex: item.fileIndex,
-      shotIndex: Number.isInteger(item.shotIndex) && item.shotIndex >= 0
+      shotIndex: Number.isInteger(item.shotIndex) && item.shotIndex >= 0 && item.shotIndex < count
         ? item.shotIndex
         : item.fileIndex % count
     }));

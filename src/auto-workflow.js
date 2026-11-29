@@ -6,6 +6,7 @@
 import { initReferenceVideoStudio } from './reference-video-studio.js';
 import { getMerchantExportReadiness } from './merchant-export-readiness.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
+import { adaptMerchantAiScript } from './merchant-ai-script-adapter.js';
 import { getMerchantWorkflowErrorMessage } from './merchant-workflow-error.js';
 import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
@@ -15,6 +16,7 @@ import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { createSherpaMatchaZhClient } from './tts/sherpa-matcha-zh-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
 
@@ -143,6 +145,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <h3>03 · 生成宣传文案与镜头安排</h3>
         <label class="xzw-field"><span>配音稿（可修改；可复制或用于录音）</span><textarea id="xzw-narration" placeholder="先点击“生成宣传文案”，再按商家实际情况修改旁白。"></textarea></label>
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-make-script" type="button">✦ 生成宣传文案</button><button class="xzw-secondary" id="xzw-copy-script" type="button">复制配音稿</button></div>
+        <label class="xzw-field"><span>AI 脚本 JSON（粘贴已校验的模型输出，可选）</span><textarea id="xzw-ai-script-json" placeholder="将服务端 AI 脚本接口返回的 JSON 粘贴到这里；不会在浏览器里保存 API Key。"></textarea></label>
+        <div class="xzw-actions"><button class="xzw-secondary" id="xzw-apply-ai-script" type="button">应用 AI 脚本到剪辑流程</button><button class="xzw-secondary" id="xzw-clear-ai-script" type="button">退出 AI 脚本</button></div>
+        <p class="xzw-note">应用后会替换当前镜头建议、字幕、旁白和片尾引导语；上传素材仍来自你自己，画面建议不是 AI 生成的视频。此入口用于接收已校验的 JSON，尚未连接真实模型请求。</p>
         <p class="xzw-note">配音稿可点击“复制配音稿”保存。当前版本已停用需要境外下载的旧配音引擎，避免在国内网络下反复失败；可先使用手机录音或已有的中文配音文件。</p>
         <label class="xzw-field"><span>画面字幕（每行一句；可单独修改）</span><textarea id="xzw-captions" placeholder="点击生成宣传文案后会自动填入，可按镜头逐句修改。"></textarea></label>
         <div class="xzw-grid">
@@ -158,7 +163,21 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <h3>04 · 配乐与配音</h3>
         <label class="xzw-field"><span>背景音乐（可上传已获授权音乐；留空自动使用内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
         <label class="xzw-field"><span>配音文件（手机录音或中文AI配音文件）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
-        <p class="xzw-note">当前配音入口仅接受本机录音或已有音频文件。旧版在线模型依赖境外下载，已暂时停用；不会要求你购买接口或开通会员。</p>
+        <div class="xzw-section">
+          <strong>中文 AI 配音（授权审核中）</strong>
+          <p class="xzw-note">上一版 Matcha 中文模型使用的训练数据注明仅限非商业用途，因此已暂停商用接入。我们正在评估授权更清晰的中文模型。当前请使用手机录音或上传配音，不影响其他视频制作功能。</p>
+          <label class="xzw-field"><span>语速</span><select id="xzw-ai-voice-speed" disabled><option value="1" selected>标准 1.0×</option></select></label>
+          <div class="xzw-actions"><button class="xzw-secondary" id="xzw-ai-voice" type="button" disabled>中文 AI 配音暂未开放</button></div>
+          <p class="xzw-note" id="xzw-ai-voice-status" role="status">商用模型和大陆资源托管通过验证后再开放。</p>
+        </div>
+        <div class="xzw-section">
+          <strong>也可以直接用手机录旁白</strong>
+          <p class="xzw-note">建议先点击生成配音稿，再安静环境中按稿朗读。录音只在本机处理，不会上传到服务器。</p>
+          <div class="xzw-actions"><button class="xzw-secondary" id="xzw-record-start" type="button">开始录音</button><button class="xzw-secondary" id="xzw-record-stop" type="button" disabled>停止并使用录音</button></div>
+          <p class="xzw-note" id="xzw-record-status" role="status">等待录音。浏览器会请求麦克风权限。</p>
+          <audio id="xzw-record-preview" controls hidden style="width:100%;margin-top:8px"></audio>
+        </div>
+        <p class="xzw-note">AI 配音模型首次加载约160MB，当前为单音色实验版；正式上线前仍需完成国内资源托管、安卓真机与微信浏览器测试。模型未加载成功时，手机录音和音频上传仍可照常使用。</p>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
         <div class="xzw-grid">
           <label class="xzw-field"><span>背景音乐音量（0–50%）</span><input id="xzw-music-volume" type="number" min="0" max="50" step="1" value="28" inputmode="numeric"></label>
@@ -223,9 +242,12 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   }, true);
   let productionPreviewReady = false;
   let productionGeneration = 0;
+  let activeProductionRun = null;
   let captionsManuallyEdited = false;
   let orderedMediaFiles = [];
   const mediaRoleByFile = new Map();
+  let activeAiShotPlan = null;
+  let activeAiCta = '';
   const mediaPreviewUrls = new Map();
   const clearMediaPreviewUrls = () => {
     mediaPreviewUrls.forEach(url => URL.revokeObjectURL(url));
@@ -236,7 +258,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     productionPreviewReady = false;
     $('xzw-production-preview').innerHTML = '';
   };
-  const roleOptions = () => getMerchantShotPlan($('xzw-industry').value, Math.max(1, orderedMediaFiles.length || 6));
+  const roleOptions = () => activeAiShotPlan || getMerchantShotPlan($('xzw-industry').value, Math.max(1, orderedMediaFiles.length || 6));
   const suggestShotForFile = (file, plans) => suggestMerchantShotIndex(file.name, plans);
   const renderMediaMapping = () => {
     const files = orderedMediaFiles;
@@ -384,9 +406,184 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     roleOptions().length
   );
 
-  // 中文配音实验室通过同源 BroadcastChannel 回传 WAV。
-  // 若主工作台尚未编排时间线，先暂存文件，等自动编排时再加入配音轨。
+  // Mobile-first local voice recording. Audio stays in this browser and is
+  // queued as the same File input used by the existing timeline importer.
   let pendingVoiceFile = null;
+  let matchaZhClient = null;
+  let aiVoiceGenerationInProgress = false;
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voicePreviewUrl = null;
+  let voiceRecordingTimer = null;
+  let voiceRecordingStartedAt = 0;
+  let discardVoiceRecording = false;
+  // Invalidates a pending microphone permission request when the workflow closes.
+  let voiceRequestToken = 0;
+  const formatVoiceRecordingTime = elapsedMs => {
+    const totalSeconds = Math.floor(Math.max(0, elapsedMs) / 1000);
+    return String(Math.floor(totalSeconds / 60)).padStart(2, '0') + ':' + String(totalSeconds % 60).padStart(2, '0');
+  };
+  const stopVoiceRecordingTimer = () => {
+    if (voiceRecordingTimer !== null) clearInterval(voiceRecordingTimer);
+    voiceRecordingTimer = null;
+    voiceRecordingStartedAt = 0;
+  };
+  const stopVoiceTracks = () => {
+    if (voiceStream) voiceStream.getTracks().forEach(track => track.stop());
+    voiceStream = null;
+  };
+  const resetVoicePreview = () => {
+    if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
+    voicePreviewUrl = null;
+    const preview = $('xzw-record-preview');
+    preview.pause();
+    preview.removeAttribute('src');
+    preview.hidden = true;
+    preview.load();
+  };
+  $('xzw-ai-voice').addEventListener('click', async () => {
+    const narration = $('xzw-narration').value.trim();
+    const status = $('xzw-ai-voice-status');
+    const button = $('xzw-ai-voice');
+    if (!narration) { status.textContent = '请先生成或填写配音稿，再生成中文 AI 配音。'; $('xzw-narration').focus(); return; }
+    if (aiVoiceGenerationInProgress) return;
+    if (!window.isSecureContext || typeof Worker !== 'function') { status.textContent = '当前浏览器环境不支持安全的本地 AI 配音。请使用 HTTPS 页面，或改用手机录音/上传音频。'; return; }
+    const workerUrl = new URL(import.meta.env.BASE_URL + 'tts/matcha-zh/sherpa-onnx-tts.worker.js', window.location.origin);
+    if (!matchaZhClient && !window.confirm('首次加载中文 AI 配音模型约需下载160MB，耗时取决于网络和手机性能。模型只在本机浏览器运行。是否继续？')) return;
+    aiVoiceGenerationInProgress = true;
+    button.disabled = true;
+    try {
+      if (!matchaZhClient) {
+        status.textContent = '正在检查同源模型资源……';
+        const response = await fetch(workerUrl, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('中文 AI 模型文件尚未部署到当前站点。请先完成模型资源托管；你仍可使用手机录音或上传配音。');
+        matchaZhClient = createSherpaMatchaZhClient({ workerUrl, onProgress: progress => {
+          if (progress.stage === 'loading') status.textContent = '正在本机加载中文模型：' + (progress.message || '请稍候……');
+          else if (progress.stage === 'ready') status.textContent = '中文模型已就绪，正在生成配音……';
+          else if (progress.stage === 'generating') status.textContent = progress.progress === null ? '正在生成中文配音……' : '正在生成中文配音：' + Math.round(progress.progress * 100) + '%';
+        } });
+        await matchaZhClient.ready;
+      }
+      status.textContent = '正在生成中文配音，请不要关闭工作台……';
+      const file = await matchaZhClient.generate(narration, { speed: Number($('xzw-ai-voice-speed').value) || 1 });
+      if (!file.size || file.size > 40 * 1024 * 1024) throw new Error('生成的配音文件为空或超过40MB，请缩短配音稿后重试。');
+      pendingVoiceFile = file;
+      $('xzw-voice').value = '';
+      resetVoicePreview();
+      voicePreviewUrl = URL.createObjectURL(file);
+      const preview = $('xzw-record-preview');
+      preview.src = voicePreviewUrl;
+      preview.hidden = false;
+      invalidateProductionPreview();
+      status.textContent = '中文 AI 配音已生成并暂存在本机。请试听确认；点击“自动编排商家视频”即可加入配音轨。当前模型为单音色实验版。';
+      $('xzw-record-status').textContent = 'AI 配音已生成；也可以继续录音或重新生成。';
+    } catch (error) {
+      status.textContent = '中文 AI 配音暂不可用：' + (error?.message || '未知错误') + '。你仍可使用手机录音或上传已有配音。';
+      if (matchaZhClient && /failed|timed out|closed|crashed/i.test(error?.message || '')) { matchaZhClient.dispose(); matchaZhClient = null; }
+    } finally { aiVoiceGenerationInProgress = false; button.disabled = false; }
+  });
+
+  $('xzw-record-start').addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      $('xzw-record-status').textContent = '当前浏览器不支持网页录音。请使用手机系统录音后，通过上方“配音文件”上传。';
+      return;
+    }
+    if (!window.isSecureContext) {
+      $('xzw-record-status').textContent = '浏览器未处于安全连接，无法申请麦克风。请通过 HTTPS 页面打开小智视频。';
+      return;
+    }
+    $('xzw-record-start').disabled = true;
+    $('xzw-record-status').textContent = '正在申请麦克风权限……';
+    const requestToken = ++voiceRequestToken;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      // The user may close the workflow while the browser permission prompt is open.
+      // Never start a recorder for a hidden/stale session; release the granted stream.
+      if (requestToken !== voiceRequestToken || !modal.classList.contains('open')) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      voiceStream = stream;
+      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'];
+      const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported?.(type));
+      voiceRecorder = mimeType ? new MediaRecorder(voiceStream, { mimeType }) : new MediaRecorder(voiceStream);
+      voiceChunks = [];
+      discardVoiceRecording = false;
+      voiceRecorder.ondataavailable = event => {
+        if (event.data?.size) voiceChunks.push(event.data);
+        const total = voiceChunks.reduce((sum, chunk) => sum + chunk.size, 0);
+        if (total > 40 * 1024 * 1024 && voiceRecorder?.state === 'recording') {
+          $('xzw-record-status').textContent = '录音超过40MB，已自动停止。请缩短旁白后重新录制。';
+          voiceRecorder.stop();
+        }
+      };
+      voiceRecorder.onerror = () => {
+        stopVoiceRecordingTimer();
+        stopVoiceTracks();
+        // Prevent a later onstop event from treating a failed partial recording as valid audio.
+        if (voiceRecorder) voiceRecorder.onstop = null;
+        voiceRecorder = null;
+        voiceChunks = [];
+        $('xzw-record-start').disabled = false;
+        $('xzw-record-stop').disabled = true;
+        $('xzw-record-status').textContent = '录音发生错误。请检查麦克风权限，或改用手机系统录音上传。';
+      };
+      voiceRecorder.onstop = () => {
+        stopVoiceRecordingTimer();
+        stopVoiceTracks();
+        $('xzw-record-start').disabled = false;
+        $('xzw-record-stop').disabled = true;
+        const blob = new Blob(voiceChunks, { type: voiceRecorder?.mimeType || 'audio/webm' });
+        voiceRecorder = null;
+        voiceChunks = [];
+        if (discardVoiceRecording) {
+          discardVoiceRecording = false;
+          resetVoicePreview();
+          return;
+        }
+        if (!blob.size || blob.size > 40 * 1024 * 1024) {
+          $('xzw-record-status').textContent = '录音为空或超过40MB，请重新录制。';
+          return;
+        }
+        const extension = blob.type.includes('mp4') ? 'm4a' : 'webm';
+        pendingVoiceFile = new File([blob], '小智手机录音.' + extension, { type: blob.type });
+        $('xzw-voice').value = '';
+        resetVoicePreview();
+        voicePreviewUrl = URL.createObjectURL(blob);
+        const preview = $('xzw-record-preview');
+        preview.src = voicePreviewUrl;
+        preview.hidden = false;
+        $('xzw-record-status').textContent = '录音已保存到本次工作台，可先试听；自动编排时会加入配音轨。';
+        invalidateProductionPreview();
+      };
+      voiceRecorder.start(1000);
+      voiceRecordingStartedAt = Date.now();
+      const updateVoiceRecordingStatus = () => {
+        $('xzw-record-status').textContent = '正在录音 ' + formatVoiceRecordingTime(Date.now() - voiceRecordingStartedAt) + '……请自然朗读配音稿；录音大小上限40MB。';
+      };
+      updateVoiceRecordingStatus();
+      voiceRecordingTimer = setInterval(updateVoiceRecordingStatus, 500);
+      $('xzw-record-stop').disabled = false;
+    } catch (error) {
+      // A rejected permission prompt after closing the modal must not update stale UI.
+      if (requestToken !== voiceRequestToken) return;
+      stopVoiceRecordingTimer();
+      stopVoiceTracks();
+      voiceRecorder = null;
+      $('xzw-record-start').disabled = false;
+      $('xzw-record-stop').disabled = true;
+      $('xzw-record-status').textContent = '无法开启麦克风：' + (error?.name === 'NotAllowedError' ? '请在浏览器设置中允许麦克风权限。' : (error?.message || '未知错误')) + '。也可以用手机系统录音后上传。';
+    }
+  });
+  $('xzw-record-stop').addEventListener('click', () => {
+    if (voiceRecorder?.state === 'recording') {
+      $('xzw-record-status').textContent = '正在整理录音……';
+      voiceRecorder.stop();
+    }
+  });
   const ttsChannel = typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('xiaozhi-tts-audio-v1') : null;
   if (ttsChannel) {
@@ -493,6 +690,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         '<span>' + escapeHtml(item.caption) + '</span><br><small>拍摄建议：' + escapeHtml(item.tip) + '</small></div>').join('');
   };
   $('xzw-industry').addEventListener('change', () => {
+    activeAiShotPlan = null;
+    activeAiCta = '';
     // Shot-role indexes belong to the previous industry's template. Rebuild
     // the mapping instead of silently keeping an old index with a new meaning.
     syncMediaRolesFromDOM();
@@ -511,7 +710,35 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   } catch (e) {}
   renderTemplateGuide();
   $('xzw-save-profile').addEventListener('click', saveProfile);
+  $('xzw-apply-ai-script').addEventListener('click', () => {
+    try {
+      const raw = $('xzw-ai-script-json').value.trim();
+      if (!raw) throw new Error('请先粘贴 AI 脚本 JSON。');
+      const adapted = adaptMerchantAiScript(JSON.parse(raw));
+      activeAiShotPlan = adapted.shotPlan;
+      activeAiCta = adapted.cta;
+      mediaRoleByFile.clear();
+      renderMediaMapping();
+      $('xzw-narration').value = adapted.narration;
+      $('xzw-captions').value = adapted.captions.join('\n');
+      $('xzw-cta').value = adapted.cta;
+      captionsManuallyEdited = false;
+      invalidateProductionPreview();
+      setStatus('AI 脚本已应用：' + adapted.shotPlan.length + ' 个镜头，计划时长约 ' + adapted.totalPlannedSeconds + ' 秒。请检查镜头与素材匹配、字幕和事实信息，再生成视频。');
+    } catch (error) {
+      setStatus('AI 脚本未应用：' + (error?.message || 'JSON 格式或字段不正确'));
+    }
+  });
+  $('xzw-clear-ai-script').addEventListener('click', () => {
+    activeAiShotPlan = null;
+    activeAiCta = '';
+    mediaRoleByFile.clear();
+    renderMediaMapping();
+    invalidateProductionPreview();
+    setStatus('已退出 AI 脚本，恢复当前行业模板。请重新生成宣传文案。');
+  });
   $('xzw-make-script').addEventListener('click', () => {
+    if (activeAiShotPlan) { activeAiShotPlan = null; activeAiCta = ''; mediaRoleByFile.clear(); renderMediaMapping(); }
     const profile = readProfile();
     const shotCount = Math.max(1, orderedMediaFiles.length || 6);
     $('xzw-narration').value = makeScript(profile).join('\n');
@@ -532,10 +759,24 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     }
   });
   const closeWorkflow = () => {
+    // Closing also cancels any unresolved microphone permission request.
+    voiceRequestToken += 1;
+    $('xzw-record-start').disabled = false;
     // Closing the workflow means the merchant has left this production attempt.
     // Invalidate any async imports so they cannot finish into a hidden, stale session.
     invalidateProductionPreview();
     closeMediaPreview();
+    if (voiceRecorder?.state === 'recording') {
+      discardVoiceRecording = true;
+      voiceRecorder.stop();
+    } else {
+      stopVoiceRecordingTimer();
+      stopVoiceTracks();
+    }
+    resetVoicePreview();
+    if (matchaZhClient) { matchaZhClient.dispose(); matchaZhClient = null; }
+    aiVoiceGenerationInProgress = false;
+    $('xzw-ai-voice').disabled = false;
     modal.classList.remove('open');
   };
   launcher.addEventListener('click', () => modal.classList.add('open'));
@@ -696,7 +937,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
   }
 
   function makeCaptions(profile, shotCount) {
-    const plans = getMerchantShotPlan(profile.industry, shotCount);
+    const plans = activeAiShotPlan || getMerchantShotPlan(profile.industry, shotCount);
     const byShot = new Map();
     Array.from($('xzw-requirements').querySelectorAll('.xzw-requirement')).forEach(card => {
       const text = card.querySelector('.xzw-requirement-text')?.value.trim();
@@ -816,7 +1057,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     }
     const script = $('xzw-narration').value.trim().split(/[。！？!?；;\n]+/).map(s=>s.trim()).filter(Boolean);
     const customCaptions = $('xzw-captions').value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean);
-    const shotPlan = getMerchantShotPlan(profile.industry, files.length);
+    const shotPlan = roleOptions();
     const mediaAssignments = getMediaAssignments();
     const orderedAssignments = orderMerchantMediaAssignments(mediaAssignments);
     const captions = customCaptions.length ? customCaptions : shotPlan.map(item => item.caption);
@@ -855,6 +1096,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       videoVolume: readVolumePercent('xzw-video-volume', 0.12)
     });
     const generationVersion = productionGeneration;
+    const generationRun = {};
+    activeProductionRun = generationRun;
     const assertGenerationCurrent = () => {
       if (generationVersion !== productionGeneration) {
         throw new Error('制作过程中商家资料或素材发生变化，已停止旧任务。请重新确认后生成。');
@@ -892,7 +1135,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         // duration. The workflow has its own sequential shot schedule, so restore the
         // requested cursor before applying the shorter shot duration.
         clip.startTime = cursor;
-        const shotDuration = getMerchantShotDuration({ plannedDuration: perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
+        const shotDuration = getMerchantShotDuration({ plannedDuration: Number(assignedShot?.durationSeconds) || perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
         if (!shotDuration) throw new Error('视频“' + file.name + '”的有效时长无法识别，请换一个正常的视频文件');
         clip.duration = shotDuration;
         clip.trimEnd = (clip.trimStart || 0) + shotDuration;
@@ -954,7 +1197,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       // visual/music outro and should not create a false missing-voice warning.
       const narrationDuration = cursor;
       // Optional branded end card: use only details the merchant supplied.
-      const outroText = $('xzw-branded-outro').checked ? buildMerchantOutroText(profile) : null;
+      if (activeAiCta && !$('xzw-cta').value.trim()) $('xzw-cta').value = activeAiCta;
+    const outroText = $('xzw-branded-outro').checked ? buildMerchantOutroText(profile) : null;
       if (outroText && textTrack) {
         const outroDuration = 2.8;
         const outro = composition.addClip({
@@ -1035,17 +1279,22 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         (requirementCards.length ? '<p class="xzw-note">本次检查了 '+requirementCards.length+' 条商家要求。请预览视频，检查字幕是否完整清晰。</p>' : '');
     } catch (error) {
       console.error('[小智商家短视频]', error);
-      // Treat automatic arrangement as one operation: do not leave a partial
-      // timeline that could be mistaken for a finished merchant video.
-      if (releaseMediaUrls) releaseMediaUrls();
-      composition.clear();
-      onCompositionChanged();
-      canvasPreview.setCurrentTime(0);
-      $('xzw-shots').innerHTML = '';
-      setStatus(getMerchantWorkflowErrorMessage(error));
+      // A failed or cancelled run may clean up only the timeline it still owns.
+      // This prevents a late async import from erasing a newer production attempt.
+      if (activeProductionRun === generationRun) {
+        if (releaseMediaUrls) releaseMediaUrls();
+        composition.clear();
+        onCompositionChanged();
+        canvasPreview.setCurrentTime(0);
+        $('xzw-shots').innerHTML = '';
+        setStatus(getMerchantWorkflowErrorMessage(error));
+      }
     } finally {
-      productionPreviewReady = false;
-      $('xzw-generate').disabled = false;
+      if (activeProductionRun === generationRun) {
+        activeProductionRun = null;
+        productionPreviewReady = false;
+        $('xzw-generate').disabled = false;
+      }
     }
   });
 

@@ -4,7 +4,7 @@
  */
 export function getExportErrorMessage(error) {
   const raw = String(error?.message || (typeof error === 'string' ? error : '导出处理失败'));
-  if (/out of memory|memory access out of bounds|allocation failed|array buffer allocation|cannot enlarge memory|not enough memory/i.test(raw)) {
+  if (/out of memory|memory access out of bounds|allocation failed|array buffer allocation|cannot enlarge memory|not enough memory|maximum memory size|memory growth|cannot allocate memory|invalid array length|allocation size overflow|buffer allocation failed/i.test(raw)) {
     return '手机可用内存不足，视频没有导出。请关闭其他应用后重试；素材控制在4–6个以内，单段视频尽量短，并选择“手机稳定优先”。';
   }
   if (/failed to fetch|fetch failed|networkerror|network request failed|err_internet_disconnected|err_network_changed|网络连接失败|网络不可用/i.test(raw)) {

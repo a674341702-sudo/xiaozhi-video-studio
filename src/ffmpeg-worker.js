@@ -1,3 +1,5 @@
+import { downloadBlob } from './download-blob.js';
+export { downloadBlob } from './download-blob.js';
 import { createAudioMasterBus } from './audio-master-bus.js';
 /**
  * High-Quality Offline FFmpeg Composition Exporter
@@ -10,23 +12,39 @@ import { evaluateKeyframes } from './keyframes.js';
 import { appendBoundedExportLog } from './export-log-buffer.js';
 import { captureCanvasBlob } from './abortable-canvas-blob.js';
 import { waitForSharedTask } from './wait-for-shared-task.js';
+import { createAbortableSerialTaskQueue } from './abortable-serial-task-queue.js';
 import { getExportableVideoClips } from './export-video-clips.js';
 import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
 import { cleanupFFmpegFiles } from './ffmpeg-file-cleanup.js';
+import { invalidateFFmpegInstance } from './ffmpeg-instance-recovery.js';
+import { loadFFmpegCoreWithTemporaryWasmUrl } from './ffmpeg-core-loader.js';
 import { trackExportFile } from './export-file-tracker.js';
-import { assertFrameMemoryBudget } from './export-frame-budget.js';
+import { assertFrameMemoryBudget, assertMp4OutputPeakMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
-import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
+import { getAudioRenderMemoryEstimate, getAudioExportPeakMemoryEstimate } from './audio-render-memory.js';
+import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget, getDecodedAudioMemoryBudget } from './audio-decode-memory.js';
+import { runAbortableVideoSeekBatch } from './video-seek-batch.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
 let ffmpegLoadPromise = null;
+const enqueueFFmpegExport = createAbortableSerialTaskQueue();
 
 /** Preserve cancellation semantics across nested audio/export error handlers. */
 export function rethrowExportAbort(error) {
   if (error?.name === 'AbortError') throw error;
+}
+
+function reportFFmpegProgress(onProgress, ...args) {
+  if (typeof onProgress !== 'function') return;
+  try {
+    onProgress(...args);
+  } catch (error) {
+    // UI progress reporting must never invalidate a healthy FFmpeg instance.
+    console.warn('FFmpeg progress callback failed:', error);
+  }
 }
 
 const CORE_FILES = ['ffmpeg-core.js', 'ffmpeg-core.wasm'];
@@ -44,81 +62,67 @@ export async function loadFFmpeg(onProgress, abortSignal) {
   if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
   if (ffmpegLoaded && ffmpeg) return ffmpeg;
 
-  // Reuse the editor's background preload instead of creating a second WASM worker.
-  if (ffmpegLoadPromise) {
-    const instance = await waitForSharedTask(ffmpegLoadPromise, abortSignal);
-    if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-    if (onProgress) onProgress(100);
-    return instance;
+  // The shared WASM initialization must outlive any one caller. Each caller
+  // can cancel its own wait without terminating the worker for other waiters.
+  if (!ffmpegLoadPromise) {
+    reportFFmpegProgress(onProgress, 0);
+    const pending = loadFFmpegInternal();
+    ffmpegLoadPromise = pending;
+    // Clear the shared slot only when initialization itself settles, not when
+    // an individual caller stops waiting for it.
+    pending.then(
+      () => { if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null; },
+      () => { if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null; }
+    );
   }
 
-  const pending = loadFFmpegInternal(onProgress, abortSignal);
-  ffmpegLoadPromise = pending;
-  try {
-    return await pending;
-  } finally {
-    if (ffmpegLoadPromise === pending) ffmpegLoadPromise = null;
-  }
+  const instance = await waitForSharedTask(ffmpegLoadPromise, abortSignal);
+  if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+  reportFFmpegProgress(onProgress, 100);
+  return instance;
 }
 
-async function loadFFmpegInternal(onProgress, abortSignal) {
-  if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+async function loadFFmpegInternal() {
   if (ffmpegLoaded && ffmpeg) return ffmpeg;
 
   const instance = new FFmpeg();
   ffmpeg = instance;
   ffmpegLoaded = false;
 
-  const terminateOnAbort = () => {
+  try {
+    // Keep listener registration and progress reporting inside the cleanup boundary:
+    // either can throw in an embedded browser or from a caller-provided callback.
+    instance.on('log', ({ message }) => {
+      console.log('[ffmpeg]', message);
+    });
+
+    try {
+      const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
+      await loadFFmpegCoreWithTemporaryWasmUrl({
+        instance,
+        coreURL,
+        createWasmUrl: () => toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm'),
+        revokeObjectURL: url => URL.revokeObjectURL(url),
+      });
+      if (ffmpeg !== instance) {
+        throw new Error('FFmpeg instance was replaced during initialization.');
+      }
+      ffmpegLoaded = true;
+      return instance;
+    } catch (err) {
+      console.error('本地 FFmpeg 核心文件加载失败；已禁用境外 CDN 备用下载。', err);
+      throw new Error('本地视频导出组件加载失败。请刷新页面后重试；如果仍失败，请联系小智检查站点资源部署。');
+    }
+  } catch (err) {
+    // Always retire this initialization's worker, even if another instance
+    // replaced it while an asynchronous core load was still settling.
     try { instance.terminate(); } catch (_) {}
     if (ffmpeg === instance) {
       ffmpeg = null;
       ffmpegLoaded = false;
     }
-  };
-  const checkAborted = () => {
-    if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-  };
-  abortSignal?.addEventListener('abort', terminateOnAbort, { once: true });
-
-  instance.on('log', ({ message }) => {
-    console.log('[ffmpeg]', message);
-  });
-
-  if (onProgress) onProgress(0);
-
-  try {
-    try {
-      const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
-      const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
-      checkAborted();
-      await instance.load({ coreURL, wasmURL });
-      checkAborted();
-      ffmpegLoaded = true;
-      if (onProgress) onProgress(100);
-      return instance;
-    } catch (err) {
-      if (abortSignal?.aborted || err?.name === 'AbortError') {
-        terminateOnAbort();
-        throw new DOMException('Export aborted', 'AbortError');
-      }
-      console.error('本地 FFmpeg 核心文件加载失败；已禁用境外 CDN 备用下载。', err);
-      throw new Error('本地视频导出组件加载失败。请刷新页面后重试；如果仍失败，请联系小智检查站点资源部署。');
-    }
-  } catch (err) {
-    if (abortSignal?.aborted || err?.name === 'AbortError') {
-      terminateOnAbort();
-      throw new DOMException('Export aborted', 'AbortError');
-    }
-    if (ffmpeg === instance) {
-      try { instance.terminate(); } catch (_) {}
-      ffmpeg = null;
-      ffmpegLoaded = false;
-    }
     const msg = err?.message || String(err) || 'Unknown error';
     throw new Error(`FFmpeg load failed: ${msg}`);
-  } finally {
-    abortSignal?.removeEventListener('abort', terminateOnAbort);
   }
 }
 
@@ -127,10 +131,18 @@ export function isFFmpegLoaded() {
 }
 
 async function cleanupFiles(fileList, instance = ffmpeg) {
-  await cleanupFFmpegFiles(instance, fileList);
+  const failedFiles = await cleanupFFmpegFiles(instance, fileList);
+  if (failedFiles.length > 0) {
+    // A failed virtual-filesystem deletion may retain WASM memory. Retire only
+    // the worker that owned these files so the next export starts clean.
+    invalidateFFmpegInstance(instance, () => ffmpeg === instance, () => {
+      ffmpeg = null;
+      ffmpegLoaded = false;
+    });
+  }
 }
 
-function readFileAsArrayBuffer(file, abortSignal) {
+export function readFileAsArrayBuffer(file, abortSignal) {
   return new Promise((resolve, reject) => {
     if (abortSignal?.aborted) {
       reject(new DOMException('Export aborted', 'AbortError'));
@@ -147,7 +159,12 @@ function readFileAsArrayBuffer(file, abortSignal) {
     reader.onerror = () => { cleanup(); reject(reader.error); };
     reader.onabort = () => { cleanup(); reject(new DOMException('Export aborted', 'AbortError')); };
     abortSignal?.addEventListener('abort', onAbort, { once: true });
-    reader.readAsArrayBuffer(file);
+    try {
+      reader.readAsArrayBuffer(file);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
@@ -194,7 +211,7 @@ export function getAudioClipPlaybackRange(clip, decodedDuration, compositionDura
 /**
  * Renders a mixed AudioBuffer for all audio/video clips in the composition.
  */
-async function renderMixedAudio(composition, onProgress, abortSignal) {
+async function renderMixedAudio(composition, onProgress, abortSignal, maxDecodedAudioBytes) {
   const sampleRate = 48000;
   const duration = composition.duration;
   const channels = 2;
@@ -219,17 +236,21 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
   const masterBus = createAudioMasterBus(offlineCtx);
 
   let decodedCount = 0;
+  let decodedAudioBytes = 0;
   const audioNodes = [];
   try {
   for (let i = 0; i < audioClips.length; i++) {
     if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
     const clip = audioClips[i];
+    let arrayBuffer = null;
     try {
-      let arrayBuffer = null;
       if (clip.file) {
         arrayBuffer = await readFileAsArrayBuffer(clip.file, abortSignal);
       } else if (clip.src) {
         const res = await fetch(clip.src, { signal: abortSignal });
+        if (!res.ok) {
+          throw new Error(`音频资源读取失败（HTTP ${res.status}）。请检查素材文件或重新导入。`);
+        }
         arrayBuffer = await res.arrayBuffer();
       }
 
@@ -241,6 +262,11 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
 
       const playback = getAudioClipPlaybackRange(clip, decoded.duration, duration);
       if (!playback) continue;
+
+      // Decoded source AudioBuffers remain resident until OfflineAudioContext finishes.
+      // Count only clips that will actually be connected to the mix.
+      const decodedBytes = getDecodedAudioMemoryBytes(decoded);
+      decodedAudioBytes = assertDecodedAudioMemoryBudget(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes);
 
       const source = offlineCtx.createBufferSource();
       source.buffer = decoded;
@@ -274,11 +300,14 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
       source.start(playback.start, playback.offset, playback.duration);
 
       decodedCount++;
-      if (onProgress) onProgress(Math.round(((i + 1) / audioClips.length) * 100));
+      reportFFmpegProgress(onProgress, Math.round(((i + 1) / audioClips.length) * 100));
     } catch (err) {
       rethrowExportAbort(err);
       const label = clip.name || '未命名音频';
       throw new Error(`音频“${label}”读取或解码失败：${err?.message || '格式不受支持'}。请尝试转换为 MP3 或 WAV 后重新导入。`);
+    } finally {
+      // Drop the original file bytes even when decoding or cancellation fails.
+      arrayBuffer = null;
     }
   }
 
@@ -388,11 +417,42 @@ function seekVideoToOffset(video, offset, abortSignal) {
     }
     let handled = false;
     let timer = null;
+    let frameCallbackId = null;
+    let frameCallbackKind = null;
+    let videoFrameFallbackTimer = null;
+    const scheduleNextPaint = callback => {
+      if (typeof requestAnimationFrame === 'function') {
+        return { kind: 'animation', id: requestAnimationFrame(callback) };
+      }
+      // Older embedded WebViews may not expose requestAnimationFrame.
+      return { kind: 'timeout', id: setTimeout(callback, 16) };
+    };
     const cleanup = (error = null) => {
       if (handled) return;
       handled = true;
       clearTimeout(timer);
+      if (videoFrameFallbackTimer !== null) {
+        clearTimeout(videoFrameFallbackTimer);
+        videoFrameFallbackTimer = null;
+      }
+      // Abort may happen after seeked but before the decoded frame/paint callback.
+      // Cancel that pending callback too, rather than retaining a stale export closure.
+      if (frameCallbackId !== null) {
+        try {
+          if (frameCallbackKind === 'video' && typeof video.cancelVideoFrameCallback === 'function') {
+            video.cancelVideoFrameCallback(frameCallbackId);
+          } else if (frameCallbackKind === 'animation') {
+            cancelAnimationFrame(frameCallbackId);
+          } else if (frameCallbackKind === 'timeout') {
+            clearTimeout(frameCallbackId);
+          }
+        } catch (_) {}
+        frameCallbackId = null;
+        frameCallbackKind = null;
+      }
       video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('loadeddata', onDataReady);
+      video.removeEventListener('canplay', onDataReady);
       video.removeEventListener('error', onError);
       abortSignal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
@@ -400,20 +460,82 @@ function seekVideoToOffset(video, offset, abortSignal) {
     };
     const onError = () => cleanup(new Error('视频定位失败，请检查视频文件是否损坏或格式是否受支持。'));
     const onAbort = () => cleanup(new DOMException('Export aborted', 'AbortError'));
+    const onDataReady = () => {
+      // Setting currentTime to its existing value may not emit "seeked".
+      // A decoded-data event must therefore also be able to finish the wait.
+      if (Math.abs(video.currentTime - safeOffset) <= 0.01 && video.readyState >= 2) {
+        onSeeked();
+      }
+    };
     const onSeeked = () => {
+      // loadeddata and canplay may both fire for the same seek. Schedule only
+      // one completion callback so duplicate events cannot retain extra closures.
+      if (handled || frameCallbackId !== null) return;
       // Wait for a decoded frame where supported, otherwise wait one paint.
+      // Some embedded/mobile browsers expose the API but fail to schedule it;
+      // fall back to animation-frame instead of leaving the seek until timeout.
       if (typeof video.requestVideoFrameCallback === 'function') {
-        video.requestVideoFrameCallback(() => cleanup());
-      } else {
-        requestAnimationFrame(() => cleanup());
+        try {
+          frameCallbackKind = 'video';
+          frameCallbackId = video.requestVideoFrameCallback(() => {
+            if (videoFrameFallbackTimer !== null) {
+              clearTimeout(videoFrameFallbackTimer);
+              videoFrameFallbackTimer = null;
+            }
+            frameCallbackId = null;
+            frameCallbackKind = null;
+            cleanup();
+          });
+          // Some embedded browsers expose requestVideoFrameCallback but never
+          // invoke it after seeking. Fall back to the next paint quickly rather
+          // than forcing a full three-second timeout for every exported frame.
+          videoFrameFallbackTimer = setTimeout(() => {
+            if (handled || frameCallbackKind !== 'video') return;
+            try { video.cancelVideoFrameCallback?.(frameCallbackId); } catch (_) {}
+            frameCallbackId = null;
+            frameCallbackKind = null;
+            try {
+              const fallback = scheduleNextPaint(() => {
+                frameCallbackId = null;
+                frameCallbackKind = null;
+                cleanup();
+              });
+              frameCallbackKind = fallback.kind;
+              frameCallbackId = fallback.id;
+            } catch (error) {
+              cleanup(error);
+            }
+          }, 250);
+          return;
+        } catch (_) {
+          frameCallbackKind = null;
+          frameCallbackId = null;
+        }
+      }
+      try {
+        const fallback = scheduleNextPaint(() => {
+          frameCallbackId = null;
+          frameCallbackKind = null;
+          cleanup();
+        });
+        frameCallbackKind = fallback.kind;
+        frameCallbackId = fallback.id;
+      } catch (error) {
+        cleanup(error);
       }
     };
     video.addEventListener('seeked', onSeeked, { once: true });
+    video.addEventListener('loadeddata', onDataReady);
+    video.addEventListener('canplay', onDataReady);
     video.addEventListener('error', onError, { once: true });
     abortSignal?.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(() => cleanup(new Error('等待视频画面定位超时，请尝试更短或更兼容的 MP4 素材。')), 3000);
     try {
-      video.currentTime = safeOffset;
+      // Avoid assigning the same timestamp while metadata is ready but the
+      // first decoded frame is not: some browsers then never emit "seeked".
+      if (!(Math.abs(video.currentTime - safeOffset) <= 0.01 && video.readyState < 2)) {
+        video.currentTime = safeOffset;
+      }
     } catch (error) {
       cleanup(error);
     }
@@ -473,7 +595,7 @@ export function validateCompositionMedia(composition) {
 /**
  * High quality offline frame export with audio mixing and FFmpeg MP4 encoding.
  */
-export async function exportComposition(composition, canvasPreview, onProgress, abortSignal, options = {}) {
+async function exportCompositionInternal(composition, canvasPreview, onProgress, abortSignal, options = {}) {
   const duration = composition?.duration;
   if (!Number.isFinite(duration) || duration <= 0) {
     throw new Error('时间线总时长无效或为空，请检查素材时长后重试。');
@@ -512,7 +634,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     throw new Error('当前导出分辨率过高，手机端建议使用720p左右画幅后重试。');
   }
 
-  if (onProgress) onProgress(0, 'Loading FFmpeg');
+  reportFFmpegProgress(onProgress, 0, 'Loading FFmpeg');
 
   if (!ffmpegLoaded || !ffmpeg) {
     await loadFFmpeg(undefined, abortSignal);
@@ -526,7 +648,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
   let offscreenCanvas = null;
 
   try {
-    if (onProgress) onProgress(5, 'Rendering mixed audio');
+    reportFFmpegProgress(onProgress, 5, 'Rendering mixed audio');
 
     // OfflineAudioContext allocates a float32 stereo output before WAV conversion.
     // Reject a risky audio render before that large allocation happens on phones.
@@ -538,16 +660,20 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       if ((clip.volume ?? 1) <= 0 && !hasAudibleEnvelope) return false;
       return Boolean(clip.file || clip.src);
     });
+    let decodedAudioMemoryBudget = 0;
     if (mayRenderAudio) {
-      const estimatedAudioBytes = getAudioRenderMemoryEstimate(duration);
-      assertFrameMemoryBudget(0, estimatedAudioBytes, maxFrameBytes);
+      const estimatedAudioPeakBytes = getAudioExportPeakMemoryEstimate(duration);
+      assertFrameMemoryBudget(0, estimatedAudioPeakBytes, maxFrameBytes);
+      // Reserve the full render + WAV handoff peak before retaining decoded
+      // source buffers, so later conversion copies cannot exceed this budget.
+      decodedAudioMemoryBudget = getDecodedAudioMemoryBudget(maxFrameBytes, estimatedAudioPeakBytes);
     }
 
     let audioBuffer = null;
     try {
       audioBuffer = await renderMixedAudio(composition, (pct) => {
-        if (onProgress) onProgress(5 + Math.round(pct * 0.15), 'Rendering mixed audio');
-      }, abortSignal);
+        reportFFmpegProgress(onProgress, 5 + Math.round(pct * 0.15), 'Rendering mixed audio');
+      }, abortSignal, decodedAudioMemoryBudget);
     } catch (audioErr) {
       // Cancellation is a control-flow outcome, not an audio failure.
       rethrowExportAbort(audioErr);
@@ -558,27 +684,36 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
     checkAborted();
     const hasAudio = Boolean(audioBuffer && audioBuffer.length > 0 && audioBuffer.duration > 0.05);
+    // Tiny/empty renders are not written to FFmpeg; release their buffer now.
+    if (!hasAudio) audioBuffer = null;
 
     // Encode mixed audio now, then release its large AudioBuffer before the
     // JPEG frame sequence accumulates in FFmpeg's virtual filesystem.
     if (hasAudio) {
-      // Reject an oversized WAV before allocating its full ArrayBuffer/Blob.
-      const expectedWavBytes = getAudioWavByteLength(audioBuffer);
-      assertFrameMemoryBudget(0, expectedWavBytes, maxFrameBytes);
-      let wavBlob = await audioBufferToWav(audioBuffer, abortSignal);
-      let wavData = await fetchFile(wavBlob);
-      if (wavData.byteLength !== expectedWavBytes) {
-        throw new Error('音频转换结果尺寸异常，已停止导出以保护手机内存。');
+      let wavBlob = null;
+      let wavData = null;
+      try {
+        // Reject an oversized WAV before allocating its full ArrayBuffer/Blob.
+        const expectedWavBytes = getAudioWavByteLength(audioBuffer);
+        assertFrameMemoryBudget(0, expectedWavBytes, maxFrameBytes);
+        wavBlob = await audioBufferToWav(audioBuffer, abortSignal);
+        wavData = await fetchFile(wavBlob);
+        if (wavData.byteLength !== expectedWavBytes) {
+          throw new Error('音频转换结果尺寸异常，已停止导出以保护手机内存。');
+        }
+        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
+        trackExportFile(inputFiles, 'audio.wav');
+        await exportFFmpeg.writeFile('audio.wav', wavData);
+      } finally {
+        // Release every large JS-side audio representation on success, error,
+        // or cancellation before video frames begin accumulating.
+        wavData = null;
+        wavBlob = null;
+        audioBuffer = null;
       }
-      totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
-      trackExportFile(inputFiles, 'audio.wav');
-      await ffmpeg.writeFile('audio.wav', wavData);
-      wavData = null;
-      wavBlob = null;
-      audioBuffer = null;
     }
 
-    if (onProgress) onProgress(20, 'Rendering video frames');
+    reportFFmpegProgress(onProgress, 20, 'Rendering video frames');
 
     offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = width;
@@ -600,16 +735,14 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       checkAborted();
       const time = f * frameDuration;
 
-      const seekPromises = [];
+      const seekTasks = [];
       for (const vClip of videoClips) {
         if (time >= vClip.startTime && time < vClip.startTime + vClip.duration) {
           const offset = time - vClip.startTime + vClip.trimStart;
-          seekPromises.push(seekVideoToOffset(vClip.element, offset, abortSignal));
+          seekTasks.push(signal => seekVideoToOffset(vClip.element, offset, signal));
         }
       }
-      if (seekPromises.length > 0) {
-        await Promise.all(seekPromises);
-      }
+      await runAbortableVideoSeekBatch(seekTasks, abortSignal);
 
       canvasPreview.renderOffline(offCtx, time, width, height);
 
@@ -623,14 +756,19 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
           throw new Error(`Failed to capture canvas frame ${f}`);
         }
 
-        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, frameBlob.size, maxFrameBytes);
+        const frameBytes = frameBlob.size;
+        // During fetchFile, the Blob and returned Uint8Array coexist. During
+        // writeFile, the Uint8Array and FFmpeg WASM filesystem copy coexist.
+        // Reserve both copies against previously retained audio/video inputs.
+        assertFrameMemoryBudget(totalFrameBytes, frameBytes * 2, maxFrameBytes);
         const frameName = `frame_${String(f).padStart(5, '0')}.jpg`;
         frameBuffer = await fetchFile(frameBlob);
-        // fetchFile materializes a second copy; release the Blob before writing
-        // into FFmpeg's WASM filesystem to reduce the mobile peak-memory spike.
+        // Release the Blob before FFmpeg allocates its virtual-filesystem copy.
         frameBlob = null;
         trackExportFile(inputFiles, frameName);
-        await ffmpeg.writeFile(frameName, frameBuffer);
+        await exportFFmpeg.writeFile(frameName, frameBuffer);
+        // Only the retained FFmpeg filesystem copy remains after the write.
+        totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, frameBytes, maxFrameBytes);
       } finally {
         // Drop JS references immediately, including on write/abort failures.
         frameBlob = null;
@@ -638,17 +776,17 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       }
 
       const progressPct = 20 + Math.round((f / totalFrames) * 60);
-      if (onProgress) onProgress(progressPct, 'Rendering video frames');
+      reportFFmpegProgress(onProgress, progressPct, 'Rendering video frames');
     }
 
-    if (onProgress) onProgress(82, 'Encoding video');
+    reportFFmpegProgress(onProgress, 82, 'Encoding video');
 
     const logMessages = [];
     const logCb = ({ message }) => {
       appendBoundedExportLog(logMessages, message);
       console.log('[ffmpeg]', message);
     };
-    ffmpeg.on('log', logCb);
+    exportFFmpeg.on('log', logCb);
 
     const args = [
       '-framerate', String(fps),
@@ -680,22 +818,33 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
     trackExportFile(inputFiles, 'export.mp4');
     let ret;
-    const encoder = ffmpeg;
+    const encoder = exportFFmpeg;
     const terminateEncoder = () => {
       // FFmpeg.wasm cannot interrupt an active exec command through AbortSignal.
-      // Terminating its worker is the supported hard-cancel path; a later export
-      // will lazily create and load a fresh instance.
-      try { encoder.terminate(); } catch (_) {}
-      if (ffmpeg === encoder) {
+      // Use the same identity-guarded retirement path as runtime failures so a
+      // late cancellation can never clear a newer worker instance.
+      invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
         ffmpeg = null;
         ffmpegLoaded = false;
-      }
+      });
     };
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     try {
       checkAborted();
-      ret = await encoder.exec(args);
-      checkAborted();
+      try {
+        ret = await encoder.exec(args);
+        checkAborted();
+      } catch (error) {
+        // A rejected worker command can leave the WASM instance unusable.
+        // Retire only this instance; never clear a newer replacement worker.
+        if (error?.name !== 'AbortError' && !abortSignal?.aborted) {
+          invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
+            ffmpeg = null;
+            ffmpegLoaded = false;
+          });
+        }
+        throw error;
+      }
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
       try { encoder.off('log', logCb); } catch (_) {}
@@ -706,7 +855,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       throw new Error(`FFmpeg encoding failed (exit code ${ret}):\n${errDetail}`);
     }
 
-    if (onProgress) onProgress(95, 'Finalizing export');
+    reportFFmpegProgress(onProgress, 95, 'Finalizing export');
 
     // Keep cancellation active while the encoded MP4 is copied out of the
     // FFmpeg virtual filesystem. A large file read can take noticeable time
@@ -715,8 +864,18 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     let mp4Data;
     try {
-      mp4Data = await encoder.readFile('export.mp4');
-      checkAborted();
+      try {
+        mp4Data = await encoder.readFile('export.mp4');
+        checkAborted();
+      } catch (error) {
+        if (error?.name !== 'AbortError' && !abortSignal?.aborted) {
+          invalidateFFmpegInstance(encoder, () => ffmpeg === encoder, () => {
+            ffmpeg = null;
+            ffmpegLoaded = false;
+          });
+        }
+        throw error;
+      }
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
     }
@@ -725,17 +884,41 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       throw new Error('FFmpeg failed to produce output MP4');
     }
     validateMp4Output(mp4Data);
+    // During handoff, the encoded MP4 remains in WASM memory while readFile
+    // returns JS bytes and Blob construction copies those bytes again.
+    assertMp4OutputPeakMemoryBudget(totalFrameBytes, mp4Data.byteLength, maxFrameBytes);
 
-    if (onProgress) onProgress(100, 'Export complete');
-    return { blob: createMp4Blob(mp4Data), ext: 'mp4' };
+    reportFFmpegProgress(onProgress, 100, 'Export complete');
+    const outputBlob = createMp4Blob(mp4Data);
+    // Blob owns the finished output; drop the JS readback view before cleanup.
+    mp4Data = null;
+    return { blob: outputBlob, ext: 'mp4' };
   } finally {
-    await cleanupFiles(inputFiles, exportFFmpeg);
-    if (offscreenCanvas) {
-      offscreenCanvas.width = 0;
-      offscreenCanvas.height = 0;
-      offscreenCanvas = null;
+    try {
+      await cleanupFiles(inputFiles, exportFFmpeg);
+    } finally {
+      // Canvas backing stores can be large on mobile. Release them even if
+      // virtual-filesystem cleanup unexpectedly fails.
+      if (offscreenCanvas) {
+        try { offscreenCanvas.width = 0; } catch (_) {}
+        try { offscreenCanvas.height = 0; } catch (_) {}
+        offscreenCanvas = null;
+      }
     }
   }
+}
+
+
+/**
+ * FFmpeg's virtual filesystem and worker are shared resources. Keep the entire
+ * export lifecycle (including load, render, exec, readback and cleanup) serial.
+ * A caller cancelled while queued exits without touching the active export.
+ */
+export function exportComposition(composition, canvasPreview, onProgress, abortSignal, options = {}) {
+  return enqueueFFmpegExport(
+    () => exportCompositionInternal(composition, canvasPreview, onProgress, abortSignal, options),
+    abortSignal
+  );
 }
 
 /** Create the output Blob directly from FFmpeg's byte view without an extra full-size slice copy. */
@@ -744,28 +927,4 @@ export function createMp4Blob(data) {
   return new Blob([data], { type: 'video/mp4' });
 }
 
-export function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-
-  try {
-    // Mobile browsers may take longer than desktop browsers to hand the
-    // object URL to the download manager. Keep the URL alive long enough
-    // for Android Chrome/WebView to begin reading the MP4.
-    a.click();
-  } catch (error) {
-    URL.revokeObjectURL(url);
-    a.remove();
-    throw error;
-  }
-
-  // Keep the URL available briefly so mobile users can tap the visible
-  // fallback link if the browser does not start the automatic download.
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-  return url;
-}
+// Keep the public export surface stable for the application orchestrator.

@@ -3,6 +3,7 @@
  * Supports copy (Ctrl+C), paste (Ctrl+V), duplicate (Ctrl+D), and delete (Del) for composition elements.
  */
 import { showToast, uid } from './utils.js';
+import { releaseDetachedMediaElements } from './history-media-cleanup.js';
 
 export class ClipboardManager {
   constructor(composition, getCurrentTime, onCompositionChanged, onMediaUrlRegistered) {
@@ -47,13 +48,26 @@ export class ClipboardManager {
     };
 
     const createdElement = this._recreateElement(newClipData);
-    if (createdElement && newClipData.src) {
-      this.onMediaUrlRegistered?.(newClipData.id, newClipData.src);
-    }
 
     this.comp.startBatch('paste clip');
-    const createdClip = this.comp.addClip(newClipData, { skipHistory: true });
-    this.comp.commitBatch();
+    let createdClip;
+    try {
+      createdClip = this.comp.addClip(newClipData, { skipHistory: true });
+      if (createdElement && createdClip.src) {
+        // Register URL ownership only after the clip exists in the composition.
+        this.onMediaUrlRegistered?.(createdClip.id, createdClip.src);
+      }
+      this.comp.commitBatch();
+    } catch (error) {
+      // Roll back any URL registration if a later paste step failed.
+      if (createdClip?.src) {
+        try { this.onMediaUrlRegistered?.(createdClip.id, null); } catch (_) {}
+      }
+      // A failed paste must not leave a detached decoder or a half-open history batch.
+      releaseDetachedMediaElements([newClipData], []);
+      this.comp.cancelBatch?.();
+      throw error;
+    }
 
     showToast(`Pasted "${createdClip.name}"`, 'success');
 

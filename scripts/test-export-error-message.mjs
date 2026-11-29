@@ -9,4 +9,7 @@ assert.match(getExportErrorMessage(new Error('FFmpeg load failed: Failed to fetc
 assert.match(getExportErrorMessage(new Error('NetworkError when attempting to fetch resource')), /切换稳定网络/);
 assert.equal(getExportErrorMessage(new Error('Unexpected worker error')), 'Unexpected worker error');
 assert.match(getExportErrorMessage('allocation failed'), /手机可用内存不足/);
+assert.match(getExportErrorMessage(new RangeError('WebAssembly.Memory.grow(): Maximum memory size exceeded')), /手机可用内存不足/);
+assert.match(getExportErrorMessage(new RangeError('Invalid array length')), /手机可用内存不足/);
+assert.match(getExportErrorMessage(new Error('Cannot allocate memory')), /手机可用内存不足/);
 console.log('视频导出错误提示测试通过');

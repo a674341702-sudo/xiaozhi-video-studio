@@ -1,10 +1,10 @@
-/**
+/** 
  * Optional desktop proxy generation for smoother editing of large source videos.
  * Phone browsers skip proxy transcoding to avoid a second large WASM memory workload.
  */
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
-import { isCurrentProxyGeneration } from './proxy-generation-guard.js';
+import { isCurrentProxyGeneration, getOrCreateProxyTask } from './proxy-generation-guard.js';
 import { cleanupProxyFFmpeg } from './proxy-ffmpeg-cleanup.js';
 
 const proxyCache = new Map();
@@ -35,27 +35,26 @@ export async function generateProxy(file, src, targetHeight = 540, onProgress) {
     proxyCache.set(src, { state: 'skipped-mobile', url: src });
     return src;
   }
-  if (proxyCache.has(src)) return proxyCache.get(src).url;
 
-  const generationEntry = { state: 'generating', url: null };
-  proxyCache.set(src, generationEntry);
-  try {
-    const proxyUrl = await generateProxyWithFFmpeg(file, targetHeight, onProgress);
-    // A project switch may revoke this source while FFmpeg is still working.
-    // Do not repopulate the cache or retain an orphaned proxy Blob URL.
-    if (!isCurrentProxyGeneration(proxyCache, src, generationEntry)) {
-      URL.revokeObjectURL(proxyUrl);
+  return getOrCreateProxyTask(proxyCache, src, async generationEntry => {
+    try {
+      const proxyUrl = await generateProxyWithFFmpeg(file, targetHeight, onProgress);
+      // A project switch may revoke this source while FFmpeg is still working.
+      // Do not repopulate the cache or retain an orphaned proxy Blob URL.
+      if (!isCurrentProxyGeneration(proxyCache, src, generationEntry)) {
+        URL.revokeObjectURL(proxyUrl);
+        return src;
+      }
+      proxyCache.set(src, { state: 'ready', url: proxyUrl });
+      return proxyUrl;
+    } catch (error) {
+      console.warn('Proxy generation failed, falling back to original:', error);
+      if (isCurrentProxyGeneration(proxyCache, src, generationEntry)) {
+        proxyCache.set(src, { state: 'failed', url: src });
+      }
       return src;
     }
-    proxyCache.set(src, { state: 'ready', url: proxyUrl });
-    return proxyUrl;
-  } catch (error) {
-    console.warn('Proxy generation failed, falling back to original:', error);
-    if (isCurrentProxyGeneration(proxyCache, src, generationEntry)) {
-      proxyCache.set(src, { state: 'failed', url: src });
-    }
-    return src;
-  }
+  });
 }
 
 async function generateProxyWithFFmpeg(file, targetHeight, onProgress) {

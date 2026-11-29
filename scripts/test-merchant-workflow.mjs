@@ -213,6 +213,15 @@ assert.deepEqual(resolveMerchantMediaAssignments([
 ], 'blank shot choices must fall back to upload order while preserving explicit choices');
 assert.deepEqual(resolveMerchantMediaAssignments([{ fileIndex: 4, shotIndex: null }], 0),
   [{ fileIndex: 4, shotIndex: 0 }], 'fallback must remain safe when no shot plan is supplied');
+assert.deepEqual(resolveMerchantMediaAssignments([
+  { fileIndex: 0, shotIndex: 99 },
+  { fileIndex: 1, shotIndex: 3 },
+  { fileIndex: 2, shotIndex: 2 }
+], 3), [
+  { fileIndex: 0, shotIndex: 0 },
+  { fileIndex: 1, shotIndex: 1 },
+  { fileIndex: 2, shotIndex: 2 }
+], 'out-of-range shot roles must fall back to a valid upload-order assignment');
 
 
 
@@ -225,6 +234,9 @@ assert.equal(getMerchantShotDuration({ plannedDuration: 4, remainingDuration: 10
 console.log('视频镜头真实时长边界测试通过');
 
 const restrictionUiSource = readFileSync(new URL('../src/auto-workflow.js', import.meta.url), 'utf8');
+assert.match(restrictionUiSource, /let activeProductionRun = null;/, 'merchant generation must track ownership of its active async run');
+assert.match(restrictionUiSource, /if \(activeProductionRun === generationRun\) \{[\s\S]*?composition\.clear\(\);[\s\S]*?setStatus\(getMerchantWorkflowErrorMessage\(error\)\);[\s\S]*?\}/, 'only the run that still owns the workflow may clear its partial timeline after failure');
+assert.match(restrictionUiSource, /finally \{[\s\S]*?if \(activeProductionRun === generationRun\) \{[\s\S]*?activeProductionRun = null;[\s\S]*?\$\('xzw-generate'\)\.disabled = false;/, 'a stale run must not unlock or overwrite the current generation UI');
 assert.ok(restrictionUiSource.includes('系统不会自动审查画面'), '禁止项确认必须明确说明画面由人工核查');
 assert.ok(restrictionUiSource.includes('系统不会自动识别画面是否违规'), '制作预览必须提醒限制项不会自动进行画面审查');
 assert.match(restrictionUiSource, /textarea\.addEventListener\('input', \(\) => \{[\s\S]*?confirmed\.checked = false;[\s\S]*?invalidateProductionPreview\(\);[\s\S]*?\}\);/, 'editing a confirmed merchant requirement must revoke its previous approval');

@@ -8,16 +8,34 @@ const mediaElement = { marker: 'original-media-element' };
 const createdElements = [];
 globalThis.document = {
   createElement(type) {
-    const element = { tagName: type.toUpperCase(), src: '', preload: '', playsInline: false, muted: false };
+    const element = {
+      tagName: type.toUpperCase(), src: '', preload: '', playsInline: false, muted: false,
+      paused: false, removedSource: false, loadCount: 0,
+      pause() { this.paused = true; },
+      removeAttribute(name) { if (name === 'src') { this.src = ''; this.removedSource = true; } },
+      load() { this.loadCount++; }
+    };
     createdElements.push(element);
     return element;
   }
 };
 globalThis.Image = class ImageMock {
-  constructor() { this.tagName = 'IMG'; this.src = ''; createdElements.push(this); }
+  constructor() {
+    this.tagName = 'IMG'; this.src = ''; this.removedSource = false; this.loadCount = 0;
+    this.removeAttribute = name => { if (name === 'src') { this.src = ''; this.removedSource = true; } };
+    this.load = () => { this.loadCount++; };
+    createdElements.push(this);
+  }
 };
 globalThis.Audio = class AudioMock {
-  constructor(src) { this.tagName = 'AUDIO'; this.src = src; this.preload = ''; createdElements.push(this); }
+  constructor(src) {
+    this.tagName = 'AUDIO'; this.src = src; this.preload = ''; this.paused = false;
+    this.removedSource = false; this.loadCount = 0;
+    this.pause = () => { this.paused = true; };
+    this.removeAttribute = name => { if (name === 'src') { this.src = ''; this.removedSource = true; } };
+    this.load = () => { this.loadCount++; };
+    createdElements.push(this);
+  }
 };
 const mediaFile = new Blob(['original media'], { type: 'video/mp4' });
 const clip = composition.addClip({
@@ -44,14 +62,21 @@ assert.equal(composition._lastHistorySnapshot.clips[0].element, null, 'history s
 assert.equal(composition.getClip('history-video').file, mediaFile, 'redo must preserve the source file');
 
 // Deleting a media clip must be reversible without losing its source File or URL; its DOM element is recreated.
+const deletedElement = composition.getClip('history-video').element;
 assert.equal(composition.removeClip('history-video'), true);
 assert.equal(composition.clips.length, 0);
+assert.equal(deletedElement.paused, true, 'deleting a video must stop its decoder immediately');
+assert.equal(deletedElement.removedSource, true, 'deleting a video must detach its source URL from the DOM element');
+assert.equal(deletedElement.loadCount, 1, 'deleting a video must reset the media element');
 assert.equal(composition.undo(), true);
 assert.notEqual(composition.getClip('history-video').element, mediaElement);
 assert.equal(composition.getClip('history-video').element.src, 'blob:history-video');
 assert.equal(composition.getClip('history-video').file, mediaFile);
+const restoredForRedo = composition.getClip('history-video').element;
 assert.equal(composition.redo(), true);
 assert.equal(composition.clips.length, 0);
+assert.equal(restoredForRedo.paused, true, 'redo deletion must stop the restored decoder');
+assert.equal(restoredForRedo.removedSource, true, 'redo deletion must detach the restored source');
 assert.equal(composition.undo(), true);
 
 // Grouped timeline/canvas gestures produce one history entry and restore both ends.
@@ -85,4 +110,54 @@ assert.equal(composition.cancelBatch(), true);
 assert.equal(composition.getClip('history-video').startTime, beforeCancel);
 assert.equal(composition.history.stack.length, noOpCount);
 
-console.log('Composition undo/redo, media restoration, grouped edits and cancel tests passed.');
+// Clearing a project must release active decoders while preserving project URL
+// ownership for the outer project-level registry to revoke.
+const activeBeforeClear = composition.getClip('history-video').element;
+composition.clear();
+assert.equal(activeBeforeClear.paused, true, 'clearing a project must stop active media');
+assert.equal(activeBeforeClear.removedSource, true, 'clearing a project must detach active media URLs');
+assert.equal(composition.clips.length, 0);
+
+// Replacing a project via fromJSON must release the previous project's active
+// media elements and discard its undo history before installing new clips.
+const replacement = new Composition(720, 1280);
+const oldProjectClip = replacement.addClip({
+  id: 'old-project-video', trackId: 'v1', type: 'video', name: '旧项目视频',
+  startTime: 0, duration: 3, src: 'blob:old-project-video',
+  element: createdElements[createdElements.length - 1]
+});
+const oldProjectElement = oldProjectClip.element;
+await replacement.fromJSON({
+  width: 720, height: 1280, tracks: replacement.tracks, clips: [], selectedClipId: null
+}, async () => null);
+assert.equal(oldProjectElement.paused, true, 'loading another project must stop old media');
+assert.equal(oldProjectElement.removedSource, true, 'loading another project must detach old media source');
+assert.equal(replacement.clips.length, 0);
+assert.equal(replacement.history.stack.length, 1, 'loading a project must discard the previous undo history');
+
+
+const deferredResolve = {};
+const pendingResolver = new Promise(resolve => { deferredResolve.resolve = resolve; });
+let restoreGeneration = 1;
+const staleLoad = replacement.fromJSON({
+  width: 720, height: 1280,
+  tracks: replacement.tracks,
+  clips: [{ id: 'stale-restore', type: 'video', name: '旧项目视频', src: 'https://invalid.example/old.mp4' }]
+}, async () => pendingResolver, {
+  isCurrent: () => restoreGeneration === 1
+});
+assert.equal(replacement.clips.length, 0, 'pending restore clears previous composition before URL resolution');
+restoreGeneration = 2;
+const currentLoad = await replacement.fromJSON({
+  width: 720, height: 1280,
+  tracks: replacement.tracks,
+  clips: [{ id: 'current-project', type: 'video', name: '新项目视频', src: null }]
+}, async () => null, {
+  isCurrent: () => restoreGeneration === 2
+});
+assert.equal(currentLoad, true, 'newest project should load successfully');
+deferredResolve.resolve('https://invalid.example/old.mp4');
+assert.equal(await staleLoad, false, 'older restore must report cancellation after awaiting URL resolution');
+assert.deepEqual(replacement.clips.map(item => item.id), ['current-project'], 'stale restore must not append old clips into the current project');
+
+console.log('Composition undo/redo, media restoration, project replacement, grouped edits and cancel tests passed.');

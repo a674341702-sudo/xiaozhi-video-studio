@@ -16,3 +16,22 @@ export function assertFrameMemoryBudget(currentBytes, nextBytes, maxBytes) {
   }
   return total;
 }
+
+
+/** Guard the MP4 handoff while WASM output, readback bytes, and Blob storage overlap. */
+export function assertMp4OutputPeakMemoryBudget(retainedInputBytes, mp4Bytes, maxBytes) {
+  if (!Number.isSafeInteger(retainedInputBytes) || retainedInputBytes < 0 ||
+      !Number.isSafeInteger(mp4Bytes) || mp4Bytes <= 0 ||
+      !Number.isSafeInteger(maxBytes) || maxBytes <= 0 ||
+      mp4Bytes > Math.floor(Number.MAX_SAFE_INTEGER / 3)) {
+    throw new Error('MP4 导出数据大小无效，请重新导出。');
+  }
+  const outputPeakBytes = mp4Bytes * 3;
+  if (retainedInputBytes > Number.MAX_SAFE_INTEGER - outputPeakBytes ||
+      retainedInputBytes + outputPeakBytes > maxBytes) {
+    const used = Math.round((retainedInputBytes + outputPeakBytes) / 1024 / 1024);
+    const limit = Math.round(maxBytes / 1024 / 1024);
+    throw new Error(`MP4 成品交接预计需要约 ${used} MB 内存，超过手机导出保护上限（${limit} MB）。请降低分辨率、缩短视频或分段导出。`);
+  }
+  return retainedInputBytes + outputPeakBytes;
+}

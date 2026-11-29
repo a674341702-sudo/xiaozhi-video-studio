@@ -37,4 +37,12 @@ await assert.rejects(
   error => error?.name === 'AbortError'
 );
 
+const cleanupThrowingController = new AbortController();
+cleanupThrowingController.signal.removeEventListener = () => { throw new Error('listener cleanup failed'); };
+const cleanupThrowingCapture = await captureCanvasBlob({
+  toBlob(callback) { callback(blob); }
+}, 'image/jpeg', 0.8, cleanupThrowingController.signal);
+assert.equal(cleanupThrowingCapture, blob,
+  'listener cleanup errors must not mask a successful canvas capture');
+
 console.log('Abortable canvas capture tests passed.');

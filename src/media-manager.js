@@ -3,37 +3,15 @@
  * Handles loading & adding Video, Image, Text, and Audio elements into the multi-track composition.
  */
 import { validateFile, showToast } from './utils.js';
-import { generateProxy } from './proxy.js';
 import { getPreciseMediaDuration, isUsableMediaDuration } from './media-duration.js';
 import { takeSelectedFiles } from './media-file-selection.js';
 import { createImportGeneration } from './media-import-generation.js';
 import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } from './image-dimensions.js';
 import { isMobileMediaDevice } from './utils.js';
-import { cleanupFailedMediaElement } from './media-element-cleanup.js';
+import { cleanupFailedMediaElement, createMediaElementSafely, addMediaClipSafely } from './media-element-cleanup.js';
+import { waitForMediaReady } from './wait-for-media-ready.js';
+import { importMediaBatch } from './media-import-batch.js';
 
-// Mobile browsers can occasionally leave media metadata loading unresolved.
-// Bound the wait so the workflow can show a useful error instead of hanging forever.
-function waitForMediaReady(element, readyCheck, readyEvent, timeoutMs = 15000) {
-  if (readyCheck()) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    let settled = false;
-    let timer;
-    const finish = (ready) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      element.removeEventListener(readyEvent, onReady);
-      element.removeEventListener('error', onError);
-      resolve(ready);
-    };
-    const onReady = () => finish(true);
-    const onError = () => finish(false);
-    element.addEventListener(readyEvent, onReady, { once: true });
-    element.addEventListener('error', onError, { once: true });
-    timer = setTimeout(() => finish(false), timeoutMs);
-    if (readyCheck()) finish(true);
-  });
-}
 
 export class MediaManager {
   constructor(composition, onCompositionChanged, onMediaUrlRegistered, store) {
@@ -155,7 +133,7 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const video = document.createElement('video');
+    const video = createMediaElementSafely(() => document.createElement('video'), objectUrl, 'video');
     // Load an actual decodable frame, not metadata only. Canvas drawImage() is
     // blank/throws on many mobile browsers until readyState reaches HAVE_CURRENT_DATA.
     video.preload = 'auto';
@@ -163,7 +141,7 @@ export class MediaManager {
     video.muted = true;
     video.src = objectUrl;
     video.load();
-    const videoReady = await waitForMediaReady(video, () => video.readyState >= 2, 'loadeddata', 30000);
+    const videoReady = await waitForMediaReady(video, () => video.readyState >= 2, 'loadeddata', 30000, () => !this.importGeneration.isCurrent(generation));
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(video, objectUrl, 'video');
       return null;
@@ -199,7 +177,7 @@ export class MediaManager {
     const posX = Math.round((this.comp.width - targetW) / 2);
     const posY = Math.round((this.comp.height - targetH) / 2);
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: videoTrack.id,
       type: 'video',
       name: file.name,
@@ -227,21 +205,9 @@ export class MediaManager {
       showToast('视频解码失败，请尝试转换为 H.264 编码的 MP4 后重新上传。', 'error');
     });
 
-    // Generate proxy asynchronously for smooth editing
-    const proxyEnabled = this.store ? this.store.get('proxyEnabled') !== false : true;
-    if (proxyEnabled && file.size > 50 * 1024 * 1024) {
-      generateProxy(file, objectUrl, 540, (pct) => {
-        // Proxy progress could be shown in UI
-        console.log(`Proxy generation: ${pct}%`);
-      }).then((proxyUrl) => {
-        clip.proxySrc = proxyUrl;
-        clip.proxyState = 'ready';
-        if (this.onCompositionChanged) this.onCompositionChanged();
-      }).catch((e) => {
-        console.warn('Proxy failed:', e);
-        clip.proxyState = 'failed';
-      });
-    }
+    // Desktop proxy transcoding stays disabled until the preview pipeline
+    // consumes proxy media elements. Generating unused proxy Blobs wastes CPU,
+    // memory and storage without improving the visible preview or export.
 
     showToast(`已添加视频： ${file.name}`, 'success');
     if (this.onCompositionChanged) this.onCompositionChanged();
@@ -256,14 +222,15 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
+    const img = createMediaElementSafely(() => new Image(), objectUrl, 'image');
     // Register load/error listeners before assigning src. On fast mobile devices,
     // a cached image can finish (or fail) before listeners added afterward observe it.
     const imageReadyPromise = waitForMediaReady(
       img,
       () => img.complete && img.naturalWidth > 0,
       'load',
-      isMobileMediaDevice() ? 60000 : 20000
+      isMobileMediaDevice() ? 60000 : 20000,
+      () => !this.importGeneration.isCurrent(generation)
     );
     img.src = objectUrl;
     const imageReady = await imageReadyPromise;
@@ -305,7 +272,7 @@ export class MediaManager {
     const posX = Math.round((this.comp.width - targetW) / 2);
     const posY = Math.round((this.comp.height - targetH) / 2);
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: imgTrack ? imgTrack.id : 'v1',
       type: 'image',
       name: file.name,
@@ -335,9 +302,9 @@ export class MediaManager {
     }
 
     const objectUrl = URL.createObjectURL(file);
-    const audio = new Audio(objectUrl);
+    const audio = createMediaElementSafely(() => new Audio(objectUrl), objectUrl, 'audio');
     audio.preload = 'metadata';
-    const audioReady = await waitForMediaReady(audio, () => audio.readyState >= 1, 'loadedmetadata');
+    const audioReady = await waitForMediaReady(audio, () => audio.readyState >= 1, 'loadedmetadata', 15000, () => !this.importGeneration.isCurrent(generation));
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(audio, objectUrl, 'audio');
       return null;
@@ -366,7 +333,7 @@ export class MediaManager {
       audioTrack = this.comp.addAudioTrack();
     }
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: audioTrack.id,
       type: 'audio',
       name: file.name,
@@ -387,27 +354,33 @@ export class MediaManager {
   async _onVideoSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importVideo(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importVideo(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 
   async _onImageSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importImage(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importImage(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 
   async _onAudioSelected(e) {
     const files = takeSelectedFiles(e.target);
     const generation = this.importGeneration.capture();
-    for (const file of files) {
-      if (!this.importGeneration.isCurrent(generation)) break;
-      await this._importAudio(file, { startTime: 0, generation });
-    }
+    await importMediaBatch(
+      files,
+      () => this.importGeneration.isCurrent(generation),
+      file => this._importAudio(file, { startTime: 0, generation }),
+      (error, file) => console.warn('Media import skipped:', file.name, error)
+    );
   }
 }

@@ -19,16 +19,22 @@ import { getClipPlaybackState, getMediaElementVolume, isTrackAudioEnabled } from
 import { LiveAudioMixer } from './live-audio-mixer.js';
 import { initAutoWorkflow } from './auto-workflow.js';
 import { initSubtitleStudio } from './subtitle-studio.js';
-import { saveLocalProject, loadLocalProject, loadLastActiveLocalProject, listLocalProjects, deleteLocalProject, createLocalProjectId, stripTemporaryMediaUrls } from './local-project-store.js';
+import { saveLocalProject, loadLocalProject, loadLastActiveLocalProject, listLocalProjects, deleteLocalProject, createLocalProjectId, setLastActiveLocalProject, stripTemporaryMediaUrls } from './local-project-store.js';
 import { createProjectBundle, readProjectBundle } from './project-bundle.js';
 import { sanitizeProjectDocument, MAX_PROJECT_DOCUMENT_BYTES } from './project-validation.js';
 import { createSerialTaskQueue } from './serial-task-queue.js';
 import { shouldWarnBeforeProjectExit } from './local-save-guard.js';
-import { getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
+import { getLocalStorageCapacityWarning, getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
 import { revokeProxy } from './proxy.js';
+import { createMediaUrlRegistry } from './media-url-registry.js';
+import { cleanupRestoredMediaElement } from './restored-media-cleanup.js';
+import { createProjectRestoreGeneration } from './project-restore-generation.js';
+import { ownsActiveProjectPointer } from './project-save-ownership.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
+import { createProjectTabPresence } from './project-tab-presence.js';
+import { cleanupExportDownloadFallback, clearExportDownloadFallbackTimer, resetExportDownloadFallback } from './export-download-fallback.js';
 
 // --- Global State ---
 let composition = null;
@@ -100,11 +106,64 @@ const enqueueLocalSave = createSerialTaskQueue();
 let localAutosaveDirty = false;
 let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
+let activeProjectRestoreToken = null;
+const projectRestoreGeneration = createProjectRestoreGeneration();
 let activeProjectId = 'last-open-project';
+const projectTabId = globalThis.crypto?.randomUUID?.() || 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+const projectTabPresence = createProjectTabPresence({
+  tabId: projectTabId,
+  onConflict: () => showToast('检测到同一个项目也在另一个标签页打开。建议只在一个标签页编辑，避免两个页面互相覆盖。', 'warning', 11000)
+});
+let projectTabChannel = null;
+let projectTabHeartbeat = null;
+
+function publishProjectTabPresence(type = 'heartbeat') {
+  if (!projectTabChannel) return;
+  try { projectTabChannel.postMessage(projectTabPresence.message(type)); } catch (_) {}
+}
+
+function setActiveProjectId(projectId) {
+  activeProjectId = projectId;
+  projectTabPresence.setProject(projectId);
+  publishProjectTabPresence('open');
+}
+
+function initProjectTabPresence() {
+  if (typeof BroadcastChannel !== 'function') return;
+  try {
+    projectTabChannel = new BroadcastChannel('xiaozhi-video-project-tabs-v1');
+    projectTabChannel.onmessage = event => {
+      const response = projectTabPresence.receive(event.data);
+      if (response) {
+        try { projectTabChannel.postMessage(response); } catch (_) {}
+      }
+    };
+    const startHeartbeat = () => {
+      publishProjectTabPresence('open');
+      if (!projectTabHeartbeat) {
+        projectTabHeartbeat = setInterval(() => publishProjectTabPresence('heartbeat'), 10000);
+      }
+    };
+    projectTabChannel.postMessage({ type: 'probe', tabId: projectTabId, sentAt: Date.now() });
+    startHeartbeat();
+    window.addEventListener('pagehide', () => {
+      publishProjectTabPresence('close');
+      if (projectTabHeartbeat) clearInterval(projectTabHeartbeat);
+      projectTabHeartbeat = null;
+    });
+    window.addEventListener('pageshow', startHeartbeat);
+  } catch (_) {
+    projectTabChannel = null;
+  }
+}
+
 let activeProjectName = '小智视频项目';
 const localSaveStatusEl = document.getElementById('local-save-status');
 
-const mediaUrlRegistry = new Map(); // clipId -> objectUrl for cleanup
+const mediaUrlRegistry = createMediaUrlRegistry(url => {
+  try { revokeProxy(url); } catch (_) {}
+  try { URL.revokeObjectURL(url); } catch (_) {}
+});
 
 function bindHomeDashboard() {
   document.addEventListener('click', event => {
@@ -281,6 +340,7 @@ async function initApp() {
   bindHomeDashboard();
   store = createDefaultStore();
   composition = new Composition(1920, 1080);
+  composition.onMediaUrlOwnershipChanged = references => mediaUrlRegistry.sync(references);
 
   // 1. Media Manager
   mediaManager = new MediaManager(composition, () => onCompositionChanged(), onMediaUrlRegistered, store);
@@ -396,6 +456,7 @@ async function initApp() {
   initAutoWorkflow({ composition, mediaManager, canvasPreview, onCompositionChanged, releaseMediaUrls, onExport: handleExport });
   initSubtitleStudio({ composition, onCompositionChanged });
 
+  initProjectTabPresence();
   await restoreLastLocalProject();
   applyDeviceExportDefaults();
   localRestoreComplete = true;
@@ -419,19 +480,14 @@ function applyDeviceExportDefaults() {
 }
 
 function onMediaUrlRegistered(clipId, objectUrl) {
-  if (objectUrl) mediaUrlRegistry.set(clipId, objectUrl);
-  else mediaUrlRegistry.delete(clipId);
+  mediaUrlRegistry.register(clipId, objectUrl);
 }
 
 // Release all temporary media URLs before replacing or rolling back a composition.
 function releaseMediaUrls() {
   // Prevent a slow file read from inserting old-project media after a project switch.
   mediaManager?.cancelPendingImports?.();
-  for (const url of mediaUrlRegistry.values()) {
-    try { revokeProxy(url); } catch (_) {}
-    try { URL.revokeObjectURL(url); } catch (_) {}
-  }
-  mediaUrlRegistry.clear();
+  mediaUrlRegistry.releaseAll();
 }
 
 function onCompositionChanged() {
@@ -828,6 +884,22 @@ function bindDropHandlers() {
 }
 
 // --- Export Handling ---
+function scheduleExportDownloadFallbackCleanup(element) {
+  exportDownloadFallbackTimer = clearExportDownloadFallbackTimer(exportDownloadFallbackTimer);
+  try {
+    exportDownloadFallbackTimer = setTimeout(() => {
+      exportDownloadFallbackTimer = null;
+      cleanupExportDownloadFallback(element);
+    }, 5 * 60 * 1000);
+  } catch (error) {
+    // The downloadBlob URL has its own expiry. If this UI timer cannot be
+    // scheduled, immediately remove the stale link and its Blob-holding closure.
+    exportDownloadFallbackTimer = null;
+    cleanupExportDownloadFallback(element);
+    console.warn('备用下载入口定时清理不可用，已立即清理入口：', error);
+  }
+}
+
 async function handleExport() {
   if (composition.clips.length === 0) {
     showToast('请至少添加一个素材后再导出', 'warning');
@@ -839,30 +911,36 @@ async function handleExport() {
     return;
   }
 
+  // A new export retires the previous download link and its Blob-holding closure.
+  exportDownloadFallbackTimer = resetExportDownloadFallback(
+    document.getElementById('export-download-fallback'),
+    exportDownloadFallbackTimer
+  );
   isExporting = true;
-  if (btnExport) btnExport.disabled = true;
-
   exportAbortController = new AbortController();
   const signal = exportAbortController.signal;
 
-  pause();
-  showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
-
-  if (progressCancelBtn) {
-    progressCancelBtn.textContent = '取消导出';
-    progressCancelBtn.disabled = false;
-    progressCancelBtn.onclick = () => {
-      if (!exportAbortController || exportAbortController.signal.aborted) return;
-      // Keep the progress dialog visible until the exporter has actually
-      // stopped and released its resources; do not report cancellation early.
-      progressCancelBtn.disabled = true;
-      progressCancelBtn.textContent = '正在停止…';
-      if (progressSubtitle) progressSubtitle.textContent = '正在停止渲染并释放手机内存，请稍候。';
-      exportAbortController.abort();
-    };
-  }
-
   try {
+    // Include every UI lock operation in the recovery boundary. Even a
+    // throwing disabled-state setter must not strand the export state.
+    if (btnExport) btnExport.disabled = true;
+    pause();
+    showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
+
+    if (progressCancelBtn) {
+      progressCancelBtn.textContent = '取消导出';
+      progressCancelBtn.disabled = false;
+      progressCancelBtn.onclick = () => {
+        if (!exportAbortController || exportAbortController.signal.aborted) return;
+        // Keep the progress dialog visible until the exporter has actually
+        // stopped and released its resources; do not report cancellation early.
+        progressCancelBtn.disabled = true;
+        progressCancelBtn.textContent = '正在停止…';
+        if (progressSubtitle) progressSubtitle.textContent = '正在停止渲染并释放手机内存，请稍候。';
+        exportAbortController.abort();
+      };
+    }
+
     const width = parseInt(exportWidthEl?.value, 10) || composition.width;
     const height = parseInt(exportHeightEl?.value, 10) || composition.height;
     const fps = parseInt(exportFpsEl?.value, 10) || 30;
@@ -905,19 +983,9 @@ async function handleExport() {
         downloadFallback.href = retryUrl;
         downloadFallback.download = filename;
         downloadFallback.hidden = false;
-        if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
-        exportDownloadFallbackTimer = setTimeout(() => {
-          downloadFallback.hidden = true;
-          downloadFallback.removeAttribute('href');
-          downloadFallback.removeAttribute('download');
-        }, 5 * 60 * 1000);
+        scheduleExportDownloadFallbackCleanup(downloadFallback);
       };
-      if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
-      exportDownloadFallbackTimer = setTimeout(() => {
-        downloadFallback.hidden = true;
-        downloadFallback.removeAttribute('href');
-        downloadFallback.removeAttribute('download');
-      }, 5 * 60 * 1000);
+      scheduleExportDownloadFallbackCleanup(downloadFallback);
     }
     showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
   } catch (err) {
@@ -930,14 +998,23 @@ async function handleExport() {
     const msg = getExportErrorMessage(err);
     showToast(`导出失败：${msg}`, 'error', 9000);
   } finally {
+    // Cleanup each UI surface independently so one broken DOM operation
+    // cannot prevent the remaining controls and state from being restored.
     exportAbortController = null;
     isExporting = false;
-    hideProgress();
-    if (btnExport) btnExport.disabled = false;
-    if (progressCancelBtn) {
-      progressCancelBtn.disabled = true;
-      progressCancelBtn.textContent = '取消导出';
-    }
+    const restoreUi = (label, action) => {
+      try { action(); } catch (cleanupError) {
+        console.warn(`导出界面清理失败（${label}）：`, cleanupError);
+      }
+    };
+    restoreUi('进度窗口', hideProgress);
+    restoreUi('导出按钮', () => { if (btnExport) btnExport.disabled = false; });
+    restoreUi('取消按钮状态', () => {
+      if (progressCancelBtn) {
+        progressCancelBtn.disabled = true;
+        progressCancelBtn.textContent = '取消导出';
+      }
+    });
   }
 }
 
@@ -1022,6 +1099,7 @@ function saveCurrentProjectLocally() {
   const targetComposition = composition;
   const targetProjectId = activeProjectId;
   const targetProjectName = activeProjectName;
+  const targetRestoreToken = projectRestoreGeneration.capture();
 
   localAutosavePendingCount += 1;
   return enqueueLocalSave(async () => {
@@ -1037,8 +1115,15 @@ function saveCurrentProjectLocally() {
         targetProjectId,
         targetProjectName
       );
-      const result = await saveLocalProject(snapshot.project, snapshot.media, targetProjectId);
-      if (targetProjectId === activeProjectId) {
+      const result = await saveLocalProject(snapshot.project, snapshot.media, targetProjectId, {
+        shouldSetActive: () => ownsActiveProjectPointer({
+          targetProjectId,
+          activeProjectId,
+          targetGeneration: targetRestoreToken,
+          currentGeneration: projectRestoreGeneration.capture()
+        })
+      });
+      if (targetProjectId === activeProjectId && projectRestoreGeneration.isCurrent(targetRestoreToken)) {
         const time = new Date(result.savedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         setLocalSaveStatus('本机已保存 ' + time, 'saved');
         localAutosaveErrorShown = false;
@@ -1046,7 +1131,7 @@ function saveCurrentProjectLocally() {
       return true;
     } catch (error) {
       console.warn('[小智本机自动保存]', error);
-      if (targetProjectId === activeProjectId) {
+      if (targetProjectId === activeProjectId && projectRestoreGeneration.isCurrent(targetRestoreToken)) {
         setLocalSaveStatus('本机保存失败', 'error');
         if (!localAutosaveErrorShown) {
           const diagnostic = await getLocalStorageFailureMessage(error);
@@ -1086,7 +1171,8 @@ function scheduleLocalAutosave() {
   }, 1400);
 }
 
-function waitForRestoredMedia(element, readyCheck, readyEvent) {
+function waitForRestoredMedia(element, readyCheck, readyEvent, isCurrent = () => true) {
+  if (!isCurrent()) return Promise.resolve(false);
   if (readyCheck()) return Promise.resolve(true);
   return new Promise(resolve => {
     let done = false;
@@ -1094,6 +1180,7 @@ function waitForRestoredMedia(element, readyCheck, readyEvent) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearInterval(cancelCheck);
       element.removeEventListener(readyEvent, onReady);
       element.removeEventListener('error', onError);
       resolve(value);
@@ -1101,26 +1188,37 @@ function waitForRestoredMedia(element, readyCheck, readyEvent) {
     const onReady = () => finish(true);
     const onError = () => finish(false);
     const timer = setTimeout(() => finish(false), 15000);
+    // Stop waiting as soon as a newer project invalidates this restore.
+    const cancelCheck = setInterval(() => {
+      if (!isCurrent()) finish(false);
+    }, 100);
     element.addEventListener(readyEvent, onReady, { once: true });
     element.addEventListener('error', onError, { once: true });
-    if (readyCheck()) finish(true);
+    if (!isCurrent()) finish(false);
+    else if (readyCheck()) finish(true);
   });
 }
 
-async function applyLocalProjectRecord(record, notify = true) {
+async function applyLocalProjectRecord(record, notify = true, restoreToken = null) {
+  restoreToken = restoreToken ?? projectRestoreGeneration.begin();
   if (!record?.project || !Array.isArray(record.project.clips)) throw new Error('项目记录不完整，无法恢复');
   const safeProject = sanitizeProjectDocument(record.project);
   isRestoringLocalProject = true;
+  activeProjectRestoreToken = restoreToken;
   releaseMediaUrls();
   try {
     // Project records restore original media from their IndexedDB Blob entries;
     // never load a persisted external URL as a fallback.
-    await composition.fromJSON(safeProject, async () => null);
+    const loaded = await composition.fromJSON(safeProject, async () => null, {
+      isCurrent: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
+    if (!loaded || !projectRestoreGeneration.isCurrent(restoreToken)) return { restored: 0, missing: 0, cancelled: true };
     let restored = 0;
     let missing = 0;
     const restorePlan = buildProjectMediaRestorePlan(composition.clips, record.media || []);
     const mediaByClip = restorePlan.mediaByClip;
     for (const clip of composition.clips) {
+      if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
       if (!['video', 'image', 'audio'].includes(clip.type)) continue;
       const item = mediaByClip.get(clip.id);
       if (restorePlan.missingClipIds.includes(clip.id)) {
@@ -1128,22 +1226,27 @@ async function applyLocalProjectRecord(record, notify = true) {
         continue;
       }
       const objectUrl = URL.createObjectURL(item.blob);
+      let element = null;
       try {
-        let element;
         if (clip.type === 'video') {
           element = document.createElement('video');
           element.preload = 'metadata';
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata')) throw new Error('视频元数据读取超时');
+          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('视频元数据读取超时');
         } else if (clip.type === 'image') {
           element = new Image();
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.complete && element.naturalWidth > 0, 'load')) throw new Error('图片读取超时');
+          if (!await waitForRestoredMedia(element, () => element.complete && element.naturalWidth > 0, 'load', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('图片读取超时');
         } else {
           element = new Audio();
           element.preload = 'metadata';
           element.src = objectUrl;
-          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata')) throw new Error('音频元数据读取超时');
+          if (!await waitForRestoredMedia(element, () => element.readyState >= 1, 'loadedmetadata', () => projectRestoreGeneration.isCurrent(restoreToken))) throw new Error('音频元数据读取超时');
+        }
+        if (!projectRestoreGeneration.isCurrent(restoreToken)) {
+          cleanupRestoredMediaElement(element);
+          try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+          return { restored, missing, cancelled: true };
         }
         clip.src = objectUrl;
         clip.file = typeof File !== 'undefined'
@@ -1153,15 +1256,25 @@ async function applyLocalProjectRecord(record, notify = true) {
         onMediaUrlRegistered(clip.id, objectUrl);
         restored++;
       } catch (error) {
-        URL.revokeObjectURL(objectUrl);
+        cleanupRestoredMediaElement(element);
+        try { URL.revokeObjectURL(objectUrl); } catch (_) {}
         clip.src = null;
         clip.file = null;
         clip.element = null;
+        if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
         missing++;
         console.warn('[小智恢复素材]', clip.name, error);
       }
     }
-    activeProjectId = record.id || 'last-open-project';
+    try {
+      await setLastActiveLocalProject(record.id || 'last-open-project', {
+        shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
+      });
+    } catch (error) {
+      console.warn('[小智项目恢复] 无法更新最近打开项目指针', error);
+    }
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return { restored, missing, cancelled: true };
+    setActiveProjectId(record.id || 'last-open-project');
     updateHeaderProjectName(record.name || record.project.name || '已恢复项目');
     onCompositionChanged();
     setLocalSaveStatus('已恢复：' + activeProjectName, 'saved');
@@ -1171,19 +1284,24 @@ async function applyLocalProjectRecord(record, notify = true) {
     }
     return { restored, missing };
   } finally {
-    isRestoringLocalProject = false;
+    if (activeProjectRestoreToken === restoreToken) {
+      isRestoringLocalProject = false;
+      activeProjectRestoreToken = null;
+    }
   }
 }
 
 async function restoreLastLocalProject() {
+  const restoreToken = projectRestoreGeneration.begin();
   setLocalSaveStatus('正在检查本机项目…');
   try {
     const record = await loadLastActiveLocalProject();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!record?.project) {
       setLocalSaveStatus('本机自动保存已开启');
       return;
     }
-    await applyLocalProjectRecord(record, true);
+    await applyLocalProjectRecord(record, true, restoreToken);
   } catch (error) {
     console.warn('[小智读取本机项目]', error);
     setLocalSaveStatus('本机项目读取失败', 'error');
@@ -1219,13 +1337,16 @@ async function renderProjectLibrary() {
       const open = document.createElement('button');
       open.type = 'button'; open.textContent = '打开';
       open.addEventListener('click', async () => {
+        const restoreToken = projectRestoreGeneration.begin();
         try {
           const currentSaved = await flushCurrentProjectLocally();
+          if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
           if (!currentSaved && composition.clips.length > 0) {
             throw new Error('当前项目没有成功保存，为避免丢失素材，已取消切换');
           }
           const record = await loadLocalProject(item.id);
-          await applyLocalProjectRecord(record, true);
+          if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+          await applyLocalProjectRecord(record, true, restoreToken);
           document.getElementById('project-library')?.setAttribute('hidden', '');
           renderProjectLibrary();
         } catch (error) {
@@ -1239,7 +1360,7 @@ async function renderProjectLibrary() {
         try {
           await deleteLocalProject(item.id);
           if (activeProjectId === item.id) {
-            activeProjectId = 'last-open-project';
+            setActiveProjectId('last-open-project');
             await saveCurrentProjectLocally();
           }
           renderProjectLibrary();
@@ -1275,19 +1396,29 @@ async function exportCurrentProjectBundle() {
 }
 
 async function importProjectBundleFile(file) {
+  const restoreToken = projectRestoreGeneration.begin();
   try {
     const result = await readProjectBundle(file);
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     result.project = sanitizeProjectDocument(result.project);
     const projectName = result.project.name || file.name.replace(/\.(xzproj|zip)$/i, '') || '导入的商家项目';
     result.project.name = projectName;
+    const mediaBytes = result.media.reduce((total, item) => total + Math.max(0, Number(item.blob?.size) || 0), 0);
+    const capacityWarning = await getLocalStorageCapacityWarning(mediaBytes);
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+    if (capacityWarning && !window.confirm(capacityWarning + '\n\n仍要继续导入吗？')) return;
     const currentSaved = await flushCurrentProjectLocally();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!currentSaved && composition.clips.length > 0) {
       throw new Error('当前项目没有成功保存，为避免丢失素材，已取消导入');
     }
     const id = createLocalProjectId();
     const savedAt = Date.now();
-    await saveLocalProject(result.project, result.media, id);
-    await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false);
+    await saveLocalProject(result.project, result.media, id, {
+      shouldSetActive: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
+    await applyLocalProjectRecord({ id, name: projectName, savedAt, project: result.project, media: result.media }, false, restoreToken);
     document.getElementById('project-library')?.setAttribute('hidden', '');
     showToast('项目包导入成功：' + projectName + '，恢复素材 ' + result.media.length + ' 个', 'success', 9000);
   } catch (error) {
@@ -1306,28 +1437,30 @@ async function saveAsNewLocalProject() {
   }
   const previousId = activeProjectId;
   const previousName = activeProjectName;
-  activeProjectId = createLocalProjectId();
+  setActiveProjectId(createLocalProjectId());
   updateHeaderProjectName(name.trim());
   const saved = await saveCurrentProjectLocally();
   if (saved) {
     showToast('已另存为“' + activeProjectName + '”，项目和素材已保存到本机', 'success', 7000);
     renderProjectLibrary();
   } else {
-    activeProjectId = previousId;
+    setActiveProjectId(previousId);
     updateHeaderProjectName(previousName);
     showToast('副本保存失败，已保留原项目。', 'warning', 8000);
   }
 }
 
 window.newProject = async function newProject() {
+  const restoreToken = projectRestoreGeneration.begin();
   const currentSaved = await flushCurrentProjectLocally();
+  if (!projectRestoreGeneration.isCurrent(restoreToken)) return false;
   if (!currentSaved && composition.clips.length > 0) {
     showToast('当前项目没有成功保存，已取消新建，避免丢失素材。请先导出完整项目包或检查浏览器存储空间。', 'warning', 9000);
     return false;
   }
   if (localAutosaveTimer) clearTimeout(localAutosaveTimer);
   localAutosaveTimer = null;
-  activeProjectId = createLocalProjectId();
+  setActiveProjectId(createLocalProjectId());
   releaseMediaUrls();
   composition.clear();
   inPoint = 0;
@@ -1363,19 +1496,24 @@ window.loadProject = async function loadProject(file) {
     const parsed = JSON.parse(text);
     const data = sanitizeProjectDocument(parsed);
     if (!window.confirm('打开项目会替换当前时间线。确定继续吗？')) return;
+    const restoreToken = projectRestoreGeneration.begin();
     const currentSaved = await flushCurrentProjectLocally();
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     if (!currentSaved && composition.clips.length > 0) {
       showToast('当前项目没有成功保存，已取消打开新项目，避免丢失素材。', 'warning', 9000);
       return;
     }
-    activeProjectId = createLocalProjectId();
+    setActiveProjectId(createLocalProjectId());
     releaseMediaUrls();
     // JSON projects contain timeline metadata only. Source media is not
     // embedded, so external URLs are deliberately not fetched on import.
     const missingMediaCount = data.clips.filter(clip =>
       ['video', 'image', 'audio'].includes(clip.type)
     ).length;
-    await composition.fromJSON(data, async () => null);
+    await composition.fromJSON(data, async () => null, {
+      isCurrent: () => projectRestoreGeneration.isCurrent(restoreToken)
+    });
+    if (!projectRestoreGeneration.isCurrent(restoreToken)) return;
     onCompositionChanged();
     updateHeaderProjectName(data.name || file.name.replace(/\.json$/i, ''));
     showToast(missingMediaCount > 0
