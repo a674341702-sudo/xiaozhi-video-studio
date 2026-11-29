@@ -19,7 +19,7 @@ ALLOWED_VOICES = {"hojo_zh_f_01", "hojo_zh_f_02", "hojo_zh_m_01", "hojo_zh_m_02"
 SAMPLE_RATE = 24000
 
 app = FastAPI(title="Xiaozhi Unified Chinese TTS", version="1.0.0")
-origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
+origins = [item.strip() for item in os.getenv("XIAOZHI_TTS_ALLOWED_ORIGINS", "https://a674341702-sudo.github.io").split(",") if item.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins or ["*"],
                    allow_methods=["GET", "POST", "OPTIONS"],
                    allow_headers=["Content-Type"],
