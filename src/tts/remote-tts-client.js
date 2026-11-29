@@ -1,5 +1,9 @@
 const MAX_TTS_WAV_BYTES = 40 * 1024 * 1024;
 const ALLOWED_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
+const KNOWN_VOICE_LABELS = Object.freeze({
+  hojo_zh_f_01: '温柔女声',
+  hojo_zh_f_02: '清晰女声'
+});
 
 export function getRemoteTtsEndpoint() {
   const configured = globalThis.XIAOZHI_CONFIG?.ttsEndpoint;
@@ -32,6 +36,24 @@ async function readError(response) {
   } catch {
     return '';
   }
+}
+
+export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
+  const endpoint = getRemoteTtsEndpoint();
+  if (!endpoint) return [];
+  const response = await fetch(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' });
+  if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
+  const payload = await response.json();
+  const catalog = Array.isArray(payload.voice_catalog) ? payload.voice_catalog : [];
+  return catalog.filter(item =>
+    item && typeof item.id === 'string' && ALLOWED_CHINESE_VOICES.has(item.id) &&
+    typeof item.name === 'string' && item.name.trim()
+  ).map(item => ({
+    id: item.id,
+    name: item.name.trim(),
+    gender: typeof item.gender === 'string' ? item.gender : '',
+    style: typeof item.style === 'string' ? item.style : ''
+  }));
 }
 
 export async function checkRemoteTtsHealth({ signal } = {}) {
