@@ -27,6 +27,7 @@ import { shouldWarnBeforeProjectExit } from './local-save-guard.js';
 import { getLocalStorageFailureMessage } from './local-storage-diagnostics.js';
 import { revokeProxy } from './proxy.js';
 import { createMediaUrlRegistry } from './media-url-registry.js';
+import { cleanupRestoredMediaElement } from './restored-media-cleanup.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
@@ -1137,8 +1138,8 @@ async function applyLocalProjectRecord(record, notify = true) {
         continue;
       }
       const objectUrl = URL.createObjectURL(item.blob);
+      let element = null;
       try {
-        let element;
         if (clip.type === 'video') {
           element = document.createElement('video');
           element.preload = 'metadata';
@@ -1162,7 +1163,8 @@ async function applyLocalProjectRecord(record, notify = true) {
         onMediaUrlRegistered(clip.id, objectUrl);
         restored++;
       } catch (error) {
-        URL.revokeObjectURL(objectUrl);
+        cleanupRestoredMediaElement(element);
+        try { URL.revokeObjectURL(objectUrl); } catch (_) {}
         clip.src = null;
         clip.file = null;
         clip.element = null;
