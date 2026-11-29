@@ -23,7 +23,7 @@ assert.doesNotMatch(workflow, /hojo_zh_m_01|hojo_zh_m_02/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = new File\(\[wav\], '小智AI普通话配音\.wav'/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
-assert.match(workflow, /createDefaultMusicFile\(\)/);
+assert.match(workflow, /createDefaultMusicFile\(\{ industry: profile\.industry \}\)/);
 assert.match(workflow, /if \(!voiceFile\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
 assert.match(client, /response\.headers\.get\('content-type'\)/);
 assert.match(client, /signature\.slice\(0, 4\) !== 'RIFF'/);
