@@ -15,6 +15,7 @@ import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { isRemoteTtsConfigured, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
 
@@ -156,9 +157,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       <div class="xzw-section">
         <h3>04 · 配乐与配音</h3>
-        <label class="xzw-field"><span>背景音乐（可上传已获授权音乐；留空自动使用内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
-        <label class="xzw-field"><span>配音文件（手机录音或中文AI配音文件）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
-        <p class="xzw-note">当前配音入口仅接受本机录音或已有音频文件。旧版在线模型依赖境外下载，已暂时停用；不会要求你购买接口或开通会员。</p>
+        <label class="xzw-field"><span>AI 中文人声</span><select id="xzw-ai-voice"><option value="hojo_zh_f_01">温柔女声 01</option><option value="hojo_zh_f_02">清晰女声 02</option><option value="hojo_zh_m_01">自然男声 01</option><option value="hojo_zh_m_02">沉稳男声 02</option></select></label>
+        <p class="xzw-note">自动编排时优先调用项目统一 AI 配音服务，模型只在项目服务器运行，商家手机不下载模型。服务尚未部署或暂不可用时，会明确提示，不会把静音冒充人声。</p>
+        <label class="xzw-field"><span>背景音乐（留空自动使用项目内置原创轻音乐）</span><input id="xzw-music" type="file" accept="audio/*"></label>
+        <label class="xzw-field"><span>备用配音文件（手机录音或已有中文音频）</span><input id="xzw-voice" type="file" accept="audio/*"></label>
         <label class="xzw-check"><input id="xzw-original-audio" type="checkbox"><span>保留原视频现场声音（默认关闭，避免盖过配音）</span></label>
         <div class="xzw-grid">
           <label class="xzw-field"><span>背景音乐音量（0–50%）</span><input id="xzw-music-volume" type="number" min="0" max="50" step="1" value="28" inputmode="numeric"></label>
@@ -834,7 +836,25 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     });
     const textTrack = composition.tracks.find(t => t.type === 'text');
     let musicFile = $('xzw-music').files?.[0];
-    const voiceFile = $('xzw-voice').files?.[0] || pendingVoiceFile;
+    let voiceFile = $('xzw-voice').files?.[0] || pendingVoiceFile;
+    if (!voiceFile && isRemoteTtsConfigured()) {
+      const ttsGenerationVersion = productionGeneration;
+      $('xzw-generate').disabled = true;
+      setStatus('正在调用项目统一中文 AI 人声服务，请稍候……模型在服务器运行，手机无需下载。');
+      try {
+        const wav = await synthesizeMerchantVoice({
+          text: $('xzw-narration').value.trim(),
+          voice: $('xzw-ai-voice')?.value || 'hojo_zh_f_01'
+        });
+        if (ttsGenerationVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期配音任务，请重新确认制作');
+        voiceFile = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
+        pendingVoiceFile = voiceFile;
+      } catch (error) {
+        $('xzw-generate').disabled = false;
+        setStatus('AI 人声生成失败，尚未清空当前时间线。' + (error?.message || '请稍后重试') + '。你也可以导入手机录音作为备用。');
+        return;
+      }
+    }
     const audioFiles = [musicFile, voiceFile].filter(Boolean);
     const audioBytes = audioFiles.reduce((total, file) => total + file.size, 0);
     const maxAudioFileBytes = 40 * 1024 * 1024;
@@ -1020,7 +1040,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       canvasPreview.setCurrentTime(0);
       saveProfile();
       const missingAudio = [];
-      if (!voiceFile) missingAudio.push('尚未添加配音');
+      if (!voiceFile) missingAudio.push(isRemoteTtsConfigured() ? '尚未生成配音' : 'AI 人声服务尚未连接（部署后自动生成）');
       if (!musicFile) missingAudio.push('尚未添加背景音乐');
       const durationNote = cursor < targetSeconds - 0.5
         ? '\n说明：当前素材实际可用时长约 ' + cursor.toFixed(1) + ' 秒，短于目标 ' + targetSeconds + ' 秒。视频素材保持原速，不会为了凑时长而强行慢放或重复画面。'
