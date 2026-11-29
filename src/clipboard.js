@@ -47,12 +47,13 @@ export class ClipboardManager {
     };
 
     const createdElement = this._recreateElement(newClipData);
-    if (createdElement && newClipData.src) {
-      this.onMediaUrlRegistered?.(newClipData.id, newClipData.src);
-    }
 
     this.comp.startBatch('paste clip');
     const createdClip = this.comp.addClip(newClipData, { skipHistory: true });
+    if (createdElement && createdClip.src) {
+      // Register URL ownership only after the clip exists in the composition.
+      this.onMediaUrlRegistered?.(createdClip.id, createdClip.src);
+    }
     this.comp.commitBatch();
 
     showToast(`Pasted "${createdClip.name}"`, 'success');
