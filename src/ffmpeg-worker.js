@@ -570,6 +570,8 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
     checkAborted();
     const hasAudio = Boolean(audioBuffer && audioBuffer.length > 0 && audioBuffer.duration > 0.05);
+    // Tiny/empty renders are not written to FFmpeg; release their buffer now.
+    if (!hasAudio) audioBuffer = null;
 
     // Encode mixed audio now, then release its large AudioBuffer before the
     // JPEG frame sequence accumulates in FFmpeg's virtual filesystem.
@@ -747,7 +749,10 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     assertMp4OutputPeakMemoryBudget(totalFrameBytes, mp4Data.byteLength, maxFrameBytes);
 
     if (onProgress) onProgress(100, 'Export complete');
-    return { blob: createMp4Blob(mp4Data), ext: 'mp4' };
+    const outputBlob = createMp4Blob(mp4Data);
+    // Blob owns the finished output; drop the JS readback view before cleanup.
+    mp4Data = null;
+    return { blob: outputBlob, ext: 'mp4' };
   } finally {
     await cleanupFiles(inputFiles, exportFFmpeg);
     if (offscreenCanvas) {
