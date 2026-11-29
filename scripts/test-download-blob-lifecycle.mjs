@@ -14,7 +14,7 @@ const urlApi = {
   },
   revokeObjectURL(url) { revoked.push(url); }
 };
-function makeDocument({ clickError = null, appendError = null } = {}) {
+function makeDocument({ clickError = null, appendError = null, createError = null } = {}) {
   return {
     body: {
       appendChild(anchor) {
@@ -24,6 +24,7 @@ function makeDocument({ clickError = null, appendError = null } = {}) {
     },
     createElement(tag) {
       assert.equal(tag, 'a');
+      if (createError) throw createError;
       return {
         style: {},
         click() {
@@ -60,5 +61,23 @@ assert.throws(() => downloadBlob(blob, 'append-failed.mp4', {
   urlApi, documentRef: makeDocument({ appendError: appendFailure }), setTimeoutFn: schedule
 }), /synthetic append failure/);
 assert.deepEqual(revoked, [firstUrl, 'blob:download-2', 'blob:download-3'], 'append failure must not leak the created URL');
+
+const createFailure = new Error('synthetic createElement failure');
+assert.throws(() => downloadBlob(blob, 'create-failed.mp4', {
+  urlApi, documentRef: makeDocument({ createError: createFailure }), setTimeoutFn: schedule
+}), /synthetic createElement failure/);
+assert.deepEqual(revoked, [
+  firstUrl, 'blob:download-2', 'blob:download-3', 'blob:download-4'
+], 'createElement failure must immediately revoke the already-created URL');
+
+const timerFailure = new Error('synthetic timer failure');
+assert.throws(() => downloadBlob(blob, 'timer-failed.mp4', {
+  urlApi, documentRef: makeDocument(), setTimeoutFn: () => { throw timerFailure; }
+}), /synthetic timer failure/);
+assert.deepEqual(revoked, [
+  firstUrl, 'blob:download-2', 'blob:download-3', 'blob:download-4', 'blob:download-5'
+], 'failure to schedule URL expiry must not leak the URL');
+assert.deepEqual(removed.slice(-1), ['blob:download-5'],
+  'the temporary anchor should still be detached when expiry scheduling fails');
 
 console.log('Blob download initiation, mobile URL retention and failure cleanup tests passed.');
