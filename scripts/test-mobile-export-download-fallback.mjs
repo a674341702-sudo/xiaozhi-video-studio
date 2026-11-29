@@ -23,7 +23,7 @@ console.log('Mobile export download fallback tests passed.');
 
 assert.match(main, /function scheduleExportDownloadFallbackCleanup\(element\)/,
   'initial and retry fallback expiry must share the resilient cleanup helper');
-assert.match(main, /exportDownloadFallbackTimer = null;[\\s\\S]*?cleanupExportDownloadFallback\(element\)/,
+assert.match(main, /exportDownloadFallbackTimer = null;[\s\S]*?cleanupExportDownloadFallback\(element\)/,
   'expiry callback must clear its retained timer handle before releasing the fallback');
 assert.ok(fallbackCleanup.includes("try { element.onclick = null; } catch (_) {}"),
   'the Blob-holding click closure must be released even if another DOM cleanup operation fails');
