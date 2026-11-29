@@ -1,6 +1,5 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { createMerchantScriptMessages, parseMerchantScriptResponse } from './merchant-script.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_MODELS = ['qwen3.7-plus', 'qwen4-max'];
@@ -122,6 +121,7 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
     const route = req.url === '/api/ai/chat' ? 'chat' : req.url === '/api/ai/merchant-script' ? 'merchant-script' : null;
     if (req.method !== 'POST' || !route) return sendJson(res, 404, { success: false, error: 'Not found' });
     if (process.env.AI_GATEWAY_ENABLED !== 'true') return sendJson(res, 503, { success: false, error: 'AI gateway is disabled' });
+    if (route === 'merchant-script') return sendJson(res, 503, { success: false, error: 'Merchant AI is unavailable until verified merchant sessions and persistent quota enforcement are connected' });
     const accessToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
     if (!accessToken) return sendJson(res, 503, { success: false, error: 'AI gateway access is not configured' });
     const suppliedToken = String(req.headers.authorization || '').startsWith('Bearer ')
