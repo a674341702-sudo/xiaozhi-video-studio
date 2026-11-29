@@ -594,7 +594,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       }));
       selector.value = catalog.some(voice => voice.id === selected)
         ? selected
-        : (catalog.find(voice => voice.id === 'hojo_zh_f_01')?.id || catalog[0].id);
+        : (catalog.find(voice => voice.id === 'xiaozhi_zh_f_warm')?.id || catalog[0].id);
     } catch (error) {
       console.warn('[小智 TTS] 音色目录暂不可用，保留内置真实音色列表：', error);
     }
@@ -902,7 +902,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       try {
         const wav = await synthesizeMerchantVoice({
           text: $('xzw-narration').value.trim(),
-          voice: $('xzw-ai-voice')?.value || 'hojo_zh_f_01'
+          voice: $('xzw-ai-voice')?.value || 'xiaozhi_zh_f_warm'
         });
         if (ttsGenerationVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期配音任务，请重新确认制作');
         voiceFile = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
