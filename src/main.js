@@ -339,6 +339,7 @@ async function initApp() {
   bindHomeDashboard();
   store = createDefaultStore();
   composition = new Composition(1920, 1080);
+  composition.onMediaUrlOwnershipChanged = references => mediaUrlRegistry.sync(references);
 
   // 1. Media Manager
   mediaManager = new MediaManager(composition, () => onCompositionChanged(), onMediaUrlRegistered, store);
