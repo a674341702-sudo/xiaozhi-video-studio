@@ -46,7 +46,7 @@ export function createLocalProjectId() {
   return globalThis.crypto?.randomUUID?.() || 'project-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
 }
 
-export async function saveLocalProject(project, media, projectId = LAST_PROJECT_ID) {
+export async function saveLocalProject(project, media, projectId = LAST_PROJECT_ID, { shouldSetActive = () => true } = {}) {
   const db = await openDatabase();
   try {
     const record = {
@@ -63,7 +63,12 @@ export async function saveLocalProject(project, media, projectId = LAST_PROJECT_
     };
     const tx = db.transaction([STORE_NAME, META_STORE], 'readwrite');
     tx.objectStore(STORE_NAME).put(record);
-    tx.objectStore(META_STORE).put({ key: LAST_ACTIVE_KEY, value: projectId });
+    // Evaluate ownership after opening IndexedDB, immediately before creating
+    // the write transaction. A stale queued save may persist its own record,
+    // but must never steal the active-project pointer from a newer session.
+    if (shouldSetActive()) {
+      tx.objectStore(META_STORE).put({ key: LAST_ACTIVE_KEY, value: projectId });
+    }
     await transactionDone(tx);
     return { savedAt: record.savedAt, mediaCount: record.media.length, id: projectId };
   } finally {
