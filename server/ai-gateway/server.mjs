@@ -3,7 +3,6 @@ import { timingSafeEqual } from 'node:crypto';
 import { createMerchantScriptMessages, parseMerchantScriptResponse } from './merchant-script.mjs';
 
 const MAX_BODY_BYTES = 64 * 1024;
-const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_MODELS = ['qwen3.7-plus', 'qwen4-max'];
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
@@ -24,13 +23,14 @@ export function createChatPayload({ messages, model = 'qwen3.7-plus', maxTokens 
 }
 
 function getValidatedBaseUrl(rawValue) {
-  let baseUrl = rawValue || DEFAULT_BASE_URL;
+  if (typeof rawValue !== 'string' || !rawValue.trim()) throw new Error('BAILIAN_BASE_URL must be explicitly configured for the selected workspace and region');
+  let baseUrl = rawValue.trim();
   while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
   let parsed;
   try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
-  const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.maas.aliyuncs.com');
+  const allowedHost = parsed.hostname.endsWith('.maas.aliyuncs.com');
   if (parsed.protocol !== 'https:' || !allowedHost || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/compatible-mode/v1' || parsed.port) {
-    throw new Error('BAILIAN_BASE_URL must be an HTTPS Alibaba Cloud OpenAI-compatible v1 base URL');
+    throw new Error('BAILIAN_BASE_URL must be an HTTPS Alibaba Cloud workspace-specific OpenAI-compatible v1 base URL');
   }
   return baseUrl;
 }
