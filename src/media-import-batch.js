@@ -11,7 +11,11 @@ export async function importMediaBatch(files, isCurrent, importOne, onError = ()
       continue;
     }
     try {
-      await importOne(file);
+      const result = await importOne(file);
+      if (result === null || result === undefined || result === false) {
+        summary.failed += 1;
+        continue;
+      }
       summary.imported += 1;
     } catch (error) {
       summary.failed += 1;
