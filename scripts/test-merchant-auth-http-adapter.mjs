@@ -27,6 +27,7 @@ const secret = randomBytes(32).toString('hex');
 const rateSecret = randomBytes(32).toString('hex');
 const revoked = new Set();
 const deps = {
+  allowedOrigin: 'https://studio.example.com',
   sessionOptions: { secret, ttlSeconds: 900 },
   sessionStore: { async isRevoked(id) { return revoked.has(id); }, async revoke(id) { revoked.add(id); } },
   rateLimitStore: { async consumeAttemptAtomic() { return { allowed: true }; } },
@@ -37,7 +38,7 @@ const deps = {
   } }
 };
 function httpRequest({ method = 'POST', url, headers = {}, chunks = [], remoteAddress = '203.0.113.22' }) {
-  return { method, url, headers, socket: { remoteAddress },
+  return { method, url, headers: { origin: 'https://studio.example.com', 'sec-fetch-site': 'same-origin', ...headers }, socket: { remoteAddress },
     async *[Symbol.asyncIterator]() { for (const chunk of chunks) yield chunk; } };
 }
 const httpLogin = await handleMerchantAuthHttpRequest(httpRequest({
@@ -46,6 +47,10 @@ const httpLogin = await handleMerchantAuthHttpRequest(httpRequest({
   chunks: ['{"phone":"13800138000","code":"123456","challengeId":"challenge_http_123456789"}']
 }), deps);
 assert.equal(httpLogin.statusCode, 200);
+const blocked = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { origin: 'https://other.example', 'sec-fetch-site': 'cross-site' } }), deps);
+assert.equal(blocked.statusCode, 403);
+const blockedMetadata = await handleMerchantAuthHttpRequest(httpRequest({ url: '/api/merchant/logout', headers: { 'sec-fetch-site': 'same-site' } }), deps);
+assert.equal(blockedMetadata.statusCode, 403);
 assert.match(httpLogin.headers['Set-Cookie'], /HttpOnly/);
 assert.equal(httpLogin.body.success, true);
 
