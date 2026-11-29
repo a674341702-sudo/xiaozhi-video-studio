@@ -21,3 +21,16 @@ assert.match(workerSource, /assertFrameMemoryBudget\(totalFrameBytes, frameBytes
 assert.match(workerSource, /await ffmpeg\.writeFile\(frameName, frameBuffer\);\s*\/\/ Only the retained FFmpeg filesystem copy remains after the write\.\s*totalFrameBytes = assertFrameMemoryBudget\(totalFrameBytes, frameBytes, maxFrameBytes\)/,
   'after writing, only the retained WASM filesystem copy should remain in the cumulative budget');
 console.log('Frame transfer peak-memory integration tests passed.');
+
+import { assertMp4OutputPeakMemoryBudget } from '../src/export-frame-budget.js';
+assert.equal(assertMp4OutputPeakMemoryBudget(10,20,100),70,
+  'MP4 handoff should account for WASM output, JS readback, and Blob storage');
+assert.throws(()=>assertMp4OutputPeakMemoryBudget(10,30,100),/超过手机导出保护上限/);
+assert.throws(()=>assertMp4OutputPeakMemoryBudget(-1,1,100),/大小无效/);
+assert.throws(()=>assertMp4OutputPeakMemoryBudget(0,0,100),/大小无效/);
+assert.throws(()=>assertMp4OutputPeakMemoryBudget(0,Number.MAX_SAFE_INTEGER,100),/大小无效/);
+console.log('MP4 output handoff memory tests passed.');
+
+assert.match(workerSource, /assertMp4OutputPeakMemoryBudget\(totalFrameBytes, mp4Data\.byteLength, maxFrameBytes\)/,
+  'MP4 readback and Blob creation must share the export peak-memory guard');
+console.log('MP4 output handoff integration tests passed.');
