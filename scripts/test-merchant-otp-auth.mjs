@@ -14,7 +14,7 @@ const rateOptions = { rateLimitStore, rateLimitSecret, clientIp: '203.0.113.7', 
 const provider = {
   async verifyOtp(input) {
     providerInput = input;
-    return { verified: true, merchantId: 'trusted-merchant-42', phone: input.phone };
+    return { verified: true, consumed: true, merchantId: 'trusted-merchant-42', phone: input.phone };
   }
 };
 const base = { phone: '+86 138 0013 8000', code: '123456', challengeId, identityProvider: provider, ...rateOptions, sessionOptions };
@@ -23,6 +23,7 @@ assert.equal(result.success, true);
 assert.equal(providerInput.phone, '13800138000');
 assert.equal(providerInput.code, '123456');
 assert.equal(providerInput.challengeId, challengeId);
+assert.equal(providerInput.consumeChallenge, true);
 assert.equal(attempts.length, 1);
 assert.equal(attempts[0].challengeId, challengeId);
 assert.equal(attempts[0].phoneKey.length, 64);
@@ -59,7 +60,10 @@ assert.equal((await authenticateMerchantWithOtp({
   ...base, identityProvider: { async verifyOtp() { return { verified: false }; } }
 })).statusCode, 401);
 assert.equal((await authenticateMerchantWithOtp({
-  ...base, identityProvider: { async verifyOtp() { return { verified: true, merchantId: 'forged' }; } }
+  ...base, identityProvider: { async verifyOtp(input) { return { verified: true, consumed: false, merchantId: 'trusted-merchant-42', phone: input.phone }; } }
+})).reason, 'identity_verification_failed');
+assert.equal((await authenticateMerchantWithOtp({
+  ...base, identityProvider: { async verifyOtp() { return { verified: true, consumed: true, merchantId: 'forged' }; } }
 })).reason, 'identity_verification_failed');
 assert.equal((await authenticateMerchantWithOtp({
   ...base, identityProvider: { async verifyOtp() { throw new Error('provider offline'); } }
