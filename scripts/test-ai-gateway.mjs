@@ -29,10 +29,11 @@ const result = await callBailianChat({
   },
   fetchImpl: async (url, options) => {
     captured = { url, options };
-    return { ok: true, json: async () => ({ model: 'qwen3.7-plus', choices: [{ message: { content: '你好，欢迎光临！' } }] }) };
+    return { ok: true, json: async () => ({ model: 'qwen3.7-plus', usage: { prompt_tokens: 21, completion_tokens: 13, total_tokens: 34 }, choices: [{ message: { content: '你好，欢迎光临！' } }] }) };
   }
 });
 assert.equal(result.content, '你好，欢迎光临！');
+assert.deepEqual(result.usage, { promptTokens: 21, completionTokens: 13, totalTokens: 34 });
 assert.equal(captured.options.headers.Authorization, 'Bearer test-only-key');
 assert.equal(captured.url, 'https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions');
 assert.equal(JSON.parse(captured.options.body).max_tokens, 1000);
