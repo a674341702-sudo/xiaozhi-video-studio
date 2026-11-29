@@ -31,3 +31,10 @@ assert.match(workerSource, /if \(!\(Math\.abs\(video\.currentTime - safeOffset\)
 
 assert.match(workerSource, /const onSeeked = \(\) => \{\s*\/\/ loadeddata and canplay may both fire[\s\S]*?if \(handled \|\| frameCallbackId !== null\) return;/,
   'multiple readiness events must not schedule duplicate frame callbacks for one seek');
+
+const initializationBlock = workerSource.match(/abortSignal\?\.addEventListener\('abort', terminateOnAbort, \{ once: true \}\);([\s\S]*?)\n  \} finally \{/);
+assert.ok(initializationBlock, 'FFmpeg initialization must retain its cleanup boundary');
+assert.match(initializationBlock[1], /try \{[\s\S]*?instance\.on\('log'/,
+  'FFmpeg log listener registration must be protected by initialization cleanup');
+assert.match(initializationBlock[1], /instance\.on\('log'[\s\S]*?if \(onProgress\) onProgress\(0\\);[\s\S]*?try \{/,
+  'initial progress callbacks must also be inside initialization cleanup');
