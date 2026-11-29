@@ -10,7 +10,7 @@
   - 仅在确认 Key 类型、地域和计费方案匹配时才使用对应 Base URL。Token Plan、Coding Plan 和按量计费 Key 的地址不能混用。
 - `AI_GATEWAY_ACCESS_TOKEN`：至少 32 字节的高强度随机网关访问令牌。未配置或长度不足时，聊天接口关闭；令牌只保存在服务端，不得写进前端代码、网页配置或公开仓库。
 - `AI_GATEWAY_HOST`：监听地址，默认 `127.0.0.1`。只有在部署环境已配置访问令牌、网络入口和限流保护后，才可显式设置为外部监听地址。
-- `BAILIAN_ALLOWED_MODELS`：可选，逗号分隔模型白名单；默认只允许 qwen-plus、qwen-turbo、qwen-max、qwen3.8-flash、qwen3.8-max。
+- `BAILIAN_ALLOWED_MODELS`：可选，逗号分隔模型白名单；默认只允许 qwen-plus、qwen-turbo、qwen-max；新增模型必须先核对当前地域可用列表并加入测试。
 - `PORT`：可选，默认 9000。
 
 ## 运行
