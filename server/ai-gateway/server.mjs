@@ -6,6 +6,7 @@ const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
 const requestBuckets = new Map();
+const MAX_RATE_BUCKETS = 5000;
 
 export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
@@ -71,13 +72,29 @@ function isRateLimited(key, now = Date.now()) {
   return current.count > RATE_LIMIT;
 }
 
+export function isRateLimited(key, now = Date.now()) {
+  const current = requestBuckets.get(key);
+  if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
+    if (requestBuckets.size >= MAX_RATE_BUCKETS) {
+      for (const [bucketKey, bucket] of requestBuckets) {
+        if (now - bucket.startedAt >= RATE_WINDOW_MS) requestBuckets.delete(bucketKey);
+      }
+      if (requestBuckets.size >= MAX_RATE_BUCKETS) return true;
+    }
+    requestBuckets.set(key, { startedAt: now, count: 1 });
+    return false;
+  }
+  current.count += 1;
+  return current.count > RATE_LIMIT;
+}
+
 export function startAiGateway({ port = Number(process.env.PORT) || 9000, host = process.env.AI_GATEWAY_HOST || '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/ai/health') {
       return sendJson(res, 200, {
         success: true,
         provider: 'aliyun-bailian',
-        configured: Boolean(process.env.DASHSCOPE_API_KEY && process.env.BAILIAN_BASE_URL),
+        configured: Boolean(process.env.DASHSCOPE_API_KEY),
         protected: Boolean(process.env.AI_GATEWAY_ACCESS_TOKEN)
       });
     }
