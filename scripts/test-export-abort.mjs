@@ -45,6 +45,8 @@ assert.match(workerSource, /function reportFFmpegProgress\(onProgress, \.\.\.arg
 const callbackCalls = [...workerSource.matchAll(/onProgress\s*\(/g)];
 assert.equal(callbackCalls.length, 1,
   'all progress notifications must pass through the guarded callback wrapper');
+assert.match(workerSource, /try \{\s*await cleanupFiles\(inputFiles, exportFFmpeg\);\s*\} finally \{[\s\S]*?offscreenCanvas\.width = 0[\s\S]*?offscreenCanvas\.height = 0/,
+  'offscreen canvas backing stores must be released even if FFmpeg file cleanup fails');
 assert.match(workerSource, /reportFFmpegProgress\(onProgress, 100\)/,
   'shared and newly loaded FFmpeg instances must use guarded progress reporting');
 assert.doesNotMatch(initializationBlock[1], /onProgress|reportFFmpegProgress/,
