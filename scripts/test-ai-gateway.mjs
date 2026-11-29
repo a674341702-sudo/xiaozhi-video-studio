@@ -87,6 +87,15 @@ try {
   const unauthorized = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
   assert.equal(unauthorized.status, 401);
 
+  process.env.AI_GATEWAY_ACCESS_TOKEN = 'too-short';
+  const shortToken = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer too-short', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages })
+  });
+  assert.equal(shortToken.status, 401);
+  process.env.AI_GATEWAY_ACCESS_TOKEN = 'test-access-token-which-is-at-least-32-bytes';
+
   const wrongType = await fetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'text/plain' },
@@ -107,6 +116,14 @@ try {
     body: JSON.stringify({ messages })
   });
   assert.equal(missingProviderKey.status, 503);
+
+  const oversized = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ padding: 'x'.repeat(70 * 1024) })
+  });
+  assert.equal(oversized.status, 413);
+  assert.equal(oversized.headers.get('x-content-type-options'), 'nosniff');
 } finally {
   await new Promise((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
   if (previousToken === undefined) delete process.env.AI_GATEWAY_ACCESS_TOKEN;
