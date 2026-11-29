@@ -44,12 +44,14 @@ assert.equal(registered[0].url, 'blob:source');
 assert.notEqual(registered[0].id, 'source', 'paste must register the newly created clip identity');
 
 let failedRegistrationCount = 0;
+let failedBatchCancelled = false;
 const failedManager = Object.create(ClipboardManager.prototype);
 Object.assign(failedManager, {
   comp: {
     startBatch() {},
     addClip() { throw new Error('simulated insertion failure'); },
-    commitBatch() { assert.fail('failed insertion must not commit'); }
+    commitBatch() { assert.fail('failed insertion must not commit'); },
+    cancelBatch() { failedBatchCancelled = true; }
   },
   getCurrentTime: () => 8,
   onMediaUrlRegistered() { failedRegistrationCount++; },
@@ -58,5 +60,6 @@ Object.assign(failedManager, {
 failedManager.clipboardData = { ...sourceClip };
 assert.throws(() => failedManager.paste(), /simulated insertion failure/);
 assert.equal(failedRegistrationCount, 0, 'failed clip insertion must not leave a phantom URL registry owner');
+assert.equal(failedBatchCancelled, true, 'failed paste must close its history batch');
 
 console.log('Clipboard media URL ownership tests passed.');
