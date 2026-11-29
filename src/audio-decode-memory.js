@@ -29,3 +29,18 @@ export function assertDecodedAudioMemoryBudget(currentBytes, nextBytes, maxBytes
   }
   return total;
 }
+ 
+
+/** Reserve the mixed output first, then cap retained decoded source buffers. */
+export function getDecodedAudioMemoryBudget(maxTotalBytes, mixedOutputBytes) {
+  if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes <= 0 ||
+      !Number.isSafeInteger(mixedOutputBytes) || mixedOutputBytes < 0 ||
+      mixedOutputBytes > maxTotalBytes) {
+    throw new Error('音频总内存预算无效，请缩短视频或恢复默认导出设置后重试。');
+  }
+  const remaining = maxTotalBytes - mixedOutputBytes;
+  if (remaining < 1) {
+    throw new Error('混音输出已占满手机音频内存预算，请缩短视频后重试。');
+  }
+  return Math.min(Math.floor(maxTotalBytes * 0.5), remaining);
+}
