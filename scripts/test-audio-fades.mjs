@@ -10,7 +10,8 @@ assert.deepEqual(voice.map(point => point.time), [0, 0.18, 11.82, 12]);
 assert.equal(voice[1].value, 1);
 
 const short = getAudioFadeKeyframes(0.3, 0.7, 1.2, 1.2);
-assert.deepEqual(short.map(point => point.time), [0, 0.1, 0.2, 0.3]);
+assert.ok(short.map(point => point.time).every((time, index) => Math.abs(time - [0, 0.1, 0.2, 0.3][index]) < 1e-12),
+  'short fade boundaries should remain numerically accurate within floating-point tolerance');
 assert.deepEqual(short.map(point => point.value), [0, 0.7, 0.7, 0]);
 
 assert.deepEqual(getAudioFadeKeyframes(0, 1), []);
