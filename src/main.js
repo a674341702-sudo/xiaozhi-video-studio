@@ -34,7 +34,7 @@ import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { createProjectTabPresence } from './project-tab-presence.js';
-import { cleanupExportDownloadFallback } from './export-download-fallback.js';
+import { cleanupExportDownloadFallback, clearExportDownloadFallbackTimer, resetExportDownloadFallback } from './export-download-fallback.js';
 
 // --- Global State ---
 let composition = null;
@@ -884,6 +884,22 @@ function bindDropHandlers() {
 }
 
 // --- Export Handling ---
+function scheduleExportDownloadFallbackCleanup(element) {
+  exportDownloadFallbackTimer = clearExportDownloadFallbackTimer(exportDownloadFallbackTimer);
+  try {
+    exportDownloadFallbackTimer = setTimeout(() => {
+      exportDownloadFallbackTimer = null;
+      cleanupExportDownloadFallback(element);
+    }, 5 * 60 * 1000);
+  } catch (error) {
+    // The downloadBlob URL has its own expiry. If this UI timer cannot be
+    // scheduled, immediately remove the stale link and its Blob-holding closure.
+    exportDownloadFallbackTimer = null;
+    cleanupExportDownloadFallback(element);
+    console.warn('备用下载入口定时清理不可用，已立即清理入口：', error);
+  }
+}
+
 async function handleExport() {
   if (composition.clips.length === 0) {
     showToast('请至少添加一个素材后再导出', 'warning');
@@ -895,6 +911,11 @@ async function handleExport() {
     return;
   }
 
+  // A new export retires the previous download link and its Blob-holding closure.
+  exportDownloadFallbackTimer = resetExportDownloadFallback(
+    document.getElementById('export-download-fallback'),
+    exportDownloadFallbackTimer
+  );
   isExporting = true;
   exportAbortController = new AbortController();
   const signal = exportAbortController.signal;
@@ -962,15 +983,9 @@ async function handleExport() {
         downloadFallback.href = retryUrl;
         downloadFallback.download = filename;
         downloadFallback.hidden = false;
-        if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
-        exportDownloadFallbackTimer = setTimeout(() => {
-          cleanupExportDownloadFallback(downloadFallback);
-        }, 5 * 60 * 1000);
+        scheduleExportDownloadFallbackCleanup(downloadFallback);
       };
-      if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
-      exportDownloadFallbackTimer = setTimeout(() => {
-        cleanupExportDownloadFallback(downloadFallback);
-      }, 5 * 60 * 1000);
+      scheduleExportDownloadFallbackCleanup(downloadFallback);
     }
     showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
   } catch (err) {
