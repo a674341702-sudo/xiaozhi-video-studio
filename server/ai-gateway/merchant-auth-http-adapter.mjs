@@ -68,6 +68,9 @@ const errorResponse = (statusCode, error) => ({
  * status/headers/body to the socket; this function never registers a public route.
  */
 export async function handleMerchantAuthHttpRequest(request, dependencies = {}) {
+  if (!isMerchantAuthRequestSameOrigin(request, dependencies.allowedOrigin)) {
+    return errorResponse(403, 'cross_origin_request_rejected');
+  }
   const method = request?.method;
   const path = request?.url;
   if (method === 'POST' && path === '/api/merchant/login') {
