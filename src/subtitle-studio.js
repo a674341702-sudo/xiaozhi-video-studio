@@ -262,14 +262,18 @@ export function initSubtitleStudio({ composition, onCompositionChanged }) {
       state.transcriber = null;
     } catch (error) {
       console.error('Chinese subtitle transcription failed:', error);
-      const message = error?.message || String(error);
-      const network = /fetch|network|load failed|failed to fetch|http/i.test(message);
-      const memory = /memory|allocation|out of memory|wasm/i.test(message);
-      setStatus(network
-        ? '识别组件或模型下载失败。可能是当前网络无法访问 esm.sh / Hugging Face，请换稳定网络后重试。详细信息：' + message
-        : memory
-          ? '手机内存不足。请关闭其他应用，改用更短的音频和轻量模型。详细信息：' + message
-          : '识别失败：' + message, 0);
+      if (cancellation.isCancelled()) {
+        setStatus('识别已取消，已停止继续处理。', 0);
+      } else {
+        const message = error?.message || String(error);
+        const network = /fetch|network|load failed|failed to fetch|http/i.test(message);
+        const memory = /memory|allocation|out of memory|wasm/i.test(message);
+        setStatus(network
+          ? '识别组件或模型下载失败。可能是当前网络无法访问 esm.sh / Hugging Face，请换稳定网络后重试。详细信息：' + message
+          : memory
+            ? '手机内存不足。请关闭其他应用，改用更短的音频和轻量模型。详细信息：' + message
+            : '识别失败：' + message, 0);
+      }
       try { state.transcriber?.dispose(); } catch (_) {}
       state.transcriber = null;
     } finally {
