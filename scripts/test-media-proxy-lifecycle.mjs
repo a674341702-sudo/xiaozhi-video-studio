@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { applyGeneratedProxy } from '../src/media-proxy-lifecycle.js';
 
-const revoked = [];
 let changed = 0;
 const clip = { id: 'clip-1', src: 'blob:source' };
 const composition = { getClip: id => id === clip.id ? clip : null };
 
 assert.equal(
-  applyGeneratedProxy(composition, 'clip-1', 'blob:source', 'blob:proxy', url => revoked.push(url), () => changed++),
+  applyGeneratedProxy(composition, 'clip-1', 'blob:source', 'blob:proxy', () => changed++),
   true,
   'a proxy should attach while its source clip is still active'
 );
@@ -17,11 +16,11 @@ assert.equal(changed, 1);
 assert.deepEqual(revoked, []);
 
 assert.equal(
-  applyGeneratedProxy(composition, 'deleted-clip', 'blob:deleted', 'blob:orphan', url => revoked.push(url)),
+  applyGeneratedProxy(composition, 'deleted-clip', 'blob:deleted', 'blob:orphan', ),
   false,
   'a proxy for a deleted clip must not be attached'
 );
-assert.deepEqual(revoked, ['blob:deleted']);
+assert.deepEqual(revoked, [], 'the media URL registry, not an individual stale clip callback, owns proxy release');
 
 const replacedClip = { id: 'clip-2', src: 'blob:new-source' };
 const replacedComposition = { getClip: id => id === replacedClip.id ? replacedClip : null };
@@ -30,7 +29,7 @@ assert.equal(
   false,
   'a proxy must not attach when the clip id now points to different source media'
 );
-assert.deepEqual(revoked, ['blob:deleted', 'blob:old-source']);
+assert.deepEqual(revoked, [], 'a stale callback must not revoke a source that another clip may still reference');
 
 
 const mobileClip = { id: 'clip-mobile', src: 'blob:mobile-source', proxySrc: null, proxyState: 'pending' };
