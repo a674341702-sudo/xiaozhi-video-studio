@@ -103,11 +103,17 @@ export function createPostgresQuotaStore(pool) {
           [identity.principal_id, identity.day_key]
         );
         const result = await client.query(
-          'SELECT principal_id, day_key, reserved_tokens, status FROM xz_ai_quota_reservations WHERE id = $1 FOR UPDATE',
+          'SELECT principal_id, day_key, reserved_tokens, actual_tokens, release_reason, status FROM xz_ai_quota_reservations WHERE id = $1 FOR UPDATE',
           [reservationId]
         );
         const reservation = result.rows?.[0];
-        if (!reservation || reservation.status !== 'pending') return { settled: false, reason: 'reservation_not_pending' };
+        if (!reservation) return { settled: false, reason: 'reservation_not_pending' };
+        if (reservation.status === 'settled') {
+          return Number(reservation.actual_tokens) === actualTokens
+            ? { settled: true, alreadySettled: true }
+            : { settled: false, reason: 'settlement_payload_conflict' };
+        }
+        if (reservation.status !== 'pending') return { settled: false, reason: 'reservation_not_pending' };
         const reservedTokens = Number(reservation.reserved_tokens);
         if (!Number.isSafeInteger(reservedTokens) || actualTokens > reservedTokens) return { settled: false, reason: 'actual_usage_exceeds_reservation' };
         await client.query(
@@ -140,7 +146,13 @@ export function createPostgresQuotaStore(pool) {
           [reservationId]
         );
         const reservation = result.rows?.[0];
-        if (!reservation || reservation.status !== 'pending') return { released: false, reason: 'reservation_not_pending' };
+        if (!reservation) return { released: false, reason: 'reservation_not_pending' };
+        if (reservation.status === 'released') {
+          return reservation.release_reason === reason
+            ? { released: true, alreadyReleased: true }
+            : { released: false, reason: 'release_payload_conflict' };
+        }
+        if (reservation.status !== 'pending') return { released: false, reason: 'reservation_not_pending' };
         const reservedTokens = Number(reservation.reserved_tokens);
         if (!Number.isSafeInteger(reservedTokens) || reservedTokens < 1) throw new Error('Stored reservation token count is invalid');
         await client.query(
