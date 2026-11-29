@@ -845,24 +845,26 @@ async function handleExport() {
   exportAbortController = new AbortController();
   const signal = exportAbortController.signal;
 
-  pause();
-  showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
-
-  if (progressCancelBtn) {
-    progressCancelBtn.textContent = '取消导出';
-    progressCancelBtn.disabled = false;
-    progressCancelBtn.onclick = () => {
-      if (!exportAbortController || exportAbortController.signal.aborted) return;
-      // Keep the progress dialog visible until the exporter has actually
-      // stopped and released its resources; do not report cancellation early.
-      progressCancelBtn.disabled = true;
-      progressCancelBtn.textContent = '正在停止…';
-      if (progressSubtitle) progressSubtitle.textContent = '正在停止渲染并释放手机内存，请稍候。';
-      exportAbortController.abort();
-    };
-  }
-
   try {
+    // Include UI setup in the same recovery boundary as the export itself.
+    // A throwing dialog/button update must not leave the editor permanently locked.
+    pause();
+    showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
+
+    if (progressCancelBtn) {
+      progressCancelBtn.textContent = '取消导出';
+      progressCancelBtn.disabled = false;
+      progressCancelBtn.onclick = () => {
+        if (!exportAbortController || exportAbortController.signal.aborted) return;
+        // Keep the progress dialog visible until the exporter has actually
+        // stopped and released its resources; do not report cancellation early.
+        progressCancelBtn.disabled = true;
+        progressCancelBtn.textContent = '正在停止…';
+        if (progressSubtitle) progressSubtitle.textContent = '正在停止渲染并释放手机内存，请稍候。';
+        exportAbortController.abort();
+      };
+    }
+
     const width = parseInt(exportWidthEl?.value, 10) || composition.width;
     const height = parseInt(exportHeightEl?.value, 10) || composition.height;
     const fps = parseInt(exportFpsEl?.value, 10) || 30;
