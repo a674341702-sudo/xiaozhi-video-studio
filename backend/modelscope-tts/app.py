@@ -151,7 +151,7 @@ def synthesize(payload: TTSRequest, request: Request):
                     headers={**_yovoice_headers(), "Content-Type": "application/json"},
                     json={"text": text, "modelId": KOKORO_MODEL_ID,
                           "voiceId": KOKORO_VOICES[payload.voice]["speaker"]},
-                    timeout=180.0,
+                    timeout=300.0,
                 )
             if response.status_code != 200:
                 detail = "Kokoro 语音生成失败（HTTP " + str(response.status_code) + "）"
