@@ -40,6 +40,8 @@ worker.emit('message', { type: 'sherpa-onnx-tts-ready', modelType: 2, numSpeaker
 assert.equal((await client.ready).modelType, 2);
 
 const generation = client.generate('  欢迎来到小智视频。  ');
+// generate() waits for the already-resolved ready promise before posting.
+await new Promise(resolve => setImmediate(resolve));
 assert.deepEqual(worker.messages.at(-1), {
   type: 'generate',
   text: '欢迎来到小智视频。',
