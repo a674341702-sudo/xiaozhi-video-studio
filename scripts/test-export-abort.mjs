@@ -36,5 +36,5 @@ const initializationBlock = workerSource.match(/abortSignal\?\.addEventListener\
 assert.ok(initializationBlock, 'FFmpeg initialization must retain its cleanup boundary');
 assert.match(initializationBlock[1], /try \{[\s\S]*?instance\.on\('log'/,
   'FFmpeg log listener registration must be protected by initialization cleanup');
-assert.match(initializationBlock[1], /instance\.on\('log'[\s\S]*?if \(onProgress\) onProgress\(0\\);[\s\S]*?try \{/,
+assert.match(initializationBlock[1], /instance\.on\('log'[\s\S]*?if \(onProgress\) onProgress\(0\);[\s\S]*?try \{/,
   'initial progress callbacks must also be inside initialization cleanup');
