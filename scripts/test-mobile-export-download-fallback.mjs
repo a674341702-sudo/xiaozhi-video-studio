@@ -23,7 +23,7 @@ console.log('Mobile export download fallback tests passed.');
 
 assert.equal((main.match(/cleanupExportDownloadFallback\(downloadFallback\)/g) || []).length, 2,
   'both initial and retried fallback expiry paths must use the resilient cleanup helper');
-assert.match(fallbackCleanup, /try \{ element\\.onclick = null; \} catch \(_\) \{\}/,
+assert.ok(fallbackCleanup.includes("try { element.onclick = null; } catch (_) {}"),
   'the Blob-holding click closure must be released even if another DOM cleanup operation fails');
 
 
