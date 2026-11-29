@@ -10,7 +10,7 @@ import { takeSelectedFiles } from './media-file-selection.js';
 import { createImportGeneration } from './media-import-generation.js';
 import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } from './image-dimensions.js';
 import { isMobileMediaDevice } from './utils.js';
-import { cleanupFailedMediaElement } from './media-element-cleanup.js';
+import { cleanupFailedMediaElement, addMediaClipSafely } from './media-element-cleanup.js';
 
 // Mobile browsers can occasionally leave media metadata loading unresolved.
 // Bound the wait so the workflow can show a useful error instead of hanging forever.
@@ -200,7 +200,7 @@ export class MediaManager {
     const posX = Math.round((this.comp.width - targetW) / 2);
     const posY = Math.round((this.comp.height - targetH) / 2);
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: videoTrack.id,
       type: 'video',
       name: file.name,
@@ -313,7 +313,7 @@ export class MediaManager {
     const posX = Math.round((this.comp.width - targetW) / 2);
     const posY = Math.round((this.comp.height - targetH) / 2);
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: imgTrack ? imgTrack.id : 'v1',
       type: 'image',
       name: file.name,
@@ -374,7 +374,7 @@ export class MediaManager {
       audioTrack = this.comp.addAudioTrack();
     }
 
-    const clip = this.comp.addClip({
+    const clip = addMediaClipSafely(this.comp, {
       trackId: audioTrack.id,
       type: 'audio',
       name: file.name,
