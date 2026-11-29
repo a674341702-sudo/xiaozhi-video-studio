@@ -20,6 +20,11 @@ assert.match(css, /\.export-download-fallback\s*\{/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 console.log('Mobile export download fallback tests passed.');
 
+const fallbackExpiryCleanup = main.match(/downloadFallback\.removeAttribute\('href'\);\s*downloadFallback\.removeAttribute\('download'\);\s*downloadFallback\.onclick = null;/g) || [];
+assert.equal(fallbackExpiryCleanup.length, 2,
+  'both the initial fallback and a retried fallback must release the Blob-holding click handler when their URL expires');
+
+
 assert.match(main, /let exportDownloadFallbackTimer = null/);
 assert.match(main, /downloadFallback\.onclick = event =>/);
 assert.match(main, /event\.preventDefault\(\)/);
