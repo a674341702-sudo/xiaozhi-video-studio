@@ -70,9 +70,9 @@ POST /v1/tts，Content-Type: application/json
 - MOSS-TTS-Nano 支持中文、多语种和参考音频 voice cloning；克隆流程可用短参考录音，不要求为每种声音重新微调。
 - 官方提供独立 ONNX CPU 推理路径，推理时无需 PyTorch；模型仓库说明可在 CPU 上运行，并提供流式解码。
 - ONNX 推理需要两组模型资源：`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` 与配套的 `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX`，不能只下载其中一个。
-- 官方代码仓库标注 Apache-2.0；ONNX 模型卡也标注 Apache-2.0。正式分发前仍需逐项保留模型、代码及依赖的许可证和 NOTICE。
+- ONNX TTS 模型卡标注 Apache-2.0；但官方 GitHub README 的 License 段落明确提示：根目录 LICENSE 文件发布前，仓库代码暂按未获授权处理。因此不能把整个官方代码仓库直接认定为 Apache-2.0，也不能在未核对根目录 LICENSE、模型卡和依赖许可前打包分发。
 - 官方资料报告单核/四核 CPU 的可运行性，但这不是我们目标托管环境的性能保证。
-- 已检索到 ModelScope 上存在 `openmoss/MOSS-TTS-Nano` 模型页，可作为国内下载路线进一步核查；但当前公开资料尚不能确认它是否包含与官方 ONNX CPU 版本完全匹配的两组 ONNX 权重。不能仅凭模型页存在就宣称 ONNX 权重已在国内镜像齐全。
+- 官方 README 的 ONNX 权重链接目前指向 Hugging Face 两个仓库；其 ModelScope 权重表格没有列出对应下载地址。此前检索到的 ModelScope `openmoss/MOSS-TTS-Nano` 页面只能作为线索，不能据此认定它包含完整匹配的两组 ONNX 权重。国内可下载性仍未确认。
 
 官方资料：
 - https://github.com/OpenMOSS/MOSS-TTS-Nano
