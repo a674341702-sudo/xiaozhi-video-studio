@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [workflow, client, indexHtml, config, music] = await Promise.all([
+  readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/tts/remote-tts-client.js', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../public/xiaozhi-config.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/default-music.js', import.meta.url), 'utf8')
+]);
+
+assert.match(workflow, /synthesizeMerchantVoice/);
+assert.match(workflow, /isRemoteTtsConfigured/);
+assert.match(workflow, /id="xzw-ai-voice"/);
+assert.match(workflow, /模型只在项目服务器运行，商家手机不下载模型/);
+assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
+assert.match(workflow, /voiceFile = new File\(\[wav\], '小智AI普通话配音\.wav'/);
+assert.match(workflow, /pendingVoiceFile = voiceFile/);
+assert.match(workflow, /createDefaultMusicFile\(\)/);
+assert.match(workflow, /if \(!voiceFile\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
+assert.match(client, /response\.headers\.get\('content-type'\)/);
+assert.match(client, /signature\.slice\(0, 4\) !== 'RIFF'/);
+assert.match(client, /MAX_TTS_WAV_BYTES/);
+assert.ok(indexHtml.indexOf('xiaozhi-config.js') < indexHtml.indexOf('./src/main.js'),
+  'central endpoint configuration must load before app initialization');
+assert.match(config, /ttsEndpoint: ''/);
+assert.match(music, /schedulePad/);
+assert.match(music, /scheduleBass/);
+assert.match(music, /schedulePluck/);
+
+console.log('商家工作流统一 AI 人声与自动配乐接入契约测试通过');
