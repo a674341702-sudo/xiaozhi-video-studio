@@ -38,8 +38,9 @@ WITH reservation_totals AS (
   GROUP BY principal_id, day_key
 )
 SELECT
-  d.principal_id,
-  d.day_key,
+  COALESCE(d.principal_id, t.principal_id) AS principal_id,
+  COALESCE(d.day_key, t.day_key) AS day_key,
+  (d.principal_id IS NOT NULL) AS daily_bucket_exists,
   d.request_count,
   COALESCE(t.expected_request_count, 0) AS expected_request_count,
   d.used_tokens,
@@ -47,13 +48,16 @@ SELECT
   d.pending_tokens,
   COALESCE(t.expected_pending_tokens, 0) AS expected_pending_tokens
 FROM xz_ai_quota_daily AS d
-LEFT JOIN reservation_totals AS t
+FULL OUTER JOIN reservation_totals AS t
   ON t.principal_id = d.principal_id
  AND t.day_key = d.day_key
-WHERE d.request_count <> COALESCE(t.expected_request_count, 0)
+WHERE d.principal_id IS NULL
+   OR t.principal_id IS NULL
+   OR d.request_count <> COALESCE(t.expected_request_count, 0)
    OR d.used_tokens <> COALESCE(t.expected_used_tokens, 0)
    OR d.pending_tokens <> COALESCE(t.expected_pending_tokens, 0)
-ORDER BY d.day_key DESC, d.principal_id;
+ORDER BY COALESCE(d.day_key, t.day_key) DESC,
+         COALESCE(d.principal_id, t.principal_id);
 
 
 -- 3) Reservation state-integrity audit.
