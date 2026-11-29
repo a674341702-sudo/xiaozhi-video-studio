@@ -85,3 +85,14 @@ MOSS-TTS-Nano 值得继续做独立实验，但目前不能直接放进小智视
 - https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX
 - https://github.com/OpenMOSS/MOSS-TTS-Nano
 - https://github.com/OpenMOSS/MOSS-TTS-Nano-Reader
+
+
+### Reader 扩展清单补充核验
+
+进一步读取官方 Reader 的 `extension/manifest.json` 后，确认它声明了对 `huggingface.co`、`*.huggingface.co`、`*.hf.co` 的 host permissions，并将 ONNX Runtime WASM 文件作为扩展可访问资源。其快速 PoC 的模型准备流程也会自动下载模型。
+
+这意味着：
+- “推理发生在浏览器本地”不等于“运行时完全不访问海外站点”。
+- 不可直接照搬官方 Reader 扩展清单或默认模型准备流程到小智视频。
+- 我们的实验必须自行管理模型资源来源，并在 Playwright/浏览器网络层阻断所有非本站请求；离线加载第二次启动也必须成功。
+- Reader 的桌面扩展路线不能作为 Android Chrome 或微信内置浏览器兼容性证据。
