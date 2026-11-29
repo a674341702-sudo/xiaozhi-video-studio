@@ -8,23 +8,32 @@ export function downloadBlob(blob, filename, {
   setTimeoutFn = setTimeout
 } = {}) {
   const url = urlApi.createObjectURL(blob);
-  const anchor = documentRef.createElement('a');
+  let anchor = null;
 
   try {
+    // Keep element creation inside the guarded section: embedded browsers can
+    // throw here too, after the Blob URL has already been allocated.
+    anchor = documentRef.createElement('a');
     anchor.href = url;
     anchor.download = filename;
     anchor.style.display = 'none';
     documentRef.body.appendChild(anchor);
     anchor.click();
   } catch (error) {
-    try { anchor.remove(); } catch (_) {}
+    try { anchor?.remove(); } catch (_) {}
     try { urlApi.revokeObjectURL(url); } catch (_) {}
     throw error;
   }
 
   try { anchor.remove(); } catch (_) {}
-  setTimeoutFn(() => {
+  try {
+    setTimeoutFn(() => {
+      try { urlApi.revokeObjectURL(url); } catch (_) {}
+    }, 5 * 60 * 1000);
+  } catch (error) {
+    // Do not strand a Blob URL forever if the browser cannot schedule expiry.
     try { urlApi.revokeObjectURL(url); } catch (_) {}
-  }, 5 * 60 * 1000);
+    throw error;
+  }
   return url;
 }
