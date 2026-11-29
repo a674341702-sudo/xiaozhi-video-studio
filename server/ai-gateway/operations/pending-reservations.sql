@@ -102,6 +102,7 @@ WHERE
   OR (r.status = 'released'
     AND (r.actual_tokens IS NOT NULL OR r.release_reason IS NULL
       OR r.finalized_at IS NULL))
+  OR r.status IS NULL
   OR r.status NOT IN ('pending', 'settled', 'released')
 ORDER BY r.created_at ASC
 LIMIT 500;
