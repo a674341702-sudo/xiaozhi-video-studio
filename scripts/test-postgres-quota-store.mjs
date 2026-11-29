@@ -105,6 +105,8 @@ assert.deepEqual(conflictingRetry, { allowed: false, reason: 'request_id_payload
 const settledPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
+  if (sql.startsWith('UPDATE xz_ai_quota_reservations')) return { rows: [], rowCount: 1 };
   return { rows: [] };
 });
 const settled = await createPostgresQuotaStore(settledPool).settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 250 });
@@ -112,6 +114,19 @@ assert.deepEqual(settled, { settled: true });
 assert.ok(settledPool.calls.some((call) => call.sql.includes("status = 'settled'")));
 assert.ok(settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'settlement must lock daily bucket before reservation');
 assert.equal(settledPool.calls.at(-1).sql, 'COMMIT');
+
+
+const settlementFinalizeMismatchPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
+  if (sql.startsWith('UPDATE xz_ai_quota_reservations')) return { rows: [], rowCount: 0 };
+  return { rows: [] };
+});
+await assert.rejects(() => createPostgresQuotaStore(settlementFinalizeMismatchPool).settleAtomic({
+  reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 250
+}), /changed before settlement/);
+assert.equal(settlementFinalizeMismatchPool.calls.at(-1).sql, 'ROLLBACK', 'settlement counter update must roll back if reservation finalization affects no row');
 
 const overrunPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
@@ -126,11 +141,26 @@ assert.equal(overrunPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_
 const releasedPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
+  if (sql.startsWith('UPDATE xz_ai_quota_reservations')) return { rows: [], rowCount: 1 };
   return { rows: [] };
 });
 assert.deepEqual(await createPostgresQuotaStore(releasedPool).releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'upstream_failed' }), { released: true });
 assert.ok(releasedPool.calls.some((call) => call.sql.includes("status = 'released'")));
 assert.ok(releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'release must lock daily bucket before reservation');
+
+
+const releaseFinalizeMismatchPool = makePool((sql) => {
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && !sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29' }] };
+  if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
+  if (sql.startsWith('UPDATE xz_ai_quota_daily')) return { rows: [], rowCount: 1 };
+  if (sql.startsWith('UPDATE xz_ai_quota_reservations')) return { rows: [], rowCount: 0 };
+  return { rows: [] };
+});
+await assert.rejects(() => createPostgresQuotaStore(releaseFinalizeMismatchPool).releaseAtomic({
+  reservationId: '00000000-0000-4000-8000-000000000001', reason: 'upstream_failed'
+}), /changed before release/);
+assert.equal(releaseFinalizeMismatchPool.calls.at(-1).sql, 'ROLLBACK', 'release counter update must roll back if reservation finalization affects no row');
 
 const failedPool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) throw new Error('simulated database outage');
