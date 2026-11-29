@@ -5,8 +5,8 @@ const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const DEFAULT_MODELS = ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3.8-flash', 'qwen3.8-max'];
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
-const requestBuckets = new Map();
 const MAX_RATE_BUCKETS = 5000;
+const requestBuckets = new Map();
 
 export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1000, env = process.env }) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
@@ -27,13 +27,22 @@ export function createChatPayload({ messages, model = 'qwen-plus', maxTokens = 1
   return { model, messages: normalized, max_tokens: boundedMaxTokens, stream: false };
 }
 
+function getValidatedBaseUrl(rawValue) {
+  const baseUrl = (rawValue || DEFAULT_BASE_URL).replace(/\\/+$/, '');
+  let parsed;
+  try { parsed = new URL(baseUrl); } catch { throw new Error('BAILIAN_BASE_URL must be a valid HTTPS URL'); }
+  const allowedHost = parsed.hostname === 'dashscope.aliyuncs.com' || parsed.hostname.endsWith('.aliyuncs.com');
+  if (parsed.protocol !== 'https:' || !allowedHost || parsed.username || parsed.password ||
+      parsed.search || parsed.hash || parsed.pathname !== '/compatible-mode/v1' || parsed.port) {
+    throw new Error('BAILIAN_BASE_URL must be an HTTPS Alibaba Cloud OpenAI-compatible v1 base URL');
+  }
+  return baseUrl;
+}
+
 export async function callBailianChat({ messages, model, maxTokens, env = process.env, fetchImpl = fetch }) {
   const apiKey = env.DASHSCOPE_API_KEY;
   if (!apiKey) throw new Error('AI gateway is not configured: DASHSCOPE_API_KEY is missing');
-  const baseUrl = (env.BAILIAN_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
-  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/compatible-mode\/v1$/i.test(baseUrl)) {
-    throw new Error('BAILIAN_BASE_URL must be an HTTPS OpenAI-compatible v1 base URL');
-  }
+  const baseUrl = getValidatedBaseUrl(env.BAILIAN_BASE_URL);
   const payload = createChatPayload({ messages, model, maxTokens, env });
   const response = await fetchImpl(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -60,16 +69,6 @@ async function readJson(req) {
     if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new Error('Request body too large');
   }
   return JSON.parse(raw || '{}');
-}
-
-function isRateLimited(key, now = Date.now()) {
-  const current = requestBuckets.get(key);
-  if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
-    requestBuckets.set(key, { startedAt: now, count: 1 });
-    return false;
-  }
-  current.count += 1;
-  return current.count > RATE_LIMIT;
 }
 
 export function isRateLimited(key, now = Date.now()) {
