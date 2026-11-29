@@ -107,7 +107,7 @@ let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
 let activeProjectRestoreToken = null;
 const projectRestoreGeneration = createProjectRestoreGeneration();
-let setActiveProjectId('last-open-project');
+let activeProjectId = 'last-open-project';
 const projectTabId = globalThis.crypto?.randomUUID?.() || 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
 const projectTabPresence = createProjectTabPresence({
   tabId: projectTabId,
@@ -137,11 +137,20 @@ function initProjectTabPresence() {
         try { projectTabChannel.postMessage(response); } catch (_) {}
       }
     };
+    const startHeartbeat = () => {
+      publishProjectTabPresence('open');
+      if (!projectTabHeartbeat) {
+        projectTabHeartbeat = setInterval(() => publishProjectTabPresence('heartbeat'), 10000);
+      }
+    };
     projectTabChannel.postMessage({ type: 'probe', tabId: projectTabId, sentAt: Date.now() });
-    publishProjectTabPresence('open');
-    projectTabHeartbeat = setInterval(() => publishProjectTabPresence('heartbeat'), 10000);
-    window.addEventListener('pagehide', () => publishProjectTabPresence('close'));
-    window.addEventListener('pageshow', () => publishProjectTabPresence('open'));
+    startHeartbeat();
+    window.addEventListener('pagehide', () => {
+      publishProjectTabPresence('close');
+      if (projectTabHeartbeat) clearInterval(projectTabHeartbeat);
+      projectTabHeartbeat = null;
+    });
+    window.addEventListener('pageshow', startHeartbeat);
   } catch (_) {
     projectTabChannel = null;
   }
