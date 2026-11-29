@@ -34,6 +34,7 @@ import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { createProjectTabPresence } from './project-tab-presence.js';
+import { cleanupExportDownloadFallback } from './export-download-fallback.js';
 
 // --- Global State ---
 let composition = null;
@@ -963,18 +964,12 @@ async function handleExport() {
         downloadFallback.hidden = false;
         if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
         exportDownloadFallbackTimer = setTimeout(() => {
-          downloadFallback.hidden = true;
-          downloadFallback.removeAttribute('href');
-          downloadFallback.removeAttribute('download');
-          downloadFallback.onclick = null;
+          cleanupExportDownloadFallback(downloadFallback);
         }, 5 * 60 * 1000);
       };
       if (exportDownloadFallbackTimer) clearTimeout(exportDownloadFallbackTimer);
       exportDownloadFallbackTimer = setTimeout(() => {
-        downloadFallback.hidden = true;
-        downloadFallback.removeAttribute('href');
-        downloadFallback.removeAttribute('download');
-          downloadFallback.onclick = null;
+        cleanupExportDownloadFallback(downloadFallback);
       }, 5 * 60 * 1000);
     }
     showToast(`导出完成！正在下载 ${filename}`, 'success', 5000);
