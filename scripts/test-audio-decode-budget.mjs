@@ -21,7 +21,7 @@ import { readFile } from 'node:fs/promises';
 const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
 assert.match(worker, /getDecodedAudioMemoryBytes\(decoded\)/);
 assert.match(worker, /assertDecodedAudioMemoryBudget\(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes\)/);
-assert.match(worker, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioBytes\)/);
+assert.match(worker, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioPeakBytes\)/, 'decoded source budget must reserve mixed output plus WAV handoff peak');
 
 const wavHandoff = worker.match(/if \(hasAudio\) \{([\s\S]*?)\n    \}\n\n    reportFFmpegProgress\(onProgress, 20/);
 assert.ok(wavHandoff, 'audio WAV handoff must remain identifiable');
