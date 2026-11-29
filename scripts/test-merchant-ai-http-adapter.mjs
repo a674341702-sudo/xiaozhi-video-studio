@@ -78,7 +78,7 @@ const makeRequest = ({ cookie = issued.cookie, csrf = issued.csrfToken, body = {
     }
   });
   assert.equal(response.statusCode, 503);
-  assert.deepEqual(response.body, { success: false, error: 'merchant_ai_temporarily_unavailable' });
+  assert.deepEqual(response.body, { success: false, error: 'quota_store_unavailable' });
   assert.equal(JSON.stringify(response).includes('database credentials'), false);
 }
 {
@@ -87,6 +87,7 @@ const makeRequest = ({ cookie = issued.cookie, csrf = issued.csrfToken, body = {
     callProvider: async () => { throw new Error('upstream secret detail'); }
   });
   assert.equal(response.statusCode, 503);
+  assert.equal(response.body.error, 'provider_outcome_unknown_pending_reconciliation');
   assert.equal(JSON.stringify(response).includes('upstream secret detail'), false);
 }
 console.log('Authenticated merchant AI HTTP adapter tests passed');
