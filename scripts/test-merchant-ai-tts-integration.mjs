@@ -1,18 +1,29 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [workflow, client, indexHtml, config, music] = await Promise.all([
+const [workflow, client, indexHtml, config, music, voiceProfilesText] = await Promise.all([
   readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/tts/remote-tts-client.js', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/xiaozhi-config.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/default-music.js', import.meta.url), 'utf8')
+  readFile(new URL('../src/default-music.js', import.meta.url), 'utf8'),
+  readFile(new URL('../backend/modelscope-tts/voice-profiles.example.json', import.meta.url), 'utf8')
 ]);
+
+const voiceProfiles = JSON.parse(voiceProfilesText);
+assert.deepEqual(voiceProfiles.voices.map(voice => voice.id), [
+  'xiaozhi_zh_f_warm', 'xiaozhi_zh_f_clear',
+  'xiaozhi_zh_m_steady', 'xiaozhi_zh_m_bright'
+], 'the first-release voice profile contract must define two female and two male slots');
+assert.equal(voiceProfiles.voices.filter(voice => voice.gender === 'female').length, 2);
+assert.equal(voiceProfiles.voices.filter(voice => voice.gender === 'male').length, 2);
+assert.ok(voiceProfiles.voices.every(voice => voice.consent_confirmed === false),
+  'sample profiles must stay disabled until an authorized recording is configured');
 
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
-assert.match(workflow, /8–10 种音色仍在扩展/);
+assert.match(workflow, /第一版目标为 2 女声 \+ 2 男声/);
 assert.match(workflow, /<option value="hojo_zh_f_01"(?: selected)?>/);
 assert.match(workflow, /<option value="hojo_zh_f_02">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
