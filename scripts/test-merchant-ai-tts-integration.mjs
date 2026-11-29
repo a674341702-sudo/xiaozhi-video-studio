@@ -12,9 +12,13 @@ const [workflow, client, indexHtml, config, music] = await Promise.all([
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
-assert.match(workflow, /当前 Hojo 测试模型只有两种中文女声/);
+assert.match(workflow, /8–10 种音色仍在扩展/);
 assert.match(workflow, /<option value="hojo_zh_f_01">/);
 assert.match(workflow, /<option value="hojo_zh_f_02">/);
+assert.match(workflow, /id="xzw-ai-voice-preview"/);
+assert.match(workflow, /synthesizeMerchantVoice\(\{/);
+assert.match(workflow, /小智AI普通话配音\.wav/);
+assert.match(workflow, /replaceChildren\(player\)/);
 assert.doesNotMatch(workflow, /hojo_zh_m_01|hojo_zh_m_02/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = new File\(\[wav\], '小智AI普通话配音\.wav'/);
