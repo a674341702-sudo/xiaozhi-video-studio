@@ -3,6 +3,7 @@
  * Supports copy (Ctrl+C), paste (Ctrl+V), duplicate (Ctrl+D), and delete (Del) for composition elements.
  */
 import { showToast, uid } from './utils.js';
+import { releaseDetachedMediaElements } from './history-media-cleanup.js';
 
 export class ClipboardManager {
   constructor(composition, getCurrentTime, onCompositionChanged, onMediaUrlRegistered) {
