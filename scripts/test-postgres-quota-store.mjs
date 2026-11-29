@@ -17,7 +17,7 @@ function makePool(handler) {
 const pool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 0, used_tokens: 0, pending_tokens: 0 }] };
   if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [] };
-  if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: 'reservation-1' }] };
+  if (sql.startsWith('INSERT INTO xz_ai_quota_reservations')) return { rows: [{ id: '00000000-0000-4000-8000-000000000001' }] };
   return { rows: [] };
 });
 const store = createPostgresQuotaStore(pool);
@@ -26,7 +26,7 @@ const reserved = await store.reserveAtomic({
   model: 'qwen3.7-plus', maxTokens: 400,
   limits: { dailyRequests: 20, dailyTokens: 12000 }
 });
-assert.deepEqual(reserved, { allowed: true, requestId: 'request_000000000001', reservationId: 'reservation-1' });
+assert.deepEqual(reserved, { allowed: true, requestId: 'request_000000000001', reservationId: '00000000-0000-4000-8000-000000000001' });
 assert.equal(pool.calls[0].sql, 'BEGIN');
 assert.ok(pool.calls.some((call) => call.sql.includes('FOR UPDATE')), 'daily quota bucket must be row-locked');
 assert.ok(pool.calls.every((call) => !call.sql.includes('merchant-1')), 'merchant input must be parameterized');
@@ -62,7 +62,7 @@ const settledPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
   return { rows: [] };
 });
-const settled = await createPostgresQuotaStore(settledPool).settleAtomic({ reservationId: 'reservation-1', actualTokens: 250 });
+const settled = await createPostgresQuotaStore(settledPool).settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 250 });
 assert.deepEqual(settled, { settled: true });
 assert.ok(settledPool.calls.some((call) => call.sql.includes("status = 'settled'")));
 assert.ok(settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < settledPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'settlement must lock daily bucket before reservation');
@@ -73,7 +73,7 @@ const overrunPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
   return { rows: [] };
 });
-const overrun = await createPostgresQuotaStore(overrunPool).settleAtomic({ reservationId: 'reservation-1', actualTokens: 401 });
+const overrun = await createPostgresQuotaStore(overrunPool).settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 401 });
 assert.equal(overrun.reason, 'actual_usage_exceeds_reservation');
 assert.equal(overrunPool.calls.at(-1).sql, 'COMMIT');
 assert.equal(overrunPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false);
@@ -83,7 +83,7 @@ const releasedPool = makePool((sql) => {
   if (sql.includes('FROM xz_ai_quota_reservations WHERE id') && sql.includes('FOR UPDATE')) return { rows: [{ principal_id: 'merchant-1', day_key: '2026-11-29', reserved_tokens: 400, status: 'pending' }] };
   return { rows: [] };
 });
-assert.deepEqual(await createPostgresQuotaStore(releasedPool).releaseAtomic({ reservationId: 'reservation-1', reason: 'upstream_failed' }), { released: true });
+assert.deepEqual(await createPostgresQuotaStore(releasedPool).releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'upstream_failed' }), { released: true });
 assert.ok(releasedPool.calls.some((call) => call.sql.includes("status = 'released'")));
 assert.ok(releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_daily') && call.sql.includes('FOR UPDATE')) < releasedPool.calls.findIndex((call) => call.sql.includes('xz_ai_quota_reservations') && call.sql.includes('FOR UPDATE')), 'release must lock daily bucket before reservation');
 
@@ -111,8 +111,8 @@ const settledRetryPool = makePool((sql) => {
   return { rows: [] };
 });
 const settledRetryStore = createPostgresQuotaStore(settledRetryPool);
-assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: 'reservation-1', actualTokens: 250 }), { settled: true, alreadySettled: true });
-assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: 'reservation-1', actualTokens: 251 }), { settled: false, reason: 'settlement_payload_conflict' });
+assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 250 }), { settled: true, alreadySettled: true });
+assert.deepEqual(await settledRetryStore.settleAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', actualTokens: 251 }), { settled: false, reason: 'settlement_payload_conflict' });
 assert.equal(settledRetryPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'settlement retries must not double-count tokens');
 
 const releasedRetryPool = makePool((sql) => {
@@ -121,8 +121,8 @@ const releasedRetryPool = makePool((sql) => {
   return { rows: [] };
 });
 const releasedRetryStore = createPostgresQuotaStore(releasedRetryPool);
-assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: 'reservation-1', reason: 'upstream_failed' }), { released: true, alreadyReleased: true });
-assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: 'reservation-1', reason: 'client_cancelled' }), { released: false, reason: 'release_payload_conflict' });
+assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'upstream_failed' }), { released: true, alreadyReleased: true });
+assert.deepEqual(await releasedRetryStore.releaseAtomic({ reservationId: '00000000-0000-4000-8000-000000000001', reason: 'client_cancelled' }), { released: false, reason: 'release_payload_conflict' });
 assert.equal(releasedRetryPool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'release retries must not decrement counters twice');
 
 assert.throws(() => createPostgresQuotaStore({}), /Pool-compatible/);
