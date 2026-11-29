@@ -39,9 +39,14 @@ export async function runAuthenticatedMerchantAiRequest({
     callProvider,
     getActualTokens
   });
-  return {
-    ...result,
-    statusCode: result.success ? 200 : result.reason === 'verified_principal_required' ? 401 : 429,
-    principalId: session.principalId
-  };
+  const reason = result.reason || '';
+  let statusCode = 200;
+  if (!result.success) {
+    if (reason === 'quota_store_unavailable' || reason === 'atomic_quota_store_required' ||
+        reason.includes('pending_reconciliation') || reason.includes('release_failed')) statusCode = 503;
+    else if (reason.startsWith('upstream_failed')) statusCode = 502;
+    else if (reason.startsWith('daily_') || reason === 'request_token_limit_exceeded') statusCode = 429;
+    else statusCode = 400;
+  }
+  return { ...result, statusCode, principalId: session.principalId };
 }
