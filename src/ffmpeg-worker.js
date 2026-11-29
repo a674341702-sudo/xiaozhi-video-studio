@@ -30,10 +30,10 @@ export function rethrowExportAbort(error) {
   if (error?.name === 'AbortError') throw error;
 }
 
-function reportFFmpegProgress(onProgress, value) {
+function reportFFmpegProgress(onProgress, ...args) {
   if (typeof onProgress !== 'function') return;
   try {
-    onProgress(value);
+    onProgress(...args);
   } catch (error) {
     // UI progress reporting must never invalidate a healthy FFmpeg instance.
     console.warn('FFmpeg progress callback failed:', error);
@@ -293,7 +293,7 @@ async function renderMixedAudio(composition, onProgress, abortSignal, maxDecoded
       source.start(playback.start, playback.offset, playback.duration);
 
       decodedCount++;
-      if (onProgress) onProgress(Math.round(((i + 1) / audioClips.length) * 100));
+      reportFFmpegProgress(onProgress, Math.round(((i + 1) / audioClips.length) * 100));
     } catch (err) {
       rethrowExportAbort(err);
       const label = clip.name || '未命名音频';
@@ -585,7 +585,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     throw new Error('当前导出分辨率过高，手机端建议使用720p左右画幅后重试。');
   }
 
-  if (onProgress) onProgress(0, 'Loading FFmpeg');
+  reportFFmpegProgress(onProgress, 0, 'Loading FFmpeg');
 
   if (!ffmpegLoaded || !ffmpeg) {
     await loadFFmpeg(undefined, abortSignal);
@@ -599,7 +599,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
   let offscreenCanvas = null;
 
   try {
-    if (onProgress) onProgress(5, 'Rendering mixed audio');
+    reportFFmpegProgress(onProgress, 5, 'Rendering mixed audio');
 
     // OfflineAudioContext allocates a float32 stereo output before WAV conversion.
     // Reject a risky audio render before that large allocation happens on phones.
@@ -624,7 +624,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     let audioBuffer = null;
     try {
       audioBuffer = await renderMixedAudio(composition, (pct) => {
-        if (onProgress) onProgress(5 + Math.round(pct * 0.15), 'Rendering mixed audio');
+        reportFFmpegProgress(onProgress, 5 + Math.round(pct * 0.15), 'Rendering mixed audio');
       }, abortSignal, decodedAudioMemoryBudget);
     } catch (audioErr) {
       // Cancellation is a control-flow outcome, not an audio failure.
@@ -658,7 +658,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       audioBuffer = null;
     }
 
-    if (onProgress) onProgress(20, 'Rendering video frames');
+    reportFFmpegProgress(onProgress, 20, 'Rendering video frames');
 
     offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = width;
@@ -723,10 +723,10 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       }
 
       const progressPct = 20 + Math.round((f / totalFrames) * 60);
-      if (onProgress) onProgress(progressPct, 'Rendering video frames');
+      reportFFmpegProgress(onProgress, progressPct, 'Rendering video frames');
     }
 
-    if (onProgress) onProgress(82, 'Encoding video');
+    reportFFmpegProgress(onProgress, 82, 'Encoding video');
 
     const logMessages = [];
     const logCb = ({ message }) => {
@@ -791,7 +791,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       throw new Error(`FFmpeg encoding failed (exit code ${ret}):\n${errDetail}`);
     }
 
-    if (onProgress) onProgress(95, 'Finalizing export');
+    reportFFmpegProgress(onProgress, 95, 'Finalizing export');
 
     // Keep cancellation active while the encoded MP4 is copied out of the
     // FFmpeg virtual filesystem. A large file read can take noticeable time
@@ -814,7 +814,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     // returns JS bytes and Blob construction copies those bytes again.
     assertMp4OutputPeakMemoryBudget(totalFrameBytes, mp4Data.byteLength, maxFrameBytes);
 
-    if (onProgress) onProgress(100, 'Export complete');
+    reportFFmpegProgress(onProgress, 100, 'Export complete');
     const outputBlob = createMp4Blob(mp4Data);
     // Blob owns the finished output; drop the JS readback view before cleanup.
     mp4Data = null;
