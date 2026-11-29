@@ -58,7 +58,8 @@ export async function loadFFmpeg(onProgress, abortSignal) {
   // The shared WASM initialization must outlive any one caller. Each caller
   // can cancel its own wait without terminating the worker for other waiters.
   if (!ffmpegLoadPromise) {
-    const pending = loadFFmpegInternal(onProgress);
+    reportFFmpegProgress(onProgress, 0);
+    const pending = loadFFmpegInternal();
     ffmpegLoadPromise = pending;
     // Clear the shared slot only when initialization itself settles, not when
     // an individual caller stops waiting for it.
@@ -74,7 +75,7 @@ export async function loadFFmpeg(onProgress, abortSignal) {
   return instance;
 }
 
-async function loadFFmpegInternal(onProgress) {
+async function loadFFmpegInternal() {
   if (ffmpegLoaded && ffmpeg) return ffmpeg;
 
   const instance = new FFmpeg();
@@ -88,14 +89,11 @@ async function loadFFmpegInternal(onProgress) {
       console.log('[ffmpeg]', message);
     });
 
-    reportFFmpegProgress(onProgress, 0);
-
     try {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
       const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
       await instance.load({ coreURL, wasmURL });
       ffmpegLoaded = true;
-      reportFFmpegProgress(onProgress, 100);
       return instance;
     } catch (err) {
       console.error('本地 FFmpeg 核心文件加载失败；已禁用境外 CDN 备用下载。', err);
