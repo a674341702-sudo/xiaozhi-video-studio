@@ -73,25 +73,61 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
-  const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+export async function readJson(req) {
+  const contentType = String(req.headers?.['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (contentType !== 'application/json') {
     const error = new Error('Content-Type must be application/json');
     error.statusCode = 415;
     throw error;
   }
-  const declaredLength = Number(req.headers['content-length']);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+  const rawLength = req.headers?.['content-length'];
+  if (rawLength !== undefined) {
+    if (!/^\\d+$/.test(String(rawLength))) {
+      const error = new Error('Content-Length must be a valid non-negative integer');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (Number(rawLength) > MAX_BODY_BYTES) {
+      if (typeof req.resume === 'function') req.resume();
+      const error = new Error('Request body too large');
+      error.statusCode = 413;
+      throw error;
+    }
+  }
+  const chunks = [];
+  let bytes = 0;
+  let tooLarge = false;
+  try {
+    for await (const chunk of req) {
+      if (tooLarge) continue;
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buffer.length;
+      if (bytes > MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        continue;
+      }
+      chunks.push(buffer);
+    }
+  } catch {
+    const error = new Error('Request body could not be read');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (tooLarge) {
     const error = new Error('Request body too large');
     error.statusCode = 413;
     throw error;
   }
-  let raw = '';
-  for await (const chunk of req) {
-    raw += chunk;
-    if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new Error('Request body too large');
+  let decoded;
+  try {
+    decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+  } catch {
+    const error = new Error('Request body must contain valid UTF-8');
+    error.statusCode = 400;
+    throw error;
   }
-  try { return JSON.parse(raw || '{}'); }
+  try { return JSON.parse(decoded || '{}'); }
   catch {
     const error = new Error('Request body must be valid JSON');
     error.statusCode = 400;
