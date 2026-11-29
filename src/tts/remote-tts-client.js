@@ -1,5 +1,6 @@
 const MAX_TTS_WAV_BYTES = 40 * 1024 * 1024;
-const ALLOWED_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
+const FALLBACK_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
+let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
 const KNOWN_VOICE_LABELS = Object.freeze({
   hojo_zh_f_01: '温柔女声',
   hojo_zh_f_02: '清晰女声'
@@ -45,8 +46,8 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
   const payload = await response.json();
   const catalog = Array.isArray(payload.voice_catalog) ? payload.voice_catalog : [];
-  return catalog.filter(item =>
-    item && typeof item.id === 'string' && ALLOWED_CHINESE_VOICES.has(item.id) &&
+  const verified = catalog.filter(item =>
+    item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id) &&
     typeof item.name === 'string' && item.name.trim()
   ).map(item => ({
     id: item.id,
@@ -54,6 +55,8 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
     gender: typeof item.gender === 'string' ? item.gender : '',
     style: typeof item.style === 'string' ? item.style : ''
   }));
+  if (verified.length) remoteChineseVoiceIds = new Set(verified.map(item => item.id));
+  return verified;
 }
 
 export async function checkRemoteTtsHealth({ signal } = {}) {
@@ -71,7 +74,7 @@ export async function synthesizeMerchantVoice({ text, voice = 'hojo_zh_f_01', si
   const narration = String(text || '').trim();
   if (!narration) throw new Error('配音文案不能为空');
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');
-  if (!ALLOWED_CHINESE_VOICES.has(voice)) throw new Error('当前测试模型只支持两种中文女声音色，其他音色尚未接入');
+  if (!remoteChineseVoiceIds.has(voice)) throw new Error('所选音色不在服务端已验证的中文音色目录中，请刷新音色列表');
 
   const response = await fetch(endpoint + '/v1/tts', {
     method: 'POST',
