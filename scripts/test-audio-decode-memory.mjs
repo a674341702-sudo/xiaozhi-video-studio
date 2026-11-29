@@ -26,6 +26,12 @@ assert.equal(closeFinished, true, 'decoder context cleanup must finish before re
 
 console.log('Audio decode memory tests passed.');
 
+const workerSource = await (await import('node:fs/promises')).readFile(
+  new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8'
+);
+assert.match(workerSource, /const res = await fetch\(clip\.src, \{ signal: abortSignal \}\);[\s\S]*?if \(!res\.ok\)[\s\S]*?res\.arrayBuffer\(\)/,
+  'remote audio sources must reject HTTP errors before attempting to decode the response body');
+
 import { readFileAsArrayBuffer } from '../src/ffmpeg-worker.js';
 
 const originalFileReader = globalThis.FileReader;
