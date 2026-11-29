@@ -33,6 +33,6 @@ const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url
 assert.match(worker, /catch \(error\) \{[\s\S]*?invalidateFFmpegInstance\(encoder, \(\) => ffmpeg === encoder/);
 assert.equal((worker.match(/invalidateFFmpegInstance\(encoder, \(\) => ffmpeg === encoder/g) || []).length, 3,
   'exec failure, output read failure, and cancellation must all retire only their own worker');
-assert.match(worker, /const terminateEncoder = \(\) => \{[\\s\\S]*?invalidateFFmpegInstance\(encoder, \(\) => ffmpeg === encoder/,
+assert.match(worker, /const terminateEncoder = \(\) => \{[\s\S]*?invalidateFFmpegInstance\(encoder, \(\) => ffmpeg === encoder/,
   'cancellation must use the same identity-guarded worker retirement path');
 console.log('FFmpeg instance recovery tests passed.');
