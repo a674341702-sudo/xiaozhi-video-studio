@@ -703,7 +703,7 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
         }
         totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
         trackExportFile(inputFiles, 'audio.wav');
-        await ffmpeg.writeFile('audio.wav', wavData);
+        await exportFFmpeg.writeFile('audio.wav', wavData);
       } finally {
         // Release every large JS-side audio representation on success, error,
         // or cancellation before video frames begin accumulating.
@@ -766,7 +766,7 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
         // Release the Blob before FFmpeg allocates its virtual-filesystem copy.
         frameBlob = null;
         trackExportFile(inputFiles, frameName);
-        await ffmpeg.writeFile(frameName, frameBuffer);
+        await exportFFmpeg.writeFile(frameName, frameBuffer);
         // Only the retained FFmpeg filesystem copy remains after the write.
         totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, frameBytes, maxFrameBytes);
       } finally {
@@ -786,7 +786,7 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
       appendBoundedExportLog(logMessages, message);
       console.log('[ffmpeg]', message);
     };
-    ffmpeg.on('log', logCb);
+    exportFFmpeg.on('log', logCb);
 
     const args = [
       '-framerate', String(fps),
@@ -818,7 +818,7 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
 
     trackExportFile(inputFiles, 'export.mp4');
     let ret;
-    const encoder = ffmpeg;
+    const encoder = exportFFmpeg;
     const terminateEncoder = () => {
       // FFmpeg.wasm cannot interrupt an active exec command through AbortSignal.
       // Use the same identity-guarded retirement path as runtime failures so a
