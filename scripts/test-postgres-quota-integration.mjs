@@ -137,6 +137,60 @@ if (!connectionString) {
     assert.equal(Number(tokenRaceBucket.rows[0].request_count), 4);
     assert.equal(Number(tokenRaceBucket.rows[0].pending_tokens), 1000, 'pending tokens must equal the exact budget under contention');
 
+    // Inject a failure after the daily counters are updated but before the
+    // reservation is finalized. The transaction must roll back both writes.
+    const rollbackPrincipal = 'rollback-check-' + randomBytes(6).toString('hex');
+    const rollbackReservation = await store.reserveAtomic({
+      principalId: rollbackPrincipal,
+      requestId: 'rollback_test_request_01',
+      dayKey,
+      model: 'qwen3.7-plus',
+      maxTokens: 400,
+      limits: { dailyRequests: 10, dailyTokens: 2000 }
+    });
+    assert.equal(rollbackReservation.allowed, true);
+    await testPool.query(`
+      CREATE FUNCTION xz_test_fail_settlement() RETURNS trigger
+      LANGUAGE plpgsql AS $
+      BEGIN
+        IF NEW.status = 'settled' THEN
+          RAISE EXCEPTION 'intentional integration-test settlement failure';
+        END IF;
+        RETURN NEW;
+      END
+      $;
+    `);
+    await testPool.query(`
+      CREATE TRIGGER xz_test_fail_settlement_trigger
+      BEFORE UPDATE ON xz_ai_quota_reservations
+      FOR EACH ROW EXECUTE FUNCTION xz_test_fail_settlement()
+    `);
+    await assert.rejects(
+      () => store.settleAtomic({ reservationId: rollbackReservation.reservationId, actualTokens: 180 }),
+      /intentional integration-test settlement failure/
+    );
+    const afterRollbackBucket = await testPool.query(
+      'SELECT request_count, used_tokens, pending_tokens FROM xz_ai_quota_daily WHERE principal_id = $1 AND day_key = $2',
+      [rollbackPrincipal, dayKey]
+    );
+    const afterRollbackReservation = await testPool.query(
+      'SELECT status, actual_tokens, finalized_at FROM xz_ai_quota_reservations WHERE id = $1',
+      [rollbackReservation.reservationId]
+    );
+    assert.equal(Number(afterRollbackBucket.rows[0].request_count), 1);
+    assert.equal(Number(afterRollbackBucket.rows[0].used_tokens), 0, 'failed settlement must not increase used tokens');
+    assert.equal(Number(afterRollbackBucket.rows[0].pending_tokens), 400, 'failed settlement must restore pending tokens');
+    assert.equal(afterRollbackReservation.rows[0].status, 'pending', 'failed settlement must leave reservation pending');
+    assert.equal(afterRollbackReservation.rows[0].actual_tokens, null);
+    assert.equal(afterRollbackReservation.rows[0].finalized_at, null);
+    await testPool.query('DROP TRIGGER xz_test_fail_settlement_trigger ON xz_ai_quota_reservations');
+    await testPool.query('DROP FUNCTION xz_test_fail_settlement()');
+    assert.deepEqual(
+      await store.settleAtomic({ reservationId: rollbackReservation.reservationId, actualTokens: 180 }),
+      { settled: true },
+      'reservation should remain safely retryable after transaction rollback'
+    );
+
     console.log('Real PostgreSQL quota integration tests passed');
   } finally {
     if (testPool) await testPool.end();
