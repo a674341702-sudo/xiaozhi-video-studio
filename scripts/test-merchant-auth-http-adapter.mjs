@@ -12,6 +12,14 @@ assert.equal(ok.success, true);
 assert.equal(ok.body.phone, '13800138000');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'text/plain' }, ['{}']))).statusCode, 415);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json', 'content-length': '9000' }, []))).statusCode, 413);
+let oversizedBodyDrained = false;
+const oversizedDeclared = {
+  headers: { 'content-type': 'application/json', 'content-length': '9000' },
+  resume() { oversizedBodyDrained = true; },
+  async *[Symbol.asyncIterator]() { throw new Error('must not iterate oversized declared body'); }
+};
+assert.equal((await readMerchantAuthJsonBody(oversizedDeclared)).statusCode, 413);
+assert.equal(oversizedBodyDrained, true, 'oversized declared bodies must be drained for keep-alive safety');
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json', 'content-length': 'bad' }, ['{}']))).statusCode, 400);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[' + 'x'.repeat(9000) + ']']))).statusCode, 413);
 assert.equal((await readMerchantAuthJsonBody(await req({ 'content-type': 'application/json' }, ['[]']))).error, 'json_object_required');
