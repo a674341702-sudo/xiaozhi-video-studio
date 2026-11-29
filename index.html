@@ -477,6 +477,108 @@
       #xiaozhi-home.xh-mobile-v4 .xh-case-copy strong{font-size:15px}
       #xiaozhi-home.xh-mobile-v4 .xh-case-copy small{font-size:12px}
     }
+
+    /* 2026-11 mobile-native full-width pass: use the phone viewport, not a shrunken desktop canvas. */
+    @media (max-width: 820px) {
+      html, body { width:100%; min-width:0; overflow-x:hidden; }
+      body.home-mode { width:100%; min-width:0; }
+      #xiaozhi-home.xh-mobile-v4 {
+        width:100%;
+        min-height:100svh;
+        padding: max(12px, env(safe-area-inset-top)) 8px calc(92px + env(safe-area-inset-bottom));
+        margin:0;
+        background:#f5f7fc;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-shell {
+        width:100%;
+        max-width:none;
+        margin:0;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-top {
+        height:auto;
+        min-height:52px;
+        margin:0 4px 18px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-brand { font-size:25px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-tag { font-size:13px; padding:9px 12px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-hero {
+        width:100%;
+        padding:30px 22px;
+        border-radius:24px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-kicker { font-size:14px; margin-bottom:13px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-hero h1 {
+        font-size:clamp(34px, 8.5vw, 42px);
+        line-height:1.25;
+        margin-bottom:12px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-hero p { font-size:17px; line-height:1.7; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-primary {
+        min-height:118px;
+        margin:16px 0 14px;
+        padding:19px;
+        gap:16px;
+        border-radius:22px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-primary-icon {
+        width:60px;height:60px;flex-basis:60px;font-size:38px;border-radius:18px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-primary strong { font-size:21px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-primary small { font-size:15px; line-height:1.55; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-steps { padding:18px 14px; gap:7px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-steps div { gap:8px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-steps i { width:28px;height:28px;font-size:14px;flex:0 0 28px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-steps strong { font-size:14px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-section { margin-top:30px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-heading { margin:0 4px 13px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-heading h2 { font-size:21px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-heading small { font-size:13px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row {
+        width:100%;
+        min-height:96px;
+        margin-bottom:11px;
+        padding:17px 16px;
+        gap:15px;
+        border-radius:19px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row strong { font-size:18px; line-height:1.4; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row small { font-size:15px; line-height:1.55; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-icon {
+        width:54px;height:54px;flex-basis:54px;font-size:25px;border-radius:16px;
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row>b { font-size:29px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-tools { grid-template-columns:minmax(0,1fr); }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel { padding:19px; border-radius:19px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel>strong { font-size:18px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel>p { font-size:15px; line-height:1.65; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel input,
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel textarea { width:100%; min-height:54px; font-size:16px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-panel button { min-height:54px; font-size:16px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases { grid-template-columns:minmax(0,1fr); gap:12px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases .xh-case { width:100%; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases .xh-case-art { min-height:126px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases .xh-case-copy strong { font-size:18px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases .xh-case-copy small { font-size:14px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-cases .xh-case-use { font-size:14px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-foot { font-size:13px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom {
+        min-height:78px;
+        padding:9px 8px calc(9px + env(safe-area-inset-bottom));
+      }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom a,
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom button { min-width:0; flex:1; min-height:54px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom a>span,
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom button>span { font-size:26px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-bottom small { font-size:13px; }
+    }
+    @media (max-width:380px) {
+      #xiaozhi-home.xh-mobile-v4 { padding-left:7px; padding-right:7px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-hero h1 { font-size:32px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-steps strong { font-size:12px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row strong { font-size:17px; }
+      #xiaozhi-home.xh-mobile-v4 .xh-v4-row small { font-size:14px; }
+    }
+
   </style>
   <section id="xiaozhi-home" class="xh-mobile-v4" aria-label="小智视频主页">
     <div class="xh-v4-shell">
