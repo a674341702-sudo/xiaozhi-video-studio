@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { callBailianChat, createChatPayload, isRateLimited } from '../server/ai-gateway/server.mjs';
+import { callBailianChat, createChatPayload, isRateLimited, startAiGateway } from '../server/ai-gateway/server.mjs';
 
 const messages = [{ role: 'user', content: '写一句咖啡店宣传语' }];
 const payload = createChatPayload({ model: 'qwen-plus', messages });
@@ -7,6 +7,7 @@ assert.equal(payload.model, 'qwen-plus');
 assert.equal(payload.messages[0].role, 'user');
 assert.equal(payload.max_tokens, 1000);
 assert.equal(payload.stream, false);
+assert.throws(() => createChatPayload({ model: 'qwen3.8-flash', messages }), /Unsupported model/);
 
 assert.throws(() => createChatPayload({ messages: [] }), /between 1 and 30/);
 assert.throws(() => createChatPayload({ model: 'unknown', messages }), /Unsupported model/);
@@ -73,5 +74,45 @@ const rateKey = 'gateway-test-client-unique';
 for (let i = 0; i < 10; i += 1) assert.equal(isRateLimited(rateKey, 1_000), false);
 assert.equal(isRateLimited(rateKey, 1_000), true);
 assert.equal(isRateLimited(rateKey, 61_000), false);
+
+const previousToken = process.env.AI_GATEWAY_ACCESS_TOKEN;
+const previousKey = process.env.DASHSCOPE_API_KEY;
+delete process.env.DASHSCOPE_API_KEY;
+process.env.AI_GATEWAY_ACCESS_TOKEN = 'test-access-token-which-is-at-least-32-bytes';
+const httpServer = startAiGateway({ port: 0, host: '127.0.0.1' });
+await new Promise((resolve) => httpServer.once('listening', resolve));
+const address = httpServer.address();
+const endpoint = `http://127.0.0.1:${address.port}/api/ai/chat`;
+try {
+  const unauthorized = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
+  assert.equal(unauthorized.status, 401);
+
+  const wrongType = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'text/plain' },
+    body: '{}'
+  });
+  assert.equal(wrongType.status, 415);
+
+  const malformed = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: '{invalid'
+  });
+  assert.equal(malformed.status, 400);
+
+  const missingProviderKey = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.AI_GATEWAY_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages })
+  });
+  assert.equal(missingProviderKey.status, 503);
+} finally {
+  await new Promise((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+  if (previousToken === undefined) delete process.env.AI_GATEWAY_ACCESS_TOKEN;
+  else process.env.AI_GATEWAY_ACCESS_TOKEN = previousToken;
+  if (previousKey === undefined) delete process.env.DASHSCOPE_API_KEY;
+  else process.env.DASHSCOPE_API_KEY = previousKey;
+}
 
 console.log('AI gateway tests passed');
