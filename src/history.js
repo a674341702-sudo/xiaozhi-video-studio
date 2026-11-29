@@ -9,6 +9,13 @@ export class History {
     this.index = -1;
     this.maxSize = maxSize;
     this.batch = null;
+    this.onChange = null;
+  }
+
+  _notifyChange() {
+    try { this.onChange?.(this.stack, this.index); } catch (error) {
+      console.error('History change observer failed:', error);
+    }
   }
 
   canUndo() {
@@ -34,6 +41,7 @@ export class History {
     } else {
       this.index++;
     }
+    this._notifyChange();
   }
 
   undo() {
@@ -42,6 +50,7 @@ export class History {
     try {
       command.undo();
       this.index--;
+      this._notifyChange();
       return true;
     } catch (e) {
       console.error('History undo failed:', e);
@@ -55,6 +64,7 @@ export class History {
     const command = this.stack[this.index];
     try {
       command.redo();
+      this._notifyChange();
       return true;
     } catch (e) {
       console.error('History redo failed:', e);
@@ -66,6 +76,7 @@ export class History {
   clear() {
     this.stack = [];
     this.index = -1;
+    this._notifyChange();
   }
 
   startBatch(name) {
