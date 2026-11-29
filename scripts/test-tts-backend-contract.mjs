@@ -21,6 +21,8 @@ assert.match(app, /@app\.post\("\/v1\/tts"\)/);
 assert.match(app, /np\.isfinite\(waveform\)\.all\(\)/);
 assert.match(app, /peak <= 1e-6/);
 assert.match(app, /RATE_LIMIT_PER_MINUTE/);
+assert.match(app, /ALLOWED_VOICES = \{"hojo_zh_f_01", "hojo_zh_f_02"\}/);
+assert.doesNotMatch(app, /hojo_zh_m_01|hojo_zh_m_02/);
 assert.match(requirements, /onnxruntime==1\.21\.1/);
 assert.match(requirements, /WeTextProcessing/);
 assert.match(license, /Apache License/);
