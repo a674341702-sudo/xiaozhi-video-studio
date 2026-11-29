@@ -81,13 +81,6 @@ async function loadFFmpegInternal(onProgress) {
   ffmpeg = instance;
   ffmpegLoaded = false;
 
-  const terminateOnAbort = () => {
-    try { instance.terminate(); } catch (_) {}
-    if (ffmpeg === instance) {
-      ffmpeg = null;
-      ffmpegLoaded = false;
-    }
-  };
   try {
     // Keep listener registration and progress reporting inside the cleanup boundary:
     // either can throw in an embedded browser or from a caller-provided callback.
