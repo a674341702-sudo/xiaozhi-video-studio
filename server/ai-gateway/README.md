@@ -112,6 +112,10 @@ node server/ai-gateway/server.mjs
 `postgres-otp-rate-limit-store.mjs` 需要部署方显式注入 Pool，迁移不会自动执行；当前只有模拟 Pool 契约测试，没有真实数据库或并发压力测试。限流密钥必须由部署环境安全管理和轮换。挑战码发送、挑战生命周期、短信供应商限流与账单监控仍未实现；该模块没有发送短信，也未接入任何真实服务。
 
 
+### TCP 对端 IP 解析边界
+
+`trusted-peer-ip.mjs` 只从 Node socket 的 `remoteAddress` 读取 TCP 对端地址，并校验 IPv4/IPv6；会规范化 IPv4-mapped IPv6。它刻意不读取 `X-Forwarded-For`、`Forwarded` 或任何客户端请求头，因此客户端不能靠伪造头部更换 OTP 限流 IP。HTTP adapter 应从实际请求 socket 调用此 helper，并把返回值传给 OTP 登录组合层；返回 null 时必须拒绝登录。若部署在反向代理后，当前 helper 会得到代理的 TCP 地址，不能直接把外部转发头接进来；应另行实现经过审计的代理地址 allowlist 与单跳/多跳解析策略，并测试代理覆盖外部传入头部。该 helper 尚未接入 `server.mjs`，不构成已上线的网络边界。
+
 ### OTP 限流的客户端 IP 信任边界与清理
 
 OTP 登录现在要求调用方提供一个经过部署入口规范化的真实客户端 IP（IPv4/IPv6）；缺失或格式不合法时直接 fail closed，不再跳过 IP 限流。部署时只能从可信反向代理/负载均衡器提取客户端地址，必须覆盖并忽略外部用户自行提交的 `X-Forwarded-For` 等头部；不能把任意请求头直接传入 `clientIp`，否则攻击者可伪造 IP 绕过限制。手机号/IP 摘要密钥应由服务端秘密管理，所有应用实例使用一致的密钥版本，并规划轮换。
