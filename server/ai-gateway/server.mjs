@@ -82,7 +82,7 @@ export async function readJson(req) {
   }
   const rawLength = req.headers?.['content-length'];
   if (rawLength !== undefined) {
-    if (!/^\\d+$/.test(String(rawLength))) {
+    if (!/^\d+$/.test(String(rawLength))) {
       const error = new Error('Content-Length must be a valid non-negative integer');
       error.statusCode = 400;
       throw error;
