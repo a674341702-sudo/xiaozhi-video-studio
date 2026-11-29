@@ -150,6 +150,9 @@ export class Composition {
   removeClip(clipId, { skipHistory = false } = {}) {
     const idx = this.clips.findIndex(c => c.id === clipId);
     if (idx !== -1) {
+      // Stop and detach the decoder immediately; the history snapshot retains
+      // only the File and source URL needed to restore this clip later.
+      releaseDetachedMediaElements([this.clips[idx]], []);
       this.clips.splice(idx, 1);
       this._clipMap.delete(clipId);
       if (this.selectedClipId === clipId) {
