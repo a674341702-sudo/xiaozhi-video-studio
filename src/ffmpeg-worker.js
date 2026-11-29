@@ -25,6 +25,7 @@ import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate, getAudioExportPeakMemoryEstimate } from './audio-render-memory.js';
 import { getDecodedAudioMemoryBytes, assertDecodedAudioMemoryBudget, getDecodedAudioMemoryBudget } from './audio-decode-memory.js';
+import { runAbortableVideoSeekBatch } from './video-seek-batch.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -715,16 +716,14 @@ async function exportCompositionInternal(composition, canvasPreview, onProgress,
       checkAborted();
       const time = f * frameDuration;
 
-      const seekPromises = [];
+      const seekTasks = [];
       for (const vClip of videoClips) {
         if (time >= vClip.startTime && time < vClip.startTime + vClip.duration) {
           const offset = time - vClip.startTime + vClip.trimStart;
-          seekPromises.push(seekVideoToOffset(vClip.element, offset, abortSignal));
+          seekTasks.push(signal => seekVideoToOffset(vClip.element, offset, signal));
         }
       }
-      if (seekPromises.length > 0) {
-        await Promise.all(seekPromises);
-      }
+      await runAbortableVideoSeekBatch(seekTasks, abortSignal);
 
       canvasPreview.renderOffline(offCtx, time, width, height);
 
