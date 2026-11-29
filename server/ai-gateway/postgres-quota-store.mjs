@@ -85,6 +85,16 @@ export function createPostgresQuotaStore(pool) {
           throw new Error('Quota limits are invalid');
         }
 
+        // Validate persisted counters before honoring even an idempotent retry.
+        // A duplicate request must not be treated as healthy while its quota
+        // bucket is corrupt or outside the safe integer range.
+        const requests = Number(bucket.request_count);
+        const usedTokens = Number(bucket.used_tokens);
+        const pendingTokens = Number(bucket.pending_tokens);
+        if (![requests, usedTokens, pendingTokens].every(Number.isSafeInteger) || requests < 0 || usedTokens < 0 || pendingTokens < 0) {
+          throw new Error('Stored quota counters are invalid');
+        }
+
         const existingResult = await client.query(
           'SELECT id, day_key, model, reserved_tokens, status FROM xz_ai_quota_reservations WHERE principal_id = $1 AND request_id = $2 FOR UPDATE',
           [principalId, requestId]
@@ -101,12 +111,6 @@ export function createPostgresQuotaStore(pool) {
           return { allowed: false, reason: 'request_already_finalized' };
         }
 
-        const requests = Number(bucket.request_count);
-        const usedTokens = Number(bucket.used_tokens);
-        const pendingTokens = Number(bucket.pending_tokens);
-        if (![requests, usedTokens, pendingTokens].every(Number.isSafeInteger) || requests < 0 || usedTokens < 0 || pendingTokens < 0) {
-          throw new Error('Stored quota counters are invalid');
-        }
         if (requests >= limits.dailyRequests) return { allowed: false, reason: 'daily_request_quota_exceeded' };
         if (usedTokens + pendingTokens + maxTokens > limits.dailyTokens) return { allowed: false, reason: 'daily_token_quota_exceeded' };
 
