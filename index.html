@@ -199,6 +199,28 @@
       #xiaozhi-home .xh-step strong{font-size:11px}
     }
 
+    /* Mobile viewport safety: many Android in-app browsers report 600–820 CSS px. */
+    @media(max-width:820px){
+      #xiaozhi-home{padding:calc(12px + env(safe-area-inset-top)) 14px calc(22px + env(safe-area-inset-bottom))}
+      #xiaozhi-home .xh-wrap{width:100%;max-width:560px}
+      #xiaozhi-home .xh-home-v2{max-width:560px}
+      #xiaozhi-home .xh-hero-v2{padding:20px 17px;border-radius:18px}
+      #xiaozhi-home .xh-hero-v2 h1{font-size:clamp(22px,4.5vw,26px)}
+      #xiaozhi-home .xh-start-button{min-height:78px}
+      #xiaozhi-home .xh-steps{gap:4px}
+      #xiaozhi-home .xh-step strong{font-size:11px}
+      #xiaozhi-home .xh-step small{font-size:9px}
+      #xiaozhi-home .xh-more-content{padding-left:10px;padding-right:10px}
+      #xiaozhi-home .xh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #xiaozhi-home .xh-case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:420px){
+      #xiaozhi-home{padding-left:12px;padding-right:12px}
+      #xiaozhi-home .xh-steps{padding:10px 5px}
+      #xiaozhi-home .xh-steps>i{margin:0 3px}
+      #xiaozhi-home .xh-step strong{font-size:10px}
+    }
+
     /* Final home polish: predictable disclosure affordance and accessible touch states. */
     #xiaozhi-home .xh-more>summary{position:relative;padding-right:48px;min-height:54px;justify-content:center;touch-action:manipulation}
     #xiaozhi-home button,#xiaozhi-home input,#xiaozhi-home textarea,#xiaozhi-home summary{-webkit-tap-highlight-color:transparent}
