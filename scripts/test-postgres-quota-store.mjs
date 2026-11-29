@@ -46,6 +46,17 @@ assert.deepEqual(duplicate, { allowed: true, requestId: 'request_000000000001', 
 assert.equal(duplicatePool.calls.some((call) => call.sql.startsWith('INSERT INTO xz_ai_quota_reservations')), false, 'idempotent retry must not create a second reservation');
 assert.equal(duplicatePool.calls.some((call) => call.sql.startsWith('UPDATE xz_ai_quota_daily')), false, 'idempotent retry must not reserve quota twice');
 
+const corruptRetryBucketPool = makePool((sql) => {
+  if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: -1, used_tokens: 100, pending_tokens: 400 }] };
+  if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [{ id: 'reservation-existing', day_key: '2026-11-29', model: 'qwen3.7-plus', reserved_tokens: 400, status: 'pending' }] };
+  return { rows: [] };
+});
+await assert.rejects(() => createPostgresQuotaStore(corruptRetryBucketPool).reserveAtomic({
+  principalId: 'merchant-1', requestId: 'request_000000000001', dayKey: '2026-11-29',
+  model: 'qwen3.7-plus', maxTokens: 400, limits: { dailyRequests: 20, dailyTokens: 12000 }
+}), /Stored quota counters are invalid/);
+assert.equal(corruptRetryBucketPool.calls.some((call) => call.sql.startsWith('SELECT id, day_key')), false, 'corrupt quota bucket must be rejected before honoring duplicate retry');
+
 const conflictingRetryPool = makePool((sql) => {
   if (sql.startsWith('SELECT request_count')) return { rows: [{ request_count: 1, used_tokens: 100, pending_tokens: 400 }] };
   if (sql.startsWith('SELECT id, day_key, model, reserved_tokens, status')) return { rows: [{ id: 'reservation-existing', day_key: '2026-11-29', model: 'qwen3.7-plus', reserved_tokens: 400, status: 'pending' }] };
