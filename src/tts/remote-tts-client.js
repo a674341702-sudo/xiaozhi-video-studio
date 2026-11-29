@@ -53,6 +53,10 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const response = await fetch(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' });
   if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
   const payload = await response.json();
+  if (payload.ready !== true) {
+    remoteChineseVoiceIds = new Set();
+    return [];
+  }
   const catalog = Array.isArray(payload.voice_catalog) ? payload.voice_catalog : [];
   const verified = catalog.filter(item =>
     item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id) &&
