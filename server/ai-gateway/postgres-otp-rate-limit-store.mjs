@@ -13,7 +13,7 @@ export function createPostgresOtpRateLimitStore(pool) {
     async consumeAttemptAtomic({ phoneKey, challengeId, ipKey, nowSeconds = Math.floor(Date.now() / 1000) } = {}) {
       if (!validDigest(phoneKey) || typeof challengeId !== 'string' ||
           !/^[A-Za-z0-9_-]{16,160}$/.test(challengeId) ||
-          (ipKey !== null && ipKey !== undefined && !validDigest(ipKey)) ||
+          !validDigest(ipKey) ||
           !Number.isSafeInteger(nowSeconds) || nowSeconds < 0) {
         throw new Error('Invalid OTP rate-limit input');
       }
