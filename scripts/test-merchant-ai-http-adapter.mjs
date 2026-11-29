@@ -90,4 +90,39 @@ const makeRequest = ({ cookie = issued.cookie, csrf = issued.csrfToken, body = {
   assert.equal(response.body.error, 'provider_outcome_unknown_pending_reconciliation');
   assert.equal(JSON.stringify(response).includes('upstream secret detail'), false);
 }
+{
+  calls.length = 0;
+  const denied = await handleMerchantAiHttpRequest(makeRequest(), {
+    ...dependencies,
+    quotaStore: {
+      async reserveAtomic(input) {
+        calls.push(['reserve-denied', input]);
+        return { allowed: false, reason: 'daily_request_quota_exceeded' };
+      }
+    }
+  });
+  assert.equal(denied.statusCode, 429);
+  assert.equal(denied.body.error, 'daily_request_quota_exceeded');
+  assert.equal(providerCalls, 1, 'quota denial must not invoke the model provider');
+  assert.equal(calls.length, 1);
+}
+{
+  calls.length = 0;
+  revoked.add(issued.sessionId);
+  const response = await handleMerchantAiHttpRequest(makeRequest(), dependencies);
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.body.error, 'session_revoked');
+  assert.equal(calls.length, 0, 'revoked sessions must not reserve quota');
+  assert.equal(providerCalls, 1, 'revoked sessions must not invoke the model provider');
+  revoked.delete(issued.sessionId);
+}
+{
+  calls.length = 0;
+  const response = await handleMerchantAiHttpRequest(makeRequest({
+    body: { messages: [{ role: 'user', content: 'hello' }], principalId: 'attacker-selected-merchant' }
+  }), dependencies);
+  assert.equal(response.statusCode, 200);
+  assert.equal(calls[0][1].principalId, 'verified-merchant-http');
+  assert.notEqual(calls[0][1].principalId, 'attacker-selected-merchant');
+}
 console.log('Authenticated merchant AI HTTP adapter tests passed');
