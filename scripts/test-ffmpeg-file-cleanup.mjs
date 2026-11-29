@@ -7,5 +7,7 @@ const failedFiles = await cleanupFFmpegFiles(original,['frame_00000.jpg','alread
 assert.deepEqual(deleted,['frame_00000.jpg','already-gone.jpg','audio.wav','export.mp4'],'cleanup continues and targets the captured worker');
 assert.deepEqual(failedFiles,['already-gone.jpg'],'cleanup reports failed deletions so the owner can retire a potentially bloated WASM filesystem');
 await cleanupFFmpegFiles(null,['ignored']);
+const unsupported = await cleanupFFmpegFiles({},['orphaned.wav']);
+assert.deepEqual(unsupported,['orphaned.wav'],'missing deleteFile support must be treated as failed cleanup');
 await cleanupFFmpegFiles(replacement,[]);
 console.log('FFmpeg temporary file cleanup tests passed.');
