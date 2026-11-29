@@ -1,0 +1,37 @@
+name: Kokoro TTS Docker Build
+
+on:
+  push:
+    branches:
+      - feat/unified-chinese-tts
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
+  pull_request:
+    paths:
+      - "backend/modelscope-tts/**"
+      - ".github/workflows/kokoro-docker-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    name: Build Kokoro TTS image (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend/modelscope-tts
+          file: ./backend/modelscope-tts/Dockerfile
+          push: false
+          tags: xiaozhi-kokoro-tts:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
