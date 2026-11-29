@@ -1,9 +1,10 @@
 const MAX_TTS_WAV_BYTES = 40 * 1024 * 1024;
+const ALLOWED_CHINESE_VOICES = new Set(['hojo_zh_f_01', 'hojo_zh_f_02']);
 
 export function getRemoteTtsEndpoint() {
   const configured = globalThis.XIAOZHI_CONFIG?.ttsEndpoint;
   if (typeof configured !== 'string' || !configured.trim()) return '';
-  const endpoint = configured.trim().replace(/\/+$/, '');
+  const endpoint = configured.trim().replace(/\\/+$/, '');
   let parsed;
   try {
     parsed = new URL(endpoint);
@@ -48,8 +49,7 @@ export async function synthesizeMerchantVoice({ text, voice = 'hojo_zh_f_01', si
   const narration = String(text || '').trim();
   if (!narration) throw new Error('配音文案不能为空');
   if (narration.length > 600) throw new Error('配音文案超过600字，请先精简');
-  const allowedVoices = new Set(['hojo_zh_f_01', 'hojo_zh_f_02', 'hojo_zh_m_01', 'hojo_zh_m_02']);
-  if (!allowedVoices.has(voice)) throw new Error('请选择有效的中文音色');
+  if (!ALLOWED_CHINESE_VOICES.has(voice)) throw new Error('当前测试模型只支持两种中文女声音色，其他音色尚未接入');
 
   const response = await fetch(endpoint + '/v1/tts', {
     method: 'POST',
