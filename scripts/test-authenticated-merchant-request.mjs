@@ -45,4 +45,14 @@ const common = {
   assert.equal(result.statusCode, 401);
   assert.equal(calls.length, 0);
 }
+{
+  const limitedStore = { async reserveAtomic() { return { allowed: false, reason: 'daily_token_quota_exceeded' }; } };
+  const result = await runAuthenticatedMerchantAiRequest({ ...common, quotaStore: limitedStore });
+  assert.equal(result.statusCode, 429);
+}
+{
+  const unavailableStore = { async reserveAtomic() { throw new Error('database offline'); } };
+  const result = await runAuthenticatedMerchantAiRequest({ ...common, quotaStore: unavailableStore });
+  assert.equal(result.statusCode, 503);
+}
 console.log('Authenticated merchant quota request tests passed');
