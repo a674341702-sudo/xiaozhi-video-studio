@@ -83,3 +83,7 @@ node server/ai-gateway/server.mjs
 ### 上游异常与额度安全
 
 `runQuotaProtectedAiRequest` 对上游异常采用保守策略：默认把网络错误、超时和其他无法确认的异常视为“上游结果未知”，保留 pending 预留以待对账；只有调用方显式提供 `isDefinitelyNonBillableError` 并确认错误代表服务商在执行前拒绝且不会计费，才释放额度。不得仅根据 HTTP 5xx、客户端超时或连接断开自动释放。该 helper 仍未接入 `server.mjs` 的生产路由。
+
+### 百炼用量字段
+
+`callBailianChat` 会保留并校验兼容接口返回的 `usage.prompt_tokens`、`usage.completion_tokens` 和 `usage.total_tokens`，统一映射为 camelCase；任一字段缺失、非安全整数或为负数时，`usage` 返回 `null`，不得把缺失用量按零 Token 结算。该数据提取目前仅用于接口契约与 mock 测试，尚未接入生产配额账本；未来受保护调用必须要求有效 `totalTokens`，否则保留 pending 并人工对账。
