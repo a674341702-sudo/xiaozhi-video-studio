@@ -32,6 +32,30 @@ assert.deepEqual(insertCalls.map(x => x.params[0]), [
   `ip:${ipKey}`
 ]);
 assert.ok(insertCalls.every(x => !x.params[0].includes('challenge_123456789012')), 'raw challenge ID must never be stored');
+assert.ok(insertCalls.every(x => x.sql.includes("INTERVAL '10 minutes'")), 'each bucket must use the ten-minute window');
+assert.ok(insertCalls.every(x => x.sql.includes('attempts + 1')), 'active windows must increment atomically');
+assert.ok(insertCalls.every(x => x.sql.includes('attempts = CASE')), 'expired windows must reset their counter');
+assert.ok(insertCalls.every(x => x.sql.includes('RETURNING attempts')), 'the database must return the atomic counter value');
+
+for (const [blockedKey, blockedCount] of [
+  [`phone:${phoneKey}`, 6],
+  [`challenge:${(await import('node:crypto')).createHash('sha256').update('challenge_123456789012').digest('hex')}`, 6],
+  [`ip:${ipKey}`, 21]
+]) {
+  const perBucket = createPostgresOtpRateLimitStore({ async connect() {
+    return {
+      async query(sql, params) {
+        if (sql.startsWith('INSERT')) return { rows: [{ attempts: params[0] === blockedKey ? blockedCount : 1 }] };
+        return { rows: [] };
+      },
+      release() {}
+    };
+  } });
+  assert.deepEqual(await perBucket.consumeAttemptAtomic({
+    phoneKey, challengeId: 'challenge_123456789012', ipKey, nowSeconds: 1_800_000_000
+  }), { allowed: false }, `must enforce independent limit for ${blockedKey.split(':')[0]}`);
+}
+
 
 
 const deniedClient = {
