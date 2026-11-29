@@ -412,6 +412,13 @@ function seekVideoToOffset(video, offset, abortSignal) {
     let frameCallbackId = null;
     let frameCallbackKind = null;
     let videoFrameFallbackTimer = null;
+    const scheduleNextPaint = callback => {
+      if (typeof requestAnimationFrame === 'function') {
+        return { kind: 'animation', id: requestAnimationFrame(callback) };
+      }
+      // Older embedded WebViews may not expose requestAnimationFrame.
+      return { kind: 'timeout', id: setTimeout(callback, 16) };
+    };
     const cleanup = (error = null) => {
       if (handled) return;
       handled = true;
@@ -428,6 +435,8 @@ function seekVideoToOffset(video, offset, abortSignal) {
             video.cancelVideoFrameCallback(frameCallbackId);
           } else if (frameCallbackKind === 'animation') {
             cancelAnimationFrame(frameCallbackId);
+          } else if (frameCallbackKind === 'timeout') {
+            clearTimeout(frameCallbackId);
           }
         } catch (_) {}
         frameCallbackId = null;
@@ -478,12 +487,13 @@ function seekVideoToOffset(video, offset, abortSignal) {
             frameCallbackId = null;
             frameCallbackKind = null;
             try {
-              frameCallbackKind = 'animation';
-              frameCallbackId = requestAnimationFrame(() => {
+              const fallback = scheduleNextPaint(() => {
                 frameCallbackId = null;
                 frameCallbackKind = null;
                 cleanup();
               });
+              frameCallbackKind = fallback.kind;
+              frameCallbackId = fallback.id;
             } catch (error) {
               cleanup(error);
             }
@@ -495,12 +505,13 @@ function seekVideoToOffset(video, offset, abortSignal) {
         }
       }
       try {
-        frameCallbackKind = 'animation';
-        frameCallbackId = requestAnimationFrame(() => {
+        const fallback = scheduleNextPaint(() => {
           frameCallbackId = null;
           frameCallbackKind = null;
           cleanup();
         });
+        frameCallbackKind = fallback.kind;
+        frameCallbackId = fallback.id;
       } catch (error) {
         cleanup(error);
       }
