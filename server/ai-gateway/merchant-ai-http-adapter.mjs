@@ -44,21 +44,28 @@ export async function handleMerchantAiHttpRequest(request, dependencies = {}) {
   if (typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
     return json(503, { success: false, error: 'merchant_ai_unavailable' });
   }
-  const result = await runAuthenticatedMerchantAiRequest({
-    cookieHeader: request?.headers?.cookie,
-    csrfToken,
-    sessionOptions,
-    sessionStore,
-    quotaStore,
-    requestId: randomUUID(),
-    dayKey,
-    model: payload.model,
-    maxTokens: payload.max_tokens,
-    limits,
-    callProvider: () => callProvider(payload),
-    getActualTokens,
-    isDefinitelyNonBillableError
-  });
+  let result;
+  try {
+    result = await runAuthenticatedMerchantAiRequest({
+      cookieHeader: request?.headers?.cookie,
+      csrfToken,
+      sessionOptions,
+      sessionStore,
+      quotaStore,
+      requestId: randomUUID(),
+      dayKey,
+      model: payload.model,
+      maxTokens: payload.max_tokens,
+      limits,
+      callProvider: () => callProvider(payload),
+      getActualTokens,
+      isDefinitelyNonBillableError
+    });
+  } catch {
+    // Never expose dependency/provider exception details or imply a reservation
+    // was safely released when the outcome may be unknown.
+    return json(503, { success: false, error: 'merchant_ai_temporarily_unavailable' });
+  }
   if (!result.success) return json(result.statusCode || 503, { success: false, error: result.reason || 'merchant_ai_request_failed' });
   return json(200, {
     success: true,
