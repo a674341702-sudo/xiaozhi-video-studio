@@ -21,4 +21,16 @@ const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url
 assert.match(worker, /getDecodedAudioMemoryBytes\(decoded\)/);
 assert.match(worker, /assertDecodedAudioMemoryBudget\(decodedAudioBytes, decodedBytes, maxDecodedAudioBytes\)/);
 assert.match(worker, /getDecodedAudioMemoryBudget\(maxFrameBytes, estimatedAudioBytes\)/);
+
+const wavHandoff = worker.match(/if \(hasAudio\) \{([\s\S]*?)\n    \}\n\n    reportFFmpegProgress\(onProgress, 20/);
+assert.ok(wavHandoff, 'audio WAV handoff must remain identifiable');
+assert.match(wavHandoff[1], /let wavBlob = null;[\s\S]*?let wavData = null;[\s\S]*?try \{/,
+  'large WAV representations must be scoped to a cleanup boundary');
+assert.match(wavHandoff[1], /finally \{[\s\S]*?wavData = null;[\s\S]*?wavBlob = null;[\s\S]*?audioBuffer = null;/,
+  'decoded audio, WAV Blob and WAV bytes must be released on success, failure and cancellation');
+assert.ok(
+  wavHandoff[1].indexOf('finally {') < wavHandoff[1].length,
+  'audio handoff must use a finally cleanup path'
+);
+
 console.log('Decoded audio source memory budget tests passed.');
