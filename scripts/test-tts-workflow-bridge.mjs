@@ -13,7 +13,7 @@ assert.doesNotMatch(workflow, /tts-lab\.html|xzw-send-tts|Hugging Face|esm\.sh/i
   '商家工作台不能再暴露依赖境外下载的旧配音实验室');
 assert.match(workflow, /id="xzw-voice" type="file" accept="audio\/\*"/,
   '工作台必须保留本机录音或已有配音文件导入');
-assert.match(workflow, /统一中文 AI 人声服务部署并配置后，系统自动生成旁白/,
+assert.match(workflow, /统一中文 AI 人声服务部署并配置后，系统会自动生成旁白/,
   '工作台必须说明统一中文 AI 人声服务就绪后会自动生成旁白');
 assert.doesNotMatch(worker, /unpkg\.com|jsdelivr\.net|Hugging Face|esm\.sh/i,
   '视频导出不能回退到境外 CDN');
