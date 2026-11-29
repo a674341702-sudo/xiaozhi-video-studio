@@ -11,30 +11,8 @@ import { createImportGeneration } from './media-import-generation.js';
 import { validateImageDimensions, MAX_IMAGE_PIXELS, MAX_MOBILE_DECODE_PIXELS } from './image-dimensions.js';
 import { isMobileMediaDevice } from './utils.js';
 import { cleanupFailedMediaElement, addMediaClipSafely } from './media-element-cleanup.js';
+import { waitForMediaReady } from './wait-for-media-ready.js';
 
-// Mobile browsers can occasionally leave media metadata loading unresolved.
-// Bound the wait so the workflow can show a useful error instead of hanging forever.
-function waitForMediaReady(element, readyCheck, readyEvent, timeoutMs = 15000) {
-  if (readyCheck()) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    let settled = false;
-    let timer;
-    const finish = (ready) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      element.removeEventListener(readyEvent, onReady);
-      element.removeEventListener('error', onError);
-      resolve(ready);
-    };
-    const onReady = () => finish(true);
-    const onError = () => finish(false);
-    element.addEventListener(readyEvent, onReady, { once: true });
-    element.addEventListener('error', onError, { once: true });
-    timer = setTimeout(() => finish(false), timeoutMs);
-    if (readyCheck()) finish(true);
-  });
-}
 
 export class MediaManager {
   constructor(composition, onCompositionChanged, onMediaUrlRegistered, store) {
@@ -164,7 +142,7 @@ export class MediaManager {
     video.muted = true;
     video.src = objectUrl;
     video.load();
-    const videoReady = await waitForMediaReady(video, () => video.readyState >= 2, 'loadeddata', 30000);
+    const videoReady = await waitForMediaReady(video, () => video.readyState >= 2, 'loadeddata', 30000, () => !this.importGeneration.isCurrent(generation));
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(video, objectUrl, 'video');
       return null;
@@ -271,7 +249,8 @@ export class MediaManager {
       img,
       () => img.complete && img.naturalWidth > 0,
       'load',
-      isMobileMediaDevice() ? 60000 : 20000
+      isMobileMediaDevice() ? 60000 : 20000,
+      () => !this.importGeneration.isCurrent(generation)
     );
     img.src = objectUrl;
     const imageReady = await imageReadyPromise;
@@ -345,7 +324,7 @@ export class MediaManager {
     const objectUrl = URL.createObjectURL(file);
     const audio = new Audio(objectUrl);
     audio.preload = 'metadata';
-    const audioReady = await waitForMediaReady(audio, () => audio.readyState >= 1, 'loadedmetadata');
+    const audioReady = await waitForMediaReady(audio, () => audio.readyState >= 1, 'loadedmetadata', 15000, () => !this.importGeneration.isCurrent(generation));
     if (!this.importGeneration.isCurrent(generation)) {
       cleanupFailedMediaElement(audio, objectUrl, 'audio');
       return null;
