@@ -13,7 +13,7 @@ assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
 assert.match(workflow, /8–10 种音色仍在扩展/);
-assert.match(workflow, /<option value="hojo_zh_f_01">/);
+assert.match(workflow, /<option value="hojo_zh_f_01"(?: selected)?>/);
 assert.match(workflow, /<option value="hojo_zh_f_02">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
 assert.match(workflow, /synthesizeMerchantVoice\(\{/);
