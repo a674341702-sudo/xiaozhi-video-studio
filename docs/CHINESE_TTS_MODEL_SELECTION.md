@@ -54,3 +54,14 @@ Matcha Chinese Baker 浏览器实验已成功生成真实中文 WAV，但不作�
 - Matcha模型：构建与CI smoke test通过，但因训练数据非商业授权风险，工作台入口已禁用。
 - Kokoro候选：基础模型与ONNX量化页声明Apache-2.0，浏览器JS封装为Apache-2.0；初步许可证和浏览器路线有希望，尚未在本项目构建、尚未完成大陆资源托管和安卓真机测试。
 - 不合并PR、不部署正式Pages，直到商用授权、性能、网络和用户确认全部通过。
+
+
+## Kokoro 本地加载补充核验（2026-11-29）
+
+源码审查发现，上游 `@uzen/kokoro-js` 虽然允许传入本地模型目录，但它导出的配置对象没有暴露 Transformers.js 的 `allowRemoteModels`。仅开启 `allowLocalModels` 不足以作为“绝不访问海外”的证明。小智视频实验必须直接配置底层 Transformers.js 环境，关闭远程模型，并将 ONNX Runtime WASM、模型和 voice 资源全部固定到本站路径；自动化测试还要拦截并断言没有外站请求。
+
+另一个重要修正：ONNX 仓库中的文件名 `model_int8.onnx` 与 wrapper 的 `dtype` 参数不是可随意互换的概念。wrapper 暴露的 dtype 选项包括 `q8`，Transformers.js 文档还列有 `int8`；必须对照该模型仓库实际文件列表和运行库版本，验证文件解析规则。不能只凭文件名/体积认定 int8 模型可用。上游 demo 默认使用 fp32，因此它并未替我们验证 127MB int8 文件。
+
+此外，上游 voice loader 默认使用根路径 `/kokoro/voices`。本项目是 GitHub Pages 项目子路径部署，实验必须使用基于构建 `BASE_URL` 的资源路径，否则可能在 Pages 环境下 404。
+
+因此，当前候选状态仍为“值得验证”，不是“已可集成”。严格离线加载、int8匹配、子路径部署、安卓和微信真机性能全部通过之前，继续禁用正式配音入口。
