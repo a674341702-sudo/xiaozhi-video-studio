@@ -17,8 +17,12 @@ assert.match(source, /video\.addEventListener\('canplay', repaintWhenFrameReady\
 const worker = await readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
 const seek = worker.match(/function seekVideoToOffset\(video, offset, abortSignal\) \{([\s\S]*?)\n\}\n\n\/\*\*/);
 assert.ok(seek, 'export video seek helper must remain identifiable');
-assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\([\s\S]*?requestAnimationFrame\([\s\S]*?\), 250\)/,
+assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\(\(\) => \{/ ,
+  'a bounded timer must guard against a stalled requestVideoFrameCallback');
+assert.match(seek[1], /videoFrameFallbackTimer = setTimeout\([\s\S]*?requestAnimationFrame\(/,
   'embedded browsers with a stalled requestVideoFrameCallback must fall back to the next paint');
+assert.match(seek[1], /\}, 250\);/,
+  'the video-frame fallback must happen after the intended short delay');
 assert.match(seek[1], /clearTimeout\(videoFrameFallbackTimer\)/,
   'the fallback timer must be released when seek completes or is cancelled');
 assert.match(seek[1], /cancelVideoFrameCallback\?\.\(frameCallbackId\)/,
