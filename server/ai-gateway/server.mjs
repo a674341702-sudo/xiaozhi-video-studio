@@ -66,6 +66,18 @@ export async function callBailianChat({ messages, model, maxTokens, env = proces
   return { content, model: data?.model || model, usage };
 }
 
+/**
+ * Extract the billable usage returned by callBailianChat.
+ * Missing or malformed provider usage must remain unknown; never settle it as zero.
+ */
+export function getBailianActualTokens(providerResult) {
+  const totalTokens = providerResult?.usage?.totalTokens;
+  if (!Number.isSafeInteger(totalTokens) || totalTokens < 0) {
+    throw new Error('Bailian token usage is unavailable or invalid');
+  }
+  return totalTokens;
+}
+
 function sendJson(res, status, body) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
