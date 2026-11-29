@@ -133,7 +133,7 @@ export function startAiGateway({ port = Number(process.env.PORT) || 9000, host =
       const result = await callBailianChat(body);
       return sendJson(res, 200, { success: true, ...result });
     } catch (error) {
-      const status = error.statusCode || (/too large/i.test(error.message) ? 413 : /missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL|merchant name|industry/i.test(error.message) ? 400 : 502);
+      const status = error.statusCode || (/too large/i.test(error.message) ? 413 : /DASHSCOPE_API_KEY is missing|not configured/i.test(error.message) ? 503 : /messages|message content|unsupported model|BAILIAN_BASE_URL|merchant name|industry/i.test(error.message) ? 400 : 502);
       return sendJson(res, status, { success: false, error: status === 502 ? 'AI provider request failed' : error.message });
     }
   });
