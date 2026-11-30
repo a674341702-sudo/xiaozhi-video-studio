@@ -15,6 +15,11 @@ assert.match(voiceProfilesText, /zh-CN-XiaoxiaoNeural/);
 assert.match(voiceProfilesText, /zh-CN-XiaoyiNeural/);
 assert.match(voiceProfilesText, /zh-CN-YunyangNeural/);
 assert.match(voiceProfilesText, /zh-CN-YunxiNeural/);
+assert.match(voiceProfilesText, /zh-CN-XiaobeiNeural/);
+assert.match(voiceProfilesText, /zh-CN-YunjianNeural/);
+for (const failedId of ['xiaozhi_zh_f_sweet', 'xiaozhi_zh_f_mature', 'xiaozhi_zh_f_lively', 'xiaozhi_zh_m_natural']) {
+  assert.ok(!voiceProfilesText.includes(failedId), '服务端目录不得重新暴露未通过实测的音色：' + failedId);
+}
 
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
@@ -30,6 +35,10 @@ assert.match(workflow, /小智AI普通话配音/);
 assert.match(workflow, /replaceChildren\(player\)/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_steady">/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_bright">/);
+assert.match(workflow, /<option value="xiaozhi_zh_f_soft">/);
+assert.match(workflow, /<option value="xiaozhi_zh_m_deep">/);
+assert.match(workflow, /trackIndex: 5/);
+assert.match(workflow, /voice.volume = audioMix.voice/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
