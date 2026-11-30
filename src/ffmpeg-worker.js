@@ -539,7 +539,7 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
   let videoCodec;
   let audioCodec;
   try {
-    videoCodec = await getFirstEncodableVideoCodec(['avc'], { width, height, framerate: fps });
+    videoCodec = await getFirstEncodableVideoCodec(['avc'], { width, height, frameRate: fps });
     audioCodec = await getFirstEncodableAudioCodec(['aac']);
   } catch (error) {
     console.warn('[小智导出] WebCodecs 编码能力检测失败，使用兼容导出引擎。', error);
