@@ -298,16 +298,22 @@ export async function renderMixedAudio(composition, onProgress, abortSignal) {
       const clipEnd = clipStart + playback.duration;
       const envelope = clip.keyframes?.volume || [];
       const initialVolume = evaluateKeyframes(clip.keyframes, 'volume', clipStart);
-      gain.gain.setValueAtTime(initialVolume ?? baseVolume, clipStart);
+      // Very short edge fades prevent discontinuities when narration/music clips
+      // start or stop abruptly. Such discontinuities sound like electrical clicks
+      // in the final encoded file, even when the source preview itself is clean.
+      const edgeFade = Math.min(0.008, playback.duration / 4);
+      const fadeOutStart = clipEnd - edgeFade;
+      const startVolume = Math.max(0, initialVolume ?? baseVolume);
+      gain.gain.setValueAtTime(0, clipStart);
+      gain.gain.linearRampToValueAtTime(startVolume, clipStart + edgeFade);
       for (const point of [...envelope].sort((a, b) => a.time - b.time)) {
-        if (point.time > clipStart && point.time < clipEnd) {
+        if (point.time > clipStart + edgeFade && point.time < fadeOutStart) {
           gain.gain.linearRampToValueAtTime(Math.max(0, Number(point.value) || 0), point.time);
         }
       }
-      if (envelope.length) {
-        const endingVolume = evaluateKeyframes(clip.keyframes, 'volume', clipEnd);
-        gain.gain.linearRampToValueAtTime(endingVolume ?? baseVolume, clipEnd);
-      }
+      const fadeOutVolume = Math.max(0, evaluateKeyframes(clip.keyframes, 'volume', fadeOutStart) ?? baseVolume);
+      gain.gain.setValueAtTime(fadeOutVolume, fadeOutStart);
+      gain.gain.linearRampToValueAtTime(0, clipEnd);
 
       source.connect(gain);
       gain.connect(masterBus.node || offlineCtx.destination);
