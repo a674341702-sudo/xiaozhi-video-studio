@@ -1,4 +1,3 @@
-import { createAudioMasterBus } from './audio-master-bus.js';
 /**
  * High-Quality Offline FFmpeg Composition Exporter
  * Renders composition frames headlessly and mixes audio tracks via Web Audio,
@@ -19,7 +18,7 @@ import { assertFrameMemoryBudget } from './export-frame-budget.js';
 import { validateMp4Output } from './mp4-output-validation.js';
 import { getDefaultExportFrameBudget } from './export-memory-budget.js';
 import { getAudioRenderMemoryEstimate } from './audio-render-memory.js';
-import { inspectAudioBufferSignal } from './audio-buffer-validation.js';
+import { inspectAudioBufferSignal, normalizeAudioBufferPeak } from './audio-buffer-validation.js';
 
 let ffmpeg = null;
 let ffmpegLoaded = false;
@@ -228,7 +227,9 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
   if (audioClips.length === 0) return null;
 
   const offlineCtx = new OfflineAudioContext(channels, length, sampleRate);
-  const masterBus = createAudioMasterBus(offlineCtx);
+  // Do not put the offline export through the aggressive shared preview compressor.
+  // A constant post-mix peak trim below prevents clipping without pumping the narration.
+  const masterBus = { node: offlineCtx.destination };
 
   let decodedCount = 0;
   const audioNodes = [];
@@ -327,8 +328,11 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
 
   const mixed = await offlineCtx.startRendering();
   if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+  const normalization = normalizeAudioBufferPeak(mixed, 0.9);
   const signal = inspectAudioBufferSignal(mixed);
-  console.info('[小智音频验收] 混音信号检查通过', {
+  console.info('[小智音频验收] 导出混音峰值整理完成', {
+    sourcePeak: Number(normalization.peak.toFixed(4)),
+    appliedGain: Number(normalization.gain.toFixed(4)),
     peak: Number(signal.peak.toFixed(4)),
     rms: Number(signal.rms.toFixed(4)),
     mean: Number(signal.mean.toFixed(5)),
