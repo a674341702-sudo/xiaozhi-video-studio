@@ -116,8 +116,8 @@ try {
   globalThis.webkitOfflineAudioContext = undefined;
   globalThis.File = TestFile;
   const generated = await createDefaultMusicFile();
-  assert.equal(oscillatorCount, 36, 'the arrangement should schedule chord pads, bass notes and four plucks per chord');
-  assert.equal(filterCount, 32, 'pads and plucks should be softly filtered');
+  assert.equal(oscillatorCount, 20, 'the arrangement should use sustained chord pads and bass only, with no short pluck/beep tones');
+  assert.equal(filterCount, 16, 'only sustained chord pads should use soft filtering');
   assert.deepEqual(renderShape, {
     channels: 2,
     frames: DEFAULT_MUSIC_SAMPLE_RATE * DEFAULT_MUSIC_LOOP_SECONDS,
