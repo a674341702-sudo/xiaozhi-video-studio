@@ -4,6 +4,7 @@
  * then muxes video + audio using FFmpeg WebAssembly.
  */
 import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } from 'mediabunny';
 import { fetchFile } from '@ffmpeg/util';
 import { evaluateKeyframes } from './keyframes.js';
 import { appendBoundedExportLog } from './export-log-buffer.js';
@@ -205,7 +206,7 @@ export function getAudioClipPlaybackRange(clip, decodedDuration, compositionDura
 /**
  * Renders a mixed AudioBuffer for all audio/video clips in the composition.
  */
-async function renderMixedAudio(composition, onProgress, abortSignal) {
+export async function renderMixedAudio(composition, onProgress, abortSignal) {
   const sampleRate = 48000;
   const duration = composition.duration;
   const channels = 2;
@@ -522,6 +523,100 @@ export function validateCompositionMedia(composition) {
 }
 
 /**
+ * Hardware-accelerated MP4 export using the browser's WebCodecs encoders.
+ * Returns null only when this device cannot encode AVC + AAC; callers may
+ * then use the retained FFmpeg compatibility path.
+ */
+export async function exportWithMediabunny(composition, canvasPreview, onProgress, abortSignal, options = {}) {
+  const duration = composition?.duration;
+  const width = options.width || composition.width || 1920;
+  const height = options.height || composition.height || 1080;
+  const fps = options.fps || 30;
+  const quality = options.quality || 'high';
+  validateExportSettings({ duration, width, height, fps });
+  validateCompositionMedia(composition);
+  if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') return null;
+  let videoCodec;
+  let audioCodec;
+  try {
+    videoCodec = await getFirstEncodableVideoCodec(['avc'], { width, height, framerate: fps });
+    audioCodec = await getFirstEncodableAudioCodec(['aac']);
+  } catch (error) {
+    console.warn('[小智导出] WebCodecs 编码能力检测失败，使用兼容导出引擎。', error);
+    return null;
+  }
+  if (videoCodec !== 'avc' || audioCodec !== 'aac') {
+    console.warn('[小智导出] 当前设备不支持 MP4 所需的 H.264/AAC 编码，使用兼容导出引擎。', { videoCodec, audioCodec });
+    return null;
+  }
+  if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
+  const maxFrames = options.mobileSafe === false ? 1800 : 900;
+  const totalFrames = Math.ceil(duration * fps);
+  if (totalFrames > maxFrames) throw new Error('手机安全导出最多支持约 ' + Math.floor(maxFrames / fps) + ' 秒，请缩短视频或降低帧率后重试。');
+  if (width * height > 1920 * 1080) throw new Error('当前导出分辨率过高，手机端建议使用720p左右画幅后重试。');
+  const checkAborted = () => { if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError'); };
+  let mixedAudio = null;
+  let offscreenCanvas = null;
+  let output = null;
+  let started = false;
+  try {
+    if (onProgress) onProgress(5, '正在整理配音和背景音乐');
+    mixedAudio = await renderMixedAudio(composition, pct => { if (onProgress) onProgress(5 + Math.round(pct * 0.15), '正在整理配音和背景音乐'); }, abortSignal);
+    checkAborted();
+    offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = width;
+    offscreenCanvas.height = height;
+    const offCtx = offscreenCanvas.getContext('2d');
+    if (!offCtx) throw new Error('手机无法创建视频渲染画布，请关闭其他页面后重试。');
+    const target = new BufferTarget();
+    output = new Output({ format: new Mp4OutputFormat(), target });
+    const videoSource = new CanvasSource(offscreenCanvas, { codec: 'avc', bitrate: quality === 'low' ? 1500000 : quality === 'medium' ? 3000000 : 5000000 });
+    output.addVideoTrack(videoSource, { frameRate: fps });
+    let audioSource = null;
+    if (mixedAudio && mixedAudio.length > 0 && mixedAudio.duration > 0.05) {
+      audioSource = new AudioBufferSource({ codec: 'aac', bitrate: quality === 'low' ? 96000 : 128000 });
+      output.addAudioTrack(audioSource);
+    }
+    await output.start();
+    started = true;
+    const videoClips = getExportableVideoClips(composition);
+    const frameDuration = 1 / fps;
+    const audioTask = audioSource ? audioSource.add(mixedAudio) : Promise.resolve();
+    for (let frame = 0; frame < totalFrames; frame++) {
+      checkAborted();
+      const time = frame * frameDuration;
+      const seekPromises = [];
+      for (const clip of videoClips) {
+        if (time >= clip.startTime && time < clip.startTime + clip.duration) seekPromises.push(seekVideoToOffset(clip.element, time - clip.startTime + clip.trimStart, abortSignal));
+      }
+      if (seekPromises.length) await Promise.all(seekPromises);
+      checkAborted();
+      canvasPreview.renderOffline(offCtx, time, width, height);
+      await videoSource.add(time, frameDuration);
+      if (onProgress) onProgress(20 + Math.round(((frame + 1) / totalFrames) * 65), '正在进行手机硬件编码');
+    }
+    await audioTask;
+    checkAborted();
+    if (onProgress) onProgress(90, '正在封装 MP4');
+    await output.finalize();
+    started = false;
+    checkAborted();
+    const mp4Buffer = target.buffer;
+    if (!mp4Buffer || mp4Buffer.byteLength < 1024) throw new Error('新导出引擎没有生成有效 MP4 文件，请重试。');
+    const blob = new Blob([mp4Buffer], { type: 'video/mp4' });
+    if (onProgress) onProgress(100, '导出完成');
+    return { blob, ext: 'mp4', engine: 'mediabunny-webcodecs' };
+  } catch (error) {
+    if (abortSignal?.aborted || error?.name === 'AbortError') throw new DOMException('Export aborted', 'AbortError');
+    console.error('[小智导出] Mediabunny 硬件编码失败。', error);
+    throw new Error('手机硬件导出失败：' + (error?.message || '编码器异常') + '。请重试；作品和素材没有被删除。');
+  } finally {
+    if (started && output) { try { await output.cancel(); } catch (_) {} }
+    mixedAudio = null;
+    if (offscreenCanvas) { offscreenCanvas.width = 0; offscreenCanvas.height = 0; }
+  }
+}
+/**
  * High quality offline frame export with audio mixing and FFmpeg MP4 encoding.
  */
 export async function exportComposition(composition, canvasPreview, onProgress, abortSignal, options = {}) {
@@ -547,6 +642,10 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
   const { totalFramesEstimate } = validateExportSettings({ duration, width, height, fps });
 
   validateCompositionMedia(composition);
+
+  // Prefer browser-native hardware encoding; retain FFmpeg only as a device-compatibility fallback.
+  const hardwareResult = await exportWithMediabunny(composition, canvasPreview, onProgress, abortSignal, options);
+  if (hardwareResult) return hardwareResult;
 
   // FFmpeg.wasm keeps imported frames in its virtual filesystem until encoding.
   // Bound the workload on phones before allocating hundreds of large JPEG frames.
