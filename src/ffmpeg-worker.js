@@ -444,38 +444,72 @@ function seekVideoToOffset(video, offset, abortSignal) {
     const safeOffset = Number.isFinite(video.duration)
       ? Math.max(0, Math.min(offset, Math.max(0, video.duration - 0.04)))
       : Math.max(0, offset);
-    if (Math.abs(video.currentTime - safeOffset) < 0.01 && video.readyState >= 2) {
+    const isFrameReady = () => video.readyState >= 2
+      && !video.seeking
+      && Math.abs(video.currentTime - safeOffset) < 0.08;
+    if (isFrameReady()) {
       resolve();
       return;
     }
     let handled = false;
     let timer = null;
+    let pollTimer = null;
+    let frameFallbackTimer = null;
     const cleanup = (error = null) => {
       if (handled) return;
       handled = true;
       clearTimeout(timer);
+      clearTimeout(frameFallbackTimer);
+      clearInterval(pollTimer);
       video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('loadeddata', checkFrameReady);
+      video.removeEventListener('canplay', checkFrameReady);
       video.removeEventListener('error', onError);
       abortSignal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
       else resolve();
     };
+    const checkFrameReady = () => {
+      if (isFrameReady()) cleanup();
+    };
     const onError = () => cleanup(new Error('视频定位失败，请检查视频文件是否损坏或格式是否受支持。'));
     const onAbort = () => cleanup(new DOMException('Export aborted', 'AbortError'));
     const onSeeked = () => {
-      // Wait for a decoded frame where supported, otherwise wait one paint.
-      if (typeof video.requestVideoFrameCallback === 'function') {
-        video.requestVideoFrameCallback(() => cleanup());
-      } else {
-        requestAnimationFrame(() => cleanup());
+      if (isFrameReady()) {
+        if (typeof video.requestVideoFrameCallback === 'function') {
+          video.requestVideoFrameCallback(() => cleanup());
+          frameFallbackTimer = setTimeout(checkFrameReady, 500);
+        } else {
+          requestAnimationFrame(checkFrameReady);
+          frameFallbackTimer = setTimeout(checkFrameReady, 100);
+        }
       }
     };
-    video.addEventListener('seeked', onSeeked, { once: true });
+    video.addEventListener('seeked', onSeeked);
+    video.addEventListener('loadeddata', checkFrameReady);
+    video.addEventListener('canplay', checkFrameReady);
     video.addEventListener('error', onError, { once: true });
     abortSignal?.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => cleanup(new Error('等待视频画面定位超时，请尝试更短或更兼容的 MP4 素材。')), 12000);
+    // Some Android WebViews update currentTime/readyState without reliably
+    // delivering seeked, or delay requestVideoFrameCallback indefinitely.
+    // Poll the actual decoded-frame state as a fallback to those events.
+    pollTimer = setInterval(checkFrameReady, 100);
+    timer = setTimeout(() => {
+      const state = {
+        readyState: video.readyState,
+        seeking: video.seeking,
+        currentTime: Number.isFinite(video.currentTime) ? video.currentTime.toFixed(3) : 'unknown',
+        targetTime: safeOffset.toFixed(3),
+        networkState: video.networkState
+      };
+      cleanup(new Error('等待视频画面定位超时（readyState=' + state.readyState
+        + '，seeking=' + state.seeking + '，当前=' + state.currentTime
+        + '秒，目标=' + state.targetTime + '秒，networkState=' + state.networkState
+        + '）。请把这段诊断信息发给我们。'));
+    }, 12000);
     try {
       video.currentTime = safeOffset;
+      checkFrameReady();
     } catch (error) {
       cleanup(error);
     }
