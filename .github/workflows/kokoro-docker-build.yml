@@ -95,5 +95,5 @@ jobs:
           assert rms > 32 and peak > 300, "audio is silent"
           print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
           PY
-            sleep 10
+            sleep 15
           done
