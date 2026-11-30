@@ -218,6 +218,33 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
   const $ = (id) => { const element = modal.querySelector('#' + id); if (!element) throw new Error('商家工作台缺少页面元素 #' + id); return element; };
   const setStatus = (message) => { $('xzw-status').textContent = message; };
+  let remoteVoiceCatalogLoaded = false;
+  const refreshRemoteVoiceCatalog = async () => {
+    const selector = $('xzw-ai-voice');
+    if (!isRemoteTtsConfigured()) return false;
+    try {
+      const catalog = await getRemoteTtsVoiceCatalog();
+      if (!catalog.length) throw new Error('服务端没有返回可用音色');
+      const selected = selector.value;
+      selector.replaceChildren(...catalog.map(voice => {
+        const option = document.createElement('option');
+        option.value = voice.id;
+        option.textContent = voice.name;
+        return option;
+      }));
+      selector.value = catalog.some(voice => voice.id === selected)
+        ? selected
+        : (catalog.find(voice => voice.id === 'xiaozhi_zh_f_warm')?.id || catalog[0].id);
+      remoteVoiceCatalogLoaded = true;
+      return true;
+    } catch (error) {
+      console.warn('[小智 TTS] 在线音色目录暂不可用，保留内置音色列表：', error);
+      return false;
+    }
+  };
+  // Load the real server-side catalog during initialization so both the home
+  // dashboard entry and the floating launcher use the same verified voices.
+  void refreshRemoteVoiceCatalog();
   // Capture taps at the modal boundary first. This gives immediate feedback on
   // mobile browsers even if a later workflow callback encounters an exception.
   modal.addEventListener('click', event => {
@@ -389,7 +416,17 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     roleOptions().length
   );
 
-  // 中文配音实验室通过同源 BroadcastChannel 回传 WAV。
+  const createMerchantVoiceFile = (blob, baseName = '小智AI普通话配音') => {
+    const mime = (blob?.type || '').toLowerCase();
+    const isMp3 = mime.includes('audio/mpeg') || mime.includes('audio/mp3');
+    const isWav = mime.includes('audio/wav') || mime.includes('audio/x-wav');
+    if (!isMp3 && !isWav) throw new Error('配音文件格式不是受支持的 MP3/WAV');
+    const extension = isMp3 ? 'mp3' : 'wav';
+    const type = isMp3 ? 'audio/mpeg' : 'audio/wav';
+    return new File([blob], baseName + '.' + extension, { type });
+  };
+
+  // 兼容旧版配音实验室通过同源 BroadcastChannel 回传的音频。
   // 若主工作台尚未编排时间线，先暂存文件，等自动编排时再加入配音轨。
   let pendingVoiceFile = null;
   const ttsChannel = typeof BroadcastChannel !== 'undefined'
@@ -402,7 +439,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         setStatus('收到的配音文件为空或超过40MB，请在配音实验室下载后手动上传。');
         return;
       }
-      const file = new File([data.blob], '小智普通话配音.wav', { type: 'audio/wav' });
+      const file = createMerchantVoiceFile(data.blob, '小智普通话配音');
       pendingVoiceFile = file;
       // A newly received voice track changes the production inputs. If a render
       // is currently arranging media, stop that stale run and keep this WAV queued.
@@ -536,13 +573,13 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     $('xzw-ai-voice-preview-player').textContent = '';
     setStatus('正在连接统一中文 AI 配音服务并生成试听，请稍候……');
     try {
-      const wav = await synthesizeMerchantVoice({
+      const audioBlob = await synthesizeMerchantVoice({
         text,
         voice: $('xzw-ai-voice').value || 'xiaozhi_zh_f_warm'
       });
-      const file = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
+      const file = createMerchantVoiceFile(audioBlob);
       pendingVoiceFile = file;
-      const url = URL.createObjectURL(wav);
+      const url = URL.createObjectURL(audioBlob);
       const player = document.createElement('audio');
       player.controls = true;
       player.preload = 'metadata';
@@ -551,7 +588,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       player.addEventListener('loadedmetadata', () => {
         setStatus('AI 人声已生成，时长 ' + player.duration.toFixed(1) + ' 秒。试听满意后，点击“确认后自动编排”即可把这段人声放进成片。');
       }, { once: true });
-      player.addEventListener('error', () => setStatus('WAV 已生成，但手机浏览器无法播放试听；可以继续尝试自动编排。'), { once: true });
+      player.addEventListener('error', () => setStatus('音频已生成，但手机浏览器无法播放试听；可以尝试重新生成或换一个音色。'), { once: true });
       $('xzw-ai-voice-preview-player').replaceChildren(player);
       setStatus('AI 人声已生成并暂存。点击下方播放器试听；确认后自动编排时会直接使用这段配音。');
     } catch (error) {
@@ -579,26 +616,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     closeMediaPreview();
     modal.classList.remove('open');
   };
-  launcher.addEventListener('click', async () => {
+  launcher.addEventListener('click', () => {
     modal.classList.add('open');
-    const selector = $('xzw-ai-voice');
-    if (!selector || !isRemoteTtsConfigured()) return;
-    try {
-      const catalog = await getRemoteTtsVoiceCatalog();
-      if (!catalog.length) return;
-      const selected = selector.value;
-      selector.replaceChildren(...catalog.map(voice => {
-        const option = document.createElement('option');
-        option.value = voice.id;
-        option.textContent = voice.name + (voice.style ? '（' + voice.style + '）' : '');
-        return option;
-      }));
-      selector.value = catalog.some(voice => voice.id === selected)
-        ? selected
-        : (catalog.find(voice => voice.id === 'xiaozhi_zh_f_warm')?.id || catalog[0].id);
-    } catch (error) {
-      console.warn('[小智 TTS] 音色目录暂不可用，保留内置真实音色列表：', error);
-    }
+    if (!remoteVoiceCatalogLoaded) void refreshRemoteVoiceCatalog();
   });
   modal.querySelector('.xzw-close').addEventListener('click', closeWorkflow);
   modal.addEventListener('click', event => { if (event.target === modal) closeWorkflow(); });
@@ -937,12 +957,12 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       $('xzw-generate').disabled = true;
       setStatus('正在调用项目统一中文 AI 人声服务，请稍候……模型在服务器运行，手机无需下载。');
       try {
-        const wav = await synthesizeMerchantVoice({
+        const audioBlob = await synthesizeMerchantVoice({
           text: $('xzw-narration').value.trim(),
           voice: $('xzw-ai-voice')?.value || 'xiaozhi_zh_f_warm'
         });
         if (ttsGenerationVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期配音任务，请重新确认制作');
-        voiceFile = new File([wav], '小智AI普通话配音.wav', { type: 'audio/wav' });
+        voiceFile = createMerchantVoiceFile(audioBlob);
         pendingVoiceFile = voiceFile;
       } catch (error) {
         $('xzw-generate').disabled = false;
