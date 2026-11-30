@@ -51,7 +51,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const payload = await response.json();
   const voices = Array.isArray(payload.voices) ? payload.voices : [];
   const verified = voices.filter(item =>
-    item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id)
+    item && typeof item.id === 'string' && FALLBACK_CHINESE_VOICES.has(item.id) && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id)
   ).map(item => ({
     id: item.id,
     name: KNOWN_VOICE_LABELS[item.id] || item.id,
