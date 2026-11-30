@@ -73,13 +73,14 @@ jobs:
               print("All configured voice IDs exist in the live Edge voice catalogue.")
           asyncio.run(main())
           PY
+          failures=()
           for voice in xiaozhi_zh_f_warm xiaozhi_zh_f_clear xiaozhi_zh_f_soft xiaozhi_zh_f_sweet xiaozhi_zh_f_mature xiaozhi_zh_f_lively xiaozhi_zh_m_steady xiaozhi_zh_m_bright xiaozhi_zh_m_deep xiaozhi_zh_m_natural; do
             echo "Generating real Chinese voice: $voice"
-            curl --fail-with-body --silent --show-error --max-time 240 --retry 1 --retry-all-errors --retry-delay 30 \
+            if curl --fail-with-body --silent --show-error --max-time 240 --retry 1 --retry-all-errors --retry-delay 30 \
               -H "Content-Type: application/json" -H "Accept: audio/wav" \
               -d "{\"text\":\"你好，欢迎来到小智视频。这里是商家宣传视频配音测试。\",\"voice\":\"$voice\"}" \
-              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"
-            python - "$RUNNER_TEMP/$voice.wav" <<'PY'
+              "http://127.0.0.1:7860/v1/tts" -o "$RUNNER_TEMP/$voice.wav"; then
+              if python - "$RUNNER_TEMP/$voice.wav" <<'PY'
           import math
           import struct
           import sys
@@ -99,5 +100,20 @@ jobs:
           assert rms > 32 and peak > 300, "audio is silent"
           print(f"VALID WAV: {rate} Hz, {frames/rate:.2f}s, channels={channels}, RMS={rms:.1f}")
           PY
+              then
+                echo "VOICE PASS: $voice"
+              else
+                echo "VOICE FAIL: $voice (invalid or silent audio)"
+                failures+=("$voice")
+              fi
+            else
+              echo "VOICE FAIL: $voice (TTS request failed)"
+              failures+=("$voice")
+            fi
             sleep 60
           done
+          if [[ "${#failures[@]}" -gt 0 ]]; then
+            echo "Failed voices: ${failures[*]}" >&2
+            exit 1
+          fi
+          echo "All ten Mandarin voices generated valid, non-silent WAV audio."
