@@ -1,11 +1,13 @@
-const MAX_TTS_WAV_BYTES = 40 * 1024 * 1024;
-const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm', 'xiaozhi_zh_f_clear', 'xiaozhi_zh_m_steady', 'xiaozhi_zh_m_bright']);
+const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
+const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
 const KNOWN_VOICE_LABELS = Object.freeze({
   xiaozhi_zh_f_warm: '温柔女声',
   xiaozhi_zh_f_clear: '清晰女声',
-  xiaozhi_zh_m_steady: '沉稳男声',
-  xiaozhi_zh_m_bright: '阳光男声'
+  xiaozhi_zh_m_steady: '稳重男声',
+  xiaozhi_zh_m_bright: '明亮男声',
+  xiaozhi_zh_f_soft: '柔和女声',
+  xiaozhi_zh_m_deep: '深沉男声',
 });
 
 export function getRemoteTtsEndpoint() {
@@ -44,18 +46,17 @@ async function readError(response) {
 export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) return [];
-  const response = await fetch(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' });
+  const response = await fetch(endpoint + '/v1/voices', { method: 'GET', signal, cache: 'no-store' });
   if (!response.ok) throw new Error('配音音色目录读取失败（HTTP ' + response.status + '）');
   const payload = await response.json();
-  const catalog = Array.isArray(payload.voice_catalog) ? payload.voice_catalog : [];
-  const verified = catalog.filter(item =>
-    item && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id) &&
-    typeof item.name === 'string' && item.name.trim()
+  const voices = Array.isArray(payload.voices) ? payload.voices : [];
+  const verified = voices.filter(item =>
+    item && typeof item.id === 'string' && FALLBACK_CHINESE_VOICES.has(item.id) && /^[a-zA-Z0-9_-]{2,64}$/.test(item.id)
   ).map(item => ({
     id: item.id,
-    name: item.name.trim(),
-    gender: typeof item.gender === 'string' ? item.gender : '',
-    style: typeof item.style === 'string' ? item.style : ''
+    name: KNOWN_VOICE_LABELS[item.id] || item.id,
+    gender: item.id.includes('_f_') ? 'female' : item.id.includes('_m_') ? 'male' : '',
+    style: KNOWN_VOICE_LABELS[item.id] || ''
   }));
   remoteChineseVoiceIds = new Set(verified.map(item => item.id));
   return verified;
@@ -67,7 +68,8 @@ export async function checkRemoteTtsHealth({ signal } = {}) {
   const response = await fetch(endpoint + '/health', { method: 'GET', signal, cache: 'no-store' });
   if (!response.ok) throw new Error('配音服务健康检查失败（HTTP ' + response.status + '）');
   const payload = await response.json();
-  return { configured: true, ready: payload.ready === true, engine: payload.engine || '', error: payload.error || '' };
+  const ready = payload.ready === true || payload.status === 'ready' || payload.status === 'ok';
+  return { configured: true, ready, engine: payload.engine || 'ModelScope xiaozhi-tts', error: payload.error || '' };
 }
 
 export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
@@ -80,8 +82,8 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
 
   const response = await fetch(endpoint + '/v1/tts', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'audio/wav' },
-    body: JSON.stringify({ text: narration, voice }),
+    headers: { 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+    body: JSON.stringify({ text: narration, voice, rate: '+0%', pitch: '+0Hz' }),
     signal,
     cache: 'no-store'
   });
@@ -89,18 +91,28 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
     const detail = await readError(response);
     throw new Error(detail || ('AI 配音服务返回错误（HTTP ' + response.status + '）'));
   }
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.toLowerCase().includes('audio/wav')) {
-    throw new Error('AI 配音服务没有返回 WAV 音频');
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const isMp3 = contentType.includes('audio/mpeg') || contentType.includes('audio/mp3');
+  const isWav = contentType.includes('audio/wav') || contentType.includes('audio/x-wav');
+  if (!isMp3 && !isWav) {
+    throw new Error('AI 配音服务没有返回受支持的 MP3/WAV 音频');
   }
   const blob = await response.blob();
-  if (blob.size < 1024 || blob.size > MAX_TTS_WAV_BYTES) {
+  if (blob.size < 1024 || blob.size > MAX_TTS_AUDIO_BYTES) {
     throw new Error('AI 配音文件大小异常，已停止导入');
   }
   const header = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
-  const signature = new TextDecoder().decode(header);
-  if (signature.slice(0, 4) !== 'RIFF' || signature.slice(8, 12) !== 'WAVE') {
-    throw new Error('AI 配音文件不是有效的 WAV 音频');
+  if (isWav) {
+    const signature = new TextDecoder().decode(header);
+    if (signature.slice(0, 4) !== 'RIFF' || signature.slice(8, 12) !== 'WAVE') {
+      throw new Error('AI 配音文件不是有效的 WAV 音频');
+    }
+  } else {
+    const hasId3Header = header[0] === 0x49 && header[1] === 0x44 && header[2] === 0x33;
+    const hasMpegFrameSync = header[0] === 0xff && (header[1] & 0xe0) === 0xe0;
+    if (!hasId3Header && !hasMpegFrameSync) {
+      throw new Error('AI 配音文件不是有效的 MP3 音频');
+    }
   }
   return blob;
 }

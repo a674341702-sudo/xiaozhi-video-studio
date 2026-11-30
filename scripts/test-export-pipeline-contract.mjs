@@ -11,6 +11,25 @@ const wavBudgetCheck = worker.indexOf('assertFrameMemoryBudget(0, expectedWavByt
 const wavAllocation = worker.indexOf('audioBufferToWav(audioBuffer, abortSignal)', wavBudgetCheck);
 assert.ok(wavPreflight >= 0 && wavBudgetCheck > wavPreflight && wavAllocation > wavBudgetCheck,
   '必须在分配完整 WAV 缓冲区之前预估大小并检查手机导出内存预算');
+assert.ok(worker.includes('const sampleRate = 48000;') && worker.includes('const channels = 2;'),
+  '导出混音必须统一为 48kHz 双声道，确保人声和配乐格式一致');
+assert.ok(worker.includes("composition.clips.filter(c => {") && worker.includes("c.type !== 'audio' && c.type !== 'video'"),
+  '混音必须从时间线读取配音、背景音乐及允许保留的现场声');
+assert.ok(worker.includes('gain.gain.setValueAtTime(initialVolume ?? baseVolume, clipStart)'),
+  '每条音轨必须应用各自的音量设置，避免人声/配乐音量控制失效');
+assert.ok(worker.includes('source.start(playback.start, playback.offset, playback.duration)'),
+  '配音和配乐必须按时间线起点、裁剪偏移和时长参与混音');
+assert.ok(worker.includes("args.push('-i', 'audio.wav')"),
+  '混音 WAV 必须作为 MP4 的输入音轨');
+assert.ok(worker.includes("args.push('-c:a', 'aac'"),
+  '最终 MP4 必须把混音编码为 AAC 音轨');
+assert.ok(worker.includes('inspectAudioBufferSignal(mixed)'),
+  '编码前必须检查混音信号，拒绝静音或无效采样');
+const audioInputIndex = worker.indexOf("args.push('-i', 'audio.wav')");
+const aacCodecIndex = worker.indexOf("args.push('-c:a', 'aac'");
+assert.ok(audioInputIndex >= 0 && aacCodecIndex > audioInputIndex,
+  '存在配音或配乐时，最终 MP4 必须实际挂载 AAC 音轨');
+
 assert.match(worker, /renderMixedAudio\(composition/,
   '导出必须先混合时间线中的配音、音乐和允许保留的现场声');
 assert.match(worker, /throw new Error\(\`配乐或配音处理失败，已停止导出/,

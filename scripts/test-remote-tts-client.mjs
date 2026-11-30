@@ -20,44 +20,75 @@ try {
 
   globalThis.fetch = async url => {
     assert.equal(url, 'https://tts.example.test/health');
-    return { ok: true, json: async () => ({ ready: true, engine: 'Hojo test' }) };
+    return { ok: true, json: async () => ({ service: 'xiaozhi-tts', status: 'ready' }) };
   };
   assert.deepEqual(await checkRemoteTtsHealth(), {
-    configured: true, ready: true, engine: 'Hojo test', error: ''
+    configured: true, ready: true, engine: 'ModelScope xiaozhi-tts', error: ''
   });
 
-  globalThis.fetch = async url => ({
-    ok: true,
-    json: async () => ({
-      voice_catalog: [
-        { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔亲切' },
-        { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰知性' },
-        { id: 'xiaozhi_zh_m_steady', name: '沉稳男声', gender: 'male', style: '成熟稳重' },
-        { id: 'xiaozhi_zh_m_bright', name: '阳光男声', gender: 'male', style: '阳光活力' },
-        { id: 'bad id', name: '无效 ID' }
-      ]
-    })
-  });
+  globalThis.fetch = async url => {
+    assert.equal(url, 'https://tts.example.test/v1/voices');
+    return {
+      ok: true,
+      json: async () => ({
+        voices: [
+          { id: 'xiaozhi_zh_f_warm', provider_voice: 'zh-CN-XiaoxiaoNeural' },
+          { id: 'xiaozhi_zh_f_clear', provider_voice: 'zh-CN-XiaoyiNeural' },
+          { id: 'xiaozhi_zh_m_steady', provider_voice: 'zh-CN-YunyangNeural' },
+          { id: 'xiaozhi_zh_m_bright', provider_voice: 'zh-CN-YunxiNeural' },
+          { id: 'xiaozhi_zh_f_soft', provider_voice: 'zh-CN-XiaobeiNeural' },
+          { id: 'xiaozhi_zh_m_deep', provider_voice: 'zh-CN-YunjianNeural' },
+          { id: 'xiaozhi_zh_f_sweet', provider_voice: 'zh-CN-XiaomengNeural' },
+          { id: 'xiaozhi_zh_f_mature', provider_voice: 'zh-CN-XiaohanNeural' },
+          { id: 'xiaozhi_zh_f_lively', provider_voice: 'zh-CN-XiaomoNeural' },
+          { id: 'xiaozhi_zh_m_natural', provider_voice: 'zh-CN-YunfengNeural' },
+          { id: 'bad id', provider_voice: 'invalid' }
+        ]
+      })
+    };
+  };
   assert.deepEqual(await getRemoteTtsVoiceCatalog(), [
-    { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔亲切' },
-    { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰知性' },
-    { id: 'xiaozhi_zh_m_steady', name: '沉稳男声', gender: 'male', style: '成熟稳重' },
-    { id: 'xiaozhi_zh_m_bright', name: '阳光男声', gender: 'male', style: '阳光活力' }
-  ], 'the UI catalog must use the server-advertised verified voice IDs and reject malformed IDs');
+    { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔女声' },
+    { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰女声' },
+    { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', style: '稳重男声' },
+    { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', style: '明亮男声' },
+    { id: 'xiaozhi_zh_f_soft', name: '柔和女声', gender: 'female', style: '柔和女声' },
+    { id: 'xiaozhi_zh_m_deep', name: '深沉男声', gender: 'male', style: '深沉男声' }
+  ], 'the UI catalog must expose only the six verified IDs, even if the server returns failed voices');
 
-  const pcm = new Uint8Array(1100);
-  pcm.set(new TextEncoder().encode('RIFF'), 0);
-  pcm.set(new TextEncoder().encode('WAVE'), 8);
-  const wav = new Blob([pcm], { type: 'audio/wav' });
+  const mp3Bytes = new Uint8Array(1100);
+  mp3Bytes.set([0x49, 0x44, 0x33], 0);
+  const mp3 = new Blob([mp3Bytes], { type: 'audio/mpeg' });
   globalThis.fetch = async (url, options) => {
     assert.equal(url, 'https://tts.example.test/v1/tts');
     assert.equal(options.method, 'POST');
-    assert.deepEqual(JSON.parse(options.body), { text: '欢迎来到小智视频。', voice: 'xiaozhi_zh_f_warm' });
-    return { ok: true, headers: { get: name => name === 'content-type' ? 'audio/wav' : null }, blob: async () => wav };
+    assert.equal(options.headers.Accept, 'audio/mpeg');
+    assert.deepEqual(JSON.parse(options.body), {
+      text: '欢迎来到小智视频。',
+      voice: 'xiaozhi_zh_f_warm',
+      rate: '+0%',
+      pitch: '+0Hz'
+    });
+    return {
+      ok: true,
+      headers: { get: name => name === 'content-type' ? 'audio/mpeg' : null },
+      blob: async () => mp3
+    };
   };
   const generated = await synthesizeMerchantVoice({ text: '欢迎来到小智视频。' });
-  assert.equal(generated.type, 'audio/wav');
+  assert.equal(generated.type, 'audio/mpeg');
   assert.equal(generated.size, 1100);
+
+  const wavBytes = new Uint8Array(1100);
+  wavBytes.set(new TextEncoder().encode('RIFF'), 0);
+  wavBytes.set(new TextEncoder().encode('WAVE'), 8);
+  const wav = new Blob([wavBytes], { type: 'audio/wav' });
+  globalThis.fetch = async () => ({
+    ok: true,
+    headers: { get: name => name === 'content-type' ? 'audio/wav' : null },
+    blob: async () => wav
+  });
+  assert.equal((await synthesizeMerchantVoice({ text: '兼容 WAV。' })).type, 'audio/wav');
 
   await assert.rejects(() => synthesizeMerchantVoice({ text: '' }), /不能为空/);
   await assert.rejects(() => synthesizeMerchantVoice({ text: '甲'.repeat(601) }), /超过600字/);
