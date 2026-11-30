@@ -96,10 +96,15 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
       const wasmURL = new URL(resolveCoreUrl('ffmpeg-core.wasm'), window.location.href).href;
       checkAborted();
-      const loadTimeout = new Promise((_, reject) => {
-        setTimeout(() => reject(new Error('FFmpeg 核心加载超过 90 秒。请检查手机网络或安装版缓存后重试。')), 90000);
-      });
-      await Promise.race([instance.load({ coreURL, wasmURL }), loadTimeout]);
+      let loadTimer;
+      try {
+        const loadTimeout = new Promise((_, reject) => {
+          loadTimer = setTimeout(() => reject(new Error('FFmpeg 核心加载超过 90 秒。请检查手机网络或安装版缓存后重试。')), 90000);
+        });
+        await Promise.race([instance.load({ coreURL, wasmURL }), loadTimeout]);
+      } finally {
+        clearTimeout(loadTimer);
+      }
       checkAborted();
       ffmpegLoaded = true;
       if (onProgress) onProgress(100);
