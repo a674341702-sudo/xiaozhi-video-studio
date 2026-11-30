@@ -40,13 +40,9 @@ EDGE_VOICES = {
     "xiaozhi_zh_f_warm": {"voice": "zh-CN-XiaoxiaoNeural", "name": "温柔女声", "gender": "female", "style": "温柔亲切"},
     "xiaozhi_zh_f_clear": {"voice": "zh-CN-XiaoyiNeural", "name": "清晰女声", "gender": "female", "style": "清晰知性"},
     "xiaozhi_zh_f_soft": {"voice": "zh-CN-XiaobeiNeural", "name": "柔和女声", "gender": "female", "style": "柔和自然"},
-    "xiaozhi_zh_f_sweet": {"voice": "zh-CN-XiaomengNeural", "name": "甜美女声", "gender": "female", "style": "甜美活泼"},
-    "xiaozhi_zh_f_mature": {"voice": "zh-CN-XiaohanNeural", "name": "成熟女声", "gender": "female", "style": "成熟稳重"},
-    "xiaozhi_zh_f_lively": {"voice": "zh-CN-XiaomoNeural", "name": "活力女声", "gender": "female", "style": "轻快有活力"},
     "xiaozhi_zh_m_steady": {"voice": "zh-CN-YunyangNeural", "name": "沉稳男声", "gender": "male", "style": "成熟稳重"},
     "xiaozhi_zh_m_bright": {"voice": "zh-CN-YunxiNeural", "name": "阳光男声", "gender": "male", "style": "阳光活力"},
     "xiaozhi_zh_m_deep": {"voice": "zh-CN-YunjianNeural", "name": "磁性男声", "gender": "male", "style": "低沉磁性"},
-    "xiaozhi_zh_m_natural": {"voice": "zh-CN-YunfengNeural", "name": "自然男声", "gender": "male", "style": "自然清晰"},
 }
 SAMPLE_RATE = 24000
 
