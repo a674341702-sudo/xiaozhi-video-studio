@@ -233,6 +233,15 @@ export class PropertiesPanel {
           </div>
         ` : ''}
 
+        ${clip.type === 'audio' ? `
+        <!-- 手机端独立试听：不需要先播放整条时间线 -->
+        <div class="prop-section mobile-audio-preview-section">
+          <span class="prop-section-title">试听这段音频</span>
+          <audio id="prop-audio-preview" class="mobile-audio-preview" controls playsinline preload="metadata"></audio>
+          <p class="mobile-audio-preview-hint">点播放即可单独试听，方便检查电流声；不会修改原素材。</p>
+        </div>
+        ` : ''}
+
         ${hasAudio ? `
         <!-- Audio 音量 -->
         <div class="prop-section">
@@ -280,6 +289,16 @@ export class PropertiesPanel {
 
       </div>
     `;
+
+    // Give phone users a direct, obvious way to audition an imported audio clip.
+    // This preview is isolated from the timeline/export mixer, so it cannot alter the project sound.
+    if (clip.type === 'audio') {
+      const preview = document.getElementById('prop-audio-preview');
+      if (preview && clip.src) {
+        preview.src = clip.src;
+        preview.load();
+      }
+    }
 
     this._bindInputs(clip);
   }
