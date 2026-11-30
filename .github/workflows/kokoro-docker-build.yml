@@ -61,7 +61,11 @@ jobs:
           import edge_tts
           from app import EDGE_VOICES
           async def main():
-              available = {item["ShortName"] for item in await edge_tts.list_voices()}
+              try:
+                  voices = await asyncio.wait_for(edge_tts.list_voices(), timeout=40)
+              except asyncio.TimeoutError:
+                  raise SystemExit("Edge TTS voice catalogue timed out after 40 seconds")
+              available = {item["ShortName"] for item in voices}
               missing = sorted({item["voice"] for item in EDGE_VOICES.values()} - available)
               print("Configured Mandarin voices:", len(EDGE_VOICES))
               if missing:
