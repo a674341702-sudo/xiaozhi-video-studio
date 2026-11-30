@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [workflow, client, indexHtml, config, music, voiceProfilesText] = await Promise.all([
+const [workflow, client, indexHtml, config, music, voiceProfilesText, exportWorker] = await Promise.all([
   readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/tts/remote-tts-client.js', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/xiaozhi-config.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/default-music.js', import.meta.url), 'utf8'),
-  readFile(new URL('../backend/modelscope-tts/app.py', import.meta.url), 'utf8')
+  readFile(new URL('../backend/modelscope-tts/app.py', import.meta.url), 'utf8'),
+  readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8')
 ]);
 
 assert.match(voiceProfilesText, /EDGE_VOICES = \{/);
@@ -39,6 +40,13 @@ assert.match(workflow, /<option value="xiaozhi_zh_f_soft">/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_deep">/);
 assert.match(workflow, /trackIndex: 5/);
 assert.match(workflow, /voice.volume = audioMix.voice/);
+assert.match(workflow, /voice.keyframes = null/);
+assert.match(workflow, /voice.loop = false/);
+assert.match(workflow, /voiceTrack.muted \|\| !voiceTrack.visible/);
+assert.match(workflow, /\[小智配音验收\] 已加入时间线/);
+assert.match(exportWorker, /\[小智音轨验收\] 解码完成/);
+assert.match(exportWorker, /sourceRms < 0\.00005/);
+assert.match(exportWorker, /配音音轨已加入时间线，但解码后接近静音/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);

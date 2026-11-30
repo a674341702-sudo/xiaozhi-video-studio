@@ -243,6 +243,34 @@ async function renderMixedAudio(composition, onProgress, abortSignal) {
       const playback = getAudioClipPlaybackRange(clip, decoded.duration, duration);
       if (!playback) continue;
 
+      // Validate narration independently before mixing. A valid MP4 with music
+      // but a silent/broken voice source is not an acceptable merchant result.
+      let sourcePeak = 0;
+      let sourceSquares = 0;
+      let sourceSamples = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+        const samples = decoded.getChannelData(channel);
+        for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
+          const sample = Number(samples[sampleIndex]);
+          if (!Number.isFinite(sample)) throw new Error('音频源包含无效采样数据');
+          sourcePeak = Math.max(sourcePeak, Math.abs(sample));
+          sourceSquares += sample * sample;
+          sourceSamples++;
+        }
+      }
+      const sourceRms = sourceSamples ? Math.sqrt(sourceSquares / sourceSamples) : 0;
+      console.info('[小智音轨验收] 解码完成', {
+        name: clip.name || '未命名音频',
+        trackId: clip.trackId,
+        decodedDuration: Number(decoded.duration.toFixed(2)),
+        playbackDuration: Number(playback.duration.toFixed(2)),
+        peak: Number(sourcePeak.toFixed(4)),
+        rms: Number(sourceRms.toFixed(5))
+      });
+      if (clip.trackId === 'a2' && /配音|voice|narration/i.test(clip.name || '') && sourceRms < 0.00005) {
+        throw new Error('配音音轨已加入时间线，但解码后接近静音。请重新生成中文配音后再导出。');
+      }
+
       const source = offlineCtx.createBufferSource();
       source.buffer = decoded;
       if (playback.loop) {
