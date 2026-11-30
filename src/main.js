@@ -77,7 +77,11 @@ const btnDuplicate = document.getElementById('btn-duplicate');
 const btnDelete = document.getElementById('btn-delete');
 const btnExport = document.getElementById('btn-export');
 const btnExportAudioDiagnostic = document.getElementById('btn-export-audio-diagnostic');
-btnExportAudioDiagnostic?.addEventListener('click', () => handleExport({ audioOnlyDiagnostic: true }));
+let audioDiagnosticRequested = false;
+btnExportAudioDiagnostic?.addEventListener('click', () => {
+  audioDiagnosticRequested = true;
+  handleExport();
+});
 
 const progressOverlay = document.getElementById('progress-overlay');
 const progressBar = document.getElementById('progress-bar');
@@ -830,8 +834,9 @@ function bindDropHandlers() {
 }
 
 // --- Export Handling ---
-async function handleExport(exportOptions = {}) {
-  const isAudioDiagnostic = exportOptions.audioOnlyDiagnostic === true;
+async function handleExport() {
+  const isAudioDiagnostic = audioDiagnosticRequested;
+  audioDiagnosticRequested = false;
   if (composition.clips.length === 0) {
     showToast('请至少添加一个素材后再导出', 'warning');
     return;
@@ -876,7 +881,7 @@ async function handleExport(exportOptions = {}) {
       if (signal.aborted) return;
       if (stage) progressSubtitle.textContent = stage;
       updateProgress(progressPct);
-    }, signal, { width, height, fps, quality, ...exportOptions });
+    }, signal, { width, height, fps, quality, ...(isAudioDiagnostic ? { audioOnlyDiagnostic: true } : {}) });
 
     if (signal.aborted) {
       hideProgress();
