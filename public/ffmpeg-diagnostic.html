@@ -33,7 +33,7 @@
   }
   function updateOverall() {
     const failed = results.filter(x=>x.state==='失败').length;
-    const pending = results.length < 8;
+    const pending = results.length < 7;
     $('overall').textContent = pending ? '检测进行中…' : failed ? '检测结束：发现 '+failed+' 项失败' : '检测结束：基础检查全部通过';
     $('overall').className = 'status '+(pending?'warn':failed?'bad':'ok');
   }
