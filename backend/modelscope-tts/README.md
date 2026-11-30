@@ -15,6 +15,16 @@
 4. GitHub Actions 的容器构建与语音冒烟测试只证明 CI 运行环境能访问服务；不能证明实际部署环境、用户手机或最终 MP4 播放正常。
 5. 当前 10 种音色必须全部通过真实在线合成和非静音 WAV 检查；之后仍需手机端试听和完整 MP4 导出验收。
 
+## 推荐部署：魔搭创空间 Docker（免费 CPU 档）
+
+当前服务是轻量 FastAPI 网关，Edge TTS 音频由上游在线生成；容器本身不加载大型语音模型，可先评估魔搭创空间 Docker 的免费 CPU 资源档。平台教程说明 Docker 创空间需要完成实名认证并绑定阿里云账号，服务必须监听 `0.0.0.0:7860`；免费 CPU 资源可能休眠，首访会有冷启动。是否能创建免费资源以账号部署页面实际显示为准，**不要选择任何标注付费的资源**。
+
+部署时将本目录（`backend/modelscope-tts`）作为创空间根目录，选择 Docker，资源选择 `platform/2v-cpu-16g-mem`（若页面显示免费），端口填写 `7860`。Dockerfile 和 `start.sh` 已按该端口启动 FastAPI。首次先设为私有，确认健康检查后再考虑公开。
+
+部署成功后，复制创空间提供的 HTTPS 访问域名，在前端配置文件 `public/xiaozhi-config.js` 的 `ttsEndpoint` 中填写该域名。若正式前端域名有变化，部署时设置 `XIAOZHI_TTS_ALLOWED_ORIGINS` 为实际网页来源。
+
+注意：免费 CPU 只解决容器托管，不保证 Edge TTS 上游稳定、免费额度或中国大陆所有网络环境都可用；必须继续通过 10 音色冒烟测试和昆明手机端实测。平台部署教程：[魔搭创空间 Docker 部署说明](https://modelscope.cn/posts/434564)。
+
 ## 配置方式
 
 部署 FastAPI 容器并获得 HTTPS 公网地址后，在 `public/xiaozhi-config.js` 设置：
