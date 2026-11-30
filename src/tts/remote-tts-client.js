@@ -1,5 +1,5 @@
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
-const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_f_sweet','xiaozhi_zh_f_mature','xiaozhi_zh_f_lively','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep','xiaozhi_zh_m_natural']);
+const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
 const KNOWN_VOICE_LABELS = Object.freeze({
   xiaozhi_zh_f_warm: '温柔女声',
@@ -7,11 +7,7 @@ const KNOWN_VOICE_LABELS = Object.freeze({
   xiaozhi_zh_m_steady: '稳重男声',
   xiaozhi_zh_m_bright: '明亮男声',
   xiaozhi_zh_f_soft: '柔和女声',
-  xiaozhi_zh_f_sweet: '甜美女声',
-  xiaozhi_zh_f_mature: '成熟女声',
-  xiaozhi_zh_f_lively: '活泼女声',
   xiaozhi_zh_m_deep: '深沉男声',
-  xiaozhi_zh_m_natural: '自然男声'
 });
 
 export function getRemoteTtsEndpoint() {
