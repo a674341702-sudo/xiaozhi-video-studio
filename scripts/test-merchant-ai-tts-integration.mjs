@@ -23,7 +23,9 @@ assert.match(workflow, /6 种女声 \+ 4 种男声，共 10 种普通话音色/)
 assert.match(workflow, /<option value="xiaozhi_zh_f_warm"(?: selected)?>/);
 assert.match(workflow, /<option value="xiaozhi_zh_f_clear">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
-assert.match(workflow, /synthesizeMerchantVoice\(\{/);\nassert.match(workflow, /refreshRemoteVoiceCatalog/);\nassert.match(workflow, /createMerchantVoiceFile/);
+assert.match(workflow, /synthesizeMerchantVoice\(\{/);
+assert.match(workflow, /refreshRemoteVoiceCatalog/);
+assert.match(workflow, /createMerchantVoiceFile/);
 assert.match(workflow, /小智AI普通话配音/);
 assert.match(workflow, /replaceChildren\(player\)/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_steady">/);
