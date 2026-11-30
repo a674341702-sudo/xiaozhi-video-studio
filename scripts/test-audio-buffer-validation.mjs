@@ -30,6 +30,7 @@ assert.ok(Math.abs(hotMix.getChannelData(1)[0] - (0.5 * normalization.gain)) < 1
 const quietMix = buffer([[0.2, -0.1]]);
 const quietNormalization = normalizeAudioBufferPeak(quietMix, 0.9);
 assert.equal(quietNormalization.gain, 1, 'quiet mixes must not be amplified');
-assert.deepEqual(Array.from(quietMix.getChannelData(0)), [0.2, -0.1]);
+assert.ok(Math.abs(quietMix.getChannelData(0)[0] - 0.2) < 1e-6);
+assert.ok(Math.abs(quietMix.getChannelData(0)[1] + 0.1) < 1e-6);
 
 console.log('Rendered audio signal validation and peak normalization tests passed.');
