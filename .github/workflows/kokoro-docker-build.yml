@@ -1,12 +1,6 @@
 name: Chinese TTS Docker Build and Real Voice Smoke Test
 
 on:
-  push:
-    branches:
-      - feat/one-click-merchant-complete-pipeline
-    paths:
-      - "backend/modelscope-tts/**"
-      - ".github/workflows/kokoro-docker-build.yml"
   pull_request:
     paths:
       - "backend/modelscope-tts/**"
@@ -44,7 +38,7 @@ jobs:
           trap cleanup EXIT
           ready=0
           for attempt in $(seq 1 60); do
-            response="$(curl -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"
+            response="$(curl --connect-timeout 1 --max-time 3 -fsS http://127.0.0.1:7860/health 2>/dev/null || true)"
             if [[ -n "$response" ]] && python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("ready") is True; assert len(d.get("voice_catalog", [])) == 10' "$response"; then
               ready=1
               break
@@ -53,6 +47,10 @@ jobs:
           done
           if [[ "$ready" -ne 1 ]]; then
             echo "TTS service did not become ready with ten voices" >&2
+            echo "Container status:" >&2
+            docker ps -a --filter name=xiaozhi-tts-smoke >&2 || true
+            echo "Recent container logs:" >&2
+            docker logs --tail 160 xiaozhi-tts-smoke >&2 || true
             exit 1
           fi
           echo "Checking that all configured Mandarin voice IDs exist upstream"
