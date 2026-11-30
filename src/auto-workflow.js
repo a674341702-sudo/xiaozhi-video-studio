@@ -1145,12 +1145,33 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const voice = await mediaManager.importFile(voiceFile, { startTime: 0, trackIndex: 5 });
         assertGenerationCurrent();
         if (!voice) throw new Error('中文配音导入失败：' + voiceFile.name + '。请检查文件格式，建议使用 MP3 或 WAV。');
+        const voiceTrack = composition.getTrack(voice.trackId);
+        if (voice.type !== 'audio' || !voice.file || !voiceTrack || voiceTrack.type !== 'audio' ||
+            voiceTrack.muted || !voiceTrack.visible || !Number.isFinite(voice.duration) || voice.duration <= 0.1) {
+          throw new Error('中文配音虽然已返回，但没有正确进入可播放的音频轨道。请重新生成，暂不导出无声视频。');
+        }
         if (pendingVoiceFile === voiceFile) pendingVoiceFile = null;
+        // Narration is the most important merchant audio. Keep it at full,
+        // constant gain so a timeline fade/keyframe cannot accidentally mute it.
+        voice.startTime = 0;
+        voice.trimStart = 0;
+        voice.loop = false;
         voice.volume = audioMix.voice;
         voiceSourceDuration = voice.duration;
         voice.duration = getVoiceClipDuration(voice.duration, narrationDuration);
-        voice.trimEnd = (voice.trimStart || 0) + voice.duration;
-        voice.keyframes = { volume: getAudioFadeKeyframes(voice.duration, audioMix.voice, 0.18, 0.18) };
+        if (!Number.isFinite(voice.duration) || voice.duration <= 0.1) {
+          throw new Error('中文配音时长异常或旁白时间线为空，已停止生成。');
+        }
+        voice.trimEnd = voice.duration;
+        voice.keyframes = null;
+        console.info('[小智配音验收] 已加入时间线', {
+          name: voice.name,
+          bytes: voiceFile.size,
+          mime: voiceFile.type,
+          trackId: voice.trackId,
+          duration: Number(voice.duration.toFixed(2)),
+          volume: voice.volume
+        });
       }
       onCompositionChanged();
       canvasPreview.setCurrentTime(0);
