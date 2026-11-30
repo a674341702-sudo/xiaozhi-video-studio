@@ -832,7 +832,6 @@ function bindDropHandlers() {
 // --- Export Handling ---
 async function handleExport(exportOptions = {}) {
   const isAudioDiagnostic = exportOptions.audioOnlyDiagnostic === true;
-  const activeExportButton = isAudioDiagnostic ? btnExportAudioDiagnostic : btnExport;
   if (composition.clips.length === 0) {
     showToast('请至少添加一个素材后再导出', 'warning');
     return;
