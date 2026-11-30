@@ -15,8 +15,8 @@ assert.ok(worker.includes('const sampleRate = 48000;') && worker.includes('const
   '导出混音必须统一为 48kHz 双声道，确保人声和配乐格式一致');
 assert.ok(worker.includes("composition.clips.filter(c => {") && worker.includes("c.type !== 'audio' && c.type !== 'video'"),
   '混音必须从时间线读取配音、背景音乐及允许保留的现场声');
-assert.ok(worker.includes('gain.gain.setValueAtTime(initialVolume ?? baseVolume, clipStart)'),
-  '每条音轨必须应用各自的音量设置，避免人声/配乐音量控制失效');
+assert.ok(worker.includes('const startVolume = Math.max(0, initialVolume ?? baseVolume)') && worker.includes('gain.gain.linearRampToValueAtTime(startVolume, clipStart + edgeFade)'),
+  '每条音轨必须在平滑淡入后应用各自的音量设置，避免人声/配乐音量控制失效');
 assert.ok(worker.includes('source.start(playback.start, playback.offset, playback.duration)'),
   '配音和配乐必须按时间线起点、裁剪偏移和时长参与混音');
 assert.ok(worker.includes("args.push('-i', 'audio.wav')"),
