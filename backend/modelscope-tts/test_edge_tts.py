@@ -24,19 +24,15 @@ class FakeEdgeTTS:
 
 
 class EdgeTtsTests(unittest.TestCase):
-    def test_ten_chinese_voice_profiles_are_present(self):
-        self.assertEqual(len(app.EDGE_VOICES), 10)
+    def test_six_verified_chinese_voice_profiles_are_present(self):
+        self.assertEqual(len(app.EDGE_VOICES), 6)
         expected = {
             "xiaozhi_zh_f_warm": "zh-CN-XiaoxiaoNeural",
             "xiaozhi_zh_f_clear": "zh-CN-XiaoyiNeural",
             "xiaozhi_zh_f_soft": "zh-CN-XiaobeiNeural",
-            "xiaozhi_zh_f_sweet": "zh-CN-XiaomengNeural",
-            "xiaozhi_zh_f_mature": "zh-CN-XiaohanNeural",
-            "xiaozhi_zh_f_lively": "zh-CN-XiaomoNeural",
             "xiaozhi_zh_m_steady": "zh-CN-YunyangNeural",
             "xiaozhi_zh_m_bright": "zh-CN-YunxiNeural",
             "xiaozhi_zh_m_deep": "zh-CN-YunjianNeural",
-            "xiaozhi_zh_m_natural": "zh-CN-YunfengNeural",
         }
         self.assertEqual({key: value["voice"] for key, value in app.EDGE_VOICES.items()}, expected)
 
