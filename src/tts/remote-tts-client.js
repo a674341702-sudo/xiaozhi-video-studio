@@ -59,7 +59,7 @@ export async function getRemoteTtsVoiceCatalog({ signal } = {}) {
   ).map(item => ({
     id: item.id,
     name: KNOWN_VOICE_LABELS[item.id] || item.id,
-    gender: item.id.includes('_f_') ? '女声' : item.id.includes('_m_') ? '男声' : '',
+    gender: item.id.includes('_f_') ? 'female' : item.id.includes('_m_') ? 'male' : '',
     style: KNOWN_VOICE_LABELS[item.id] || ''
   }));
   remoteChineseVoiceIds = new Set(verified.map(item => item.id));
