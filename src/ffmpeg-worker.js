@@ -215,7 +215,11 @@ export async function renderMixedAudio(composition, onProgress, abortSignal) {
   if (length === 0) return null;
 
   const audioClips = composition.clips.filter(c => {
-    if (c.type !== 'audio' && c.type !== 'video') return false;
+    // Video elements are muted for preview, and source-camera audio is not an
+    // intentional timeline audio track. Mixing it here can introduce hiss,
+    // wind, handling noise, or duplicate audio under the generated narration.
+    // Only explicit audio clips (voice/music) are exported in the audio mix.
+    if (c.type !== 'audio') return false;
     const track = composition.getTrack(c.trackId);
     if (track && (track.muted || !track.visible)) return false;
     // Skip muted camera audio entirely. Decoding it still allocates AudioBuffers
@@ -687,7 +691,9 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     // OfflineAudioContext allocates a float32 stereo output before WAV conversion.
     // Reject a risky audio render before that large allocation happens on phones.
     const mayRenderAudio = composition.clips.some(clip => {
-      if (clip.type !== 'audio' && clip.type !== 'video') return false;
+      // Keep the memory preflight consistent with renderMixedAudio: video
+      // source audio is intentionally excluded from the final mix.
+      if (clip.type !== 'audio') return false;
       const track = composition.getTrack(clip.trackId);
       if (track && (track.muted || !track.visible)) return false;
       const hasAudibleEnvelope = (clip.keyframes?.volume || []).some(point => Number(point.value) > 0);
