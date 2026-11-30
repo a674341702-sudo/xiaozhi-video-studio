@@ -62,3 +62,5 @@ assert.match(main, /isExporting = false/,
   '导出成功或失败后都必须恢复导出按钮状态');
 
 console.log('MP4端到端导出契约测试通过：混音、H.264/AAC、MP4 Blob、手机浏览器下载与取消流程均已核对。');
+
+// PR validation refresh: keep the source-audio exclusion contract covered by CI.
