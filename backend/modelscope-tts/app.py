@@ -63,7 +63,7 @@ _model = None
 _model_error = None
 _inference_lock = threading.Lock()
 # Limit simultaneous upstream Edge websocket sessions to reduce transient 502s.
-_EDGE_MAX_CONCURRENCY = max(1, int(os.getenv("XIAOZHI_TTS_MAX_CONCURRENCY", "2")))
+_EDGE_MAX_CONCURRENCY = max(1, int(os.getenv("XIAOZHI_TTS_MAX_CONCURRENCY", "1")))
 _edge_request_slots = threading.BoundedSemaphore(_EDGE_MAX_CONCURRENCY)
 _requests = defaultdict(deque)
 
@@ -175,7 +175,7 @@ async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
     # failures with a fresh Communicate instance, but never return partial audio.
     last_error = None
     mp3_audio = b""
-    for attempt in range(5):
+    for attempt in range(7):
         try:
             communicator = edge_tts.Communicate(text, EDGE_VOICES[voice_id]["voice"])
             chunks = []
@@ -188,10 +188,11 @@ async def _synthesize_edge_wav(text: str, voice_id: str) -> bytes:
             break
         except Exception as exc:
             last_error = exc
-            if attempt == 4:
-                raise RuntimeError("在线中文语音连续请求失败（已重试5次）：" + type(exc).__name__) from exc
-            # Gradually back off to avoid hammering a throttled upstream endpoint.
-            await asyncio.sleep(min(2 ** attempt, 8))
+            if attempt == 6:
+                raise RuntimeError("在线中文语音连续请求失败（已重试7次）：" + type(exc).__name__) from exc
+            # Serialize upstream sessions and use a longer backoff after HTTP 502/429.
+            # This reduces repeated websocket pressure when the provider is throttling.
+            await asyncio.sleep((2, 4, 8, 12, 20, 25)[attempt])
 
     converted = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "mp3", "-i", "pipe:0",
