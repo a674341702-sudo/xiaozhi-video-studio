@@ -60,6 +60,6 @@ assert.ok(indexHtml.indexOf('xiaozhi-config.js') < indexHtml.indexOf('./src/main
 assert.match(config, /ttsEndpoint: 'https:\/\/a674341702-xiaozhi-tts\.ms\.show'/);
 assert.match(music, /schedulePad/);
 assert.match(music, /scheduleBass/);
-assert.match(music, /schedulePluck/);
+assert.doesNotMatch(music, /schedulePluck/, 'default merchant music must not schedule short electronic pluck tones');
 
 console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');

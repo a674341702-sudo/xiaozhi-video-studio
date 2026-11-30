@@ -1,18 +1,19 @@
 /**
  * Creates a short, original instrumental bed locally in the browser.
- * The arrangement uses a warm filtered pad, soft bass and a repeating plucked
- * arpeggio. It makes no network request and uses no third-party music sample.
+ * The arrangement uses sustained, softly filtered chords and a restrained bass.
+ * It deliberately avoids short plucked tones that can sound like electronic beeps.
+ * It makes no network request and uses no third-party music sample.
  */
 export const DEFAULT_MUSIC_SAMPLE_RATE = 22050;
 export const DEFAULT_MUSIC_LOOP_SECONDS = 12;
 
 const MUSIC_STYLES = Object.freeze({
-  default: { label: '均衡轻音乐', semitones: 0, pluckLevel: 0.022, padLevel: 1 },
-  dining: { label: '明亮轻快', semitones: 2, pluckLevel: 0.03, padLevel: 0.92 },
-  hotel: { label: '舒缓轻奢', semitones: -2, pluckLevel: 0.014, padLevel: 1.08 },
-  beauty: { label: '柔和优雅', semitones: 5, pluckLevel: 0.016, padLevel: 0.9 },
-  retail: { label: '活力时尚', semitones: 4, pluckLevel: 0.032, padLevel: 0.88 },
-  leisure: { label: '轻松氛围', semitones: 1, pluckLevel: 0.024, padLevel: 0.96 }
+  default: { label: '均衡轻音乐', semitones: 0, padLevel: 1 },
+  dining: { label: '明亮轻快', semitones: 2, padLevel: 0.92 },
+  hotel: { label: '舒缓轻奢', semitones: -2, padLevel: 1.08 },
+  beauty: { label: '柔和优雅', semitones: 5, padLevel: 0.9 },
+  retail: { label: '活力时尚', semitones: 4, padLevel: 0.88 },
+  leisure: { label: '轻松氛围', semitones: 1, padLevel: 0.96 }
 });
 
 export function resolveMerchantMusicStyle(industry = '') {
@@ -146,31 +147,6 @@ function scheduleBass(context, destination, chord) {
   oscillator.stop(chord.end + 0.01);
 }
 
-function schedulePluck(context, destination, chord, chordIndex, pluckLevel = 0.022) {
-  // A gentle four-note pattern adds movement without a harsh drum transient.
-  const pattern = [0, 2, 1, 3];
-  for (let beat = 0; beat < 4; beat++) {
-    const start = chord.start + beat * 0.75 + (chordIndex % 2) * 0.08;
-    const frequency = chord.notes[pattern[beat]] * 2;
-    const oscillator = context.createOscillator();
-    const filter = context.createBiquadFilter();
-    const envelope = context.createGain();
-    oscillator.type = 'triangle';
-    oscillator.frequency.value = frequency;
-    filter.type = 'lowpass';
-    filter.frequency.value = 1800;
-    filter.Q.value = 0.45;
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.linearRampToValueAtTime(pluckLevel, start + 0.018);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.52);
-    oscillator.connect(filter);
-    filter.connect(envelope);
-    envelope.connect(destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.55);
-  }
-}
-
 export async function createDefaultMusicFile({ industry = '' } = {}) {
   const OfflineContext = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!OfflineContext || typeof globalThis.File !== 'function') return null;
@@ -183,10 +159,9 @@ export async function createDefaultMusicFile({ industry = '' } = {}) {
 
   const styleKey = resolveMerchantMusicStyle(industry);
   const style = MUSIC_STYLES[styleKey];
-  getDefaultMusicChordPlan(industry).forEach((chord, index) => {
+  getDefaultMusicChordPlan(industry).forEach(chord => {
     schedulePad(context, master, chord, style.padLevel);
     scheduleBass(context, master, chord);
-    schedulePluck(context, master, chord, index, style.pluckLevel);
   });
 
   const rendered = await context.startRendering();
