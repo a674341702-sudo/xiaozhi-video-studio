@@ -23,22 +23,22 @@ assert.match(workflow, /6 种女声 \+ 4 种男声，共 10 种普通话音色/)
 assert.match(workflow, /<option value="xiaozhi_zh_f_warm"(?: selected)?>/);
 assert.match(workflow, /<option value="xiaozhi_zh_f_clear">/);
 assert.match(workflow, /id="xzw-ai-voice-preview"/);
-assert.match(workflow, /synthesizeMerchantVoice\(\{/);
-assert.match(workflow, /小智AI普通话配音\.wav/);
+assert.match(workflow, /synthesizeMerchantVoice\(\{/);\nassert.match(workflow, /refreshRemoteVoiceCatalog/);\nassert.match(workflow, /createMerchantVoiceFile/);
+assert.match(workflow, /小智AI普通话配音/);
 assert.match(workflow, /replaceChildren\(player\)/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_steady">/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_bright">/);
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
-assert.match(workflow, /voiceFile = new File\(\[wav\], '小智AI普通话配音\.wav'/);
+assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
 assert.match(workflow, /createDefaultMusicFile\(\{ industry: profile\.industry \}\)/);
 assert.match(workflow, /if \(!voiceFile\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
 assert.match(client, /response\.headers\.get\('content-type'\)/);
-assert.match(client, /signature\.slice\(0, 4\) !== 'RIFF'/);
-assert.match(client, /MAX_TTS_WAV_BYTES/);
+assert.match(client, /hasId3Header/);
+assert.match(client, /MAX_TTS_AUDIO_BYTES/);
 assert.ok(indexHtml.indexOf('xiaozhi-config.js') < indexHtml.indexOf('./src/main.js'),
   'central endpoint configuration must load before app initialization');
-assert.match(config, /ttsEndpoint: ''/);
+assert.match(config, /ttsEndpoint: 'https:\/\/a674341702-xiaozhi-tts\.ms\.show'/);
 assert.match(music, /schedulePad/);
 assert.match(music, /scheduleBass/);
 assert.match(music, /schedulePluck/);
