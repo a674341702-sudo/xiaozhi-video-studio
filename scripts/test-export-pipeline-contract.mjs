@@ -13,8 +13,10 @@ assert.ok(wavPreflight >= 0 && wavBudgetCheck > wavPreflight && wavAllocation > 
   '必须在分配完整 WAV 缓冲区之前预估大小并检查手机导出内存预算');
 assert.ok(worker.includes('const sampleRate = 48000;') && worker.includes('const channels = 2;'),
   '导出混音必须统一为 48kHz 双声道，确保人声和配乐格式一致');
-assert.ok(worker.includes("composition.clips.filter(c => {") && worker.includes("c.type !== 'audio' && c.type !== 'video'"),
-  '混音必须从时间线读取配音、背景音乐及允许保留的现场声');
+assert.ok(worker.includes("composition.clips.filter(c => {") && worker.includes("if (c.type !== 'audio') return false;"),
+  '导出混音只读取明确添加的音频片段，不能自动混入视频素材自带原声');
+assert.ok(worker.includes("if (clip.type !== 'audio') return false;"),
+  '音频内存预检必须与实际混音规则一致，排除视频素材原声');
 assert.ok(worker.includes('const startVolume = Math.max(0, initialVolume ?? baseVolume)') && worker.includes('gain.gain.linearRampToValueAtTime(startVolume, clipStart + edgeFade)'),
   '每条音轨必须在平滑淡入后应用各自的音量设置，避免人声/配乐音量控制失效');
 assert.ok(worker.includes('source.start(playback.start, playback.offset, playback.duration)'),
@@ -60,3 +62,5 @@ assert.match(main, /isExporting = false/,
   '导出成功或失败后都必须恢复导出按钮状态');
 
 console.log('MP4端到端导出契约测试通过：混音、H.264/AAC、MP4 Blob、手机浏览器下载与取消流程均已核对。');
+
+// PR validation refresh: keep the source-audio exclusion contract covered by CI.
