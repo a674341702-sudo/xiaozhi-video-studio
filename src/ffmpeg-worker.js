@@ -473,7 +473,7 @@ function seekVideoToOffset(video, offset, abortSignal) {
     video.addEventListener('seeked', onSeeked, { once: true });
     video.addEventListener('error', onError, { once: true });
     abortSignal?.addEventListener('abort', onAbort, { once: true });
-    timer = setTimeout(() => cleanup(new Error('等待视频画面定位超时，请尝试更短或更兼容的 MP4 素材。')), 3000);
+    timer = setTimeout(() => cleanup(new Error('等待视频画面定位超时，请尝试更短或更兼容的 MP4 素材。')), 12000);
     try {
       video.currentTime = safeOffset;
     } catch (error) {
