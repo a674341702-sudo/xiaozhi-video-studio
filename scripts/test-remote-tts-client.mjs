@@ -42,10 +42,10 @@ try {
     };
   };
   assert.deepEqual(await getRemoteTtsVoiceCatalog(), [
-    { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: '女声', style: '温柔女声' },
-    { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: '女声', style: '清晰女声' },
-    { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: '男声', style: '稳重男声' },
-    { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: '男声', style: '明亮男声' }
+    { id: 'xiaozhi_zh_f_warm', name: '温柔女声', gender: 'female', style: '温柔女声' },
+    { id: 'xiaozhi_zh_f_clear', name: '清晰女声', gender: 'female', style: '清晰女声' },
+    { id: 'xiaozhi_zh_m_steady', name: '稳重男声', gender: 'male', style: '稳重男声' },
+    { id: 'xiaozhi_zh_m_bright', name: '明亮男声', gender: 'male', style: '明亮男声' }
   ], 'the UI catalog must use the ModelScope voice IDs and reject malformed IDs');
 
   const mp3Bytes = new Uint8Array(1100);
