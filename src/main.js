@@ -76,6 +76,12 @@ const btnPaste = document.getElementById('btn-paste');
 const btnDuplicate = document.getElementById('btn-duplicate');
 const btnDelete = document.getElementById('btn-delete');
 const btnExport = document.getElementById('btn-export');
+const btnExportAudioDiagnostic = document.getElementById('btn-export-audio-diagnostic');
+let audioDiagnosticRequested = false;
+btnExportAudioDiagnostic?.addEventListener('click', () => {
+  audioDiagnosticRequested = true;
+  handleExport();
+});
 
 const progressOverlay = document.getElementById('progress-overlay');
 const progressBar = document.getElementById('progress-bar');
@@ -829,6 +835,8 @@ function bindDropHandlers() {
 
 // --- Export Handling ---
 async function handleExport() {
+  const isAudioDiagnostic = audioDiagnosticRequested;
+  audioDiagnosticRequested = false;
   if (composition.clips.length === 0) {
     showToast('请至少添加一个素材后再导出', 'warning');
     return;
@@ -841,12 +849,13 @@ async function handleExport() {
 
   isExporting = true;
   if (btnExport) btnExport.disabled = true;
+  if (btnExportAudioDiagnostic) btnExportAudioDiagnostic.disabled = true;
 
   exportAbortController = new AbortController();
   const signal = exportAbortController.signal;
 
   pause();
-  showProgress('正在导出商家视频', '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
+  showProgress(isAudioDiagnostic ? '正在导出音频诊断 WAV' : '正在导出商家视频', isAudioDiagnostic ? '这次只导出混音后的原始 WAV，不经过 AAC 编码和 MP4 封装。' : '正在逐帧渲染画面并混合配音和背景音乐，请保持页面打开。', 0);
 
   if (progressCancelBtn) {
     progressCancelBtn.textContent = '取消导出';
@@ -872,7 +881,7 @@ async function handleExport() {
       if (signal.aborted) return;
       if (stage) progressSubtitle.textContent = stage;
       updateProgress(progressPct);
-    }, signal, { width, height, fps, quality });
+    }, signal, { width, height, fps, quality, ...(isAudioDiagnostic ? { audioOnlyDiagnostic: true } : {}) });
 
     if (signal.aborted) {
       hideProgress();
@@ -888,14 +897,14 @@ async function handleExport() {
 
     const safeProjectName = String(activeProjectName || '商家视频').trim().replace(/[\/:*?"<>|\\]/g, '_').replace(/[\u0000-\u001f]/g, '_').replace(/\s+/g, '_').slice(0, 48) || '商家视频';
     const timestamp = new Date().toLocaleString('zh-CN', { hour12: false }).replace(/[/: ]/g, '-');
-    const filename = `${safeProjectName}_宣传视频_${timestamp}.${ext || 'mp4'}`;
+    const filename = isAudioDiagnostic ? `${safeProjectName}_音频诊断_${timestamp}.wav` : `${safeProjectName}_宣传视频_${timestamp}.${ext || 'mp4'}`;
     const downloadUrl = downloadBlob(blob, filename);
     const downloadFallback = document.getElementById('export-download-fallback');
     if (downloadFallback) {
       downloadFallback.href = downloadUrl;
       downloadFallback.download = filename;
       downloadFallback.hidden = false;
-      downloadFallback.textContent = '如果没有自动保存，点这里下载视频';
+      downloadFallback.textContent = isAudioDiagnostic ? '如果没有自动保存，点这里下载 WAV 音频' : '如果没有自动保存，点这里下载视频';
       downloadFallback.onclick = event => {
         // Re-create the object URL when the user explicitly retries. This
         // gives Android browsers a fresh five-minute window to start reading
@@ -934,6 +943,7 @@ async function handleExport() {
     isExporting = false;
     hideProgress();
     if (btnExport) btnExport.disabled = false;
+    if (btnExportAudioDiagnostic) btnExportAudioDiagnostic.disabled = false;
     if (progressCancelBtn) {
       progressCancelBtn.disabled = true;
       progressCancelBtn.textContent = '取消导出';

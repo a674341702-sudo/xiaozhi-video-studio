@@ -653,6 +653,30 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
   validateCompositionMedia(composition);
 
+  // Diagnostic mode exports the exact post-mix PCM as WAV, bypassing both AAC encoders and MP4 muxing.
+  // This isolates the OfflineAudioContext/WAV stage before changing any production export behavior.
+  if (options.audioOnlyDiagnostic === true) {
+    if (onProgress) onProgress(5, '正在单独生成混音 WAV（不经过 AAC/MP4 编码）');
+    const deviceMemory = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
+    const maxFrameBytes = options.maxFrameBytes ?? getDefaultExportFrameBudget(deviceMemory, options.mobileSafe !== false);
+    const estimatedAudioBytes = getAudioRenderMemoryEstimate(duration);
+    assertFrameMemoryBudget(0, estimatedAudioBytes, maxFrameBytes);
+    const audioBuffer = await renderMixedAudio(composition, pct => {
+      if (onProgress) onProgress(5 + Math.round(pct * 0.65), '正在检查并混合音频');
+    }, abortSignal);
+    checkAborted();
+    if (!audioBuffer || audioBuffer.length <= 0 || audioBuffer.duration <= 0.05) {
+      throw new Error('当前时间线没有可导出的音频片段。请保留一条 AI 人声音轨后再做诊断。');
+    }
+    const wavBytes = getAudioWavByteLength(audioBuffer);
+    assertFrameMemoryBudget(estimatedAudioBytes, wavBytes, maxFrameBytes);
+    const wavBlob = await audioBufferToWav(audioBuffer, abortSignal);
+    checkAborted();
+    if (wavBlob.size !== wavBytes) throw new Error('WAV 诊断文件尺寸异常，已停止导出。');
+    if (onProgress) onProgress(100, 'WAV 音频诊断文件已生成');
+    return { blob: wavBlob, ext: 'wav', engine: 'pcm-wav-diagnostic' };
+  }
+
   // Prefer browser-native hardware encoding; retain FFmpeg only as a device-compatibility fallback.
   const hardwareResult = await exportWithMediabunny(composition, canvasPreview, onProgress, abortSignal, options);
   if (hardwareResult) return hardwareResult;
