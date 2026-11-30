@@ -5,7 +5,7 @@ import { createAudioMasterBus } from './audio-master-bus.js';
  * then muxes video + audio using FFmpeg WebAssembly.
  */
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { fetchFile } from '@ffmpeg/util';
 import { evaluateKeyframes } from './keyframes.js';
 import { appendBoundedExportLog } from './export-log-buffer.js';
 import { captureCanvasBlob } from './abortable-canvas-blob.js';
@@ -90,10 +90,21 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
 
   try {
     try {
+      // Both core assets are hosted on this app's own origin. Pass the WASM
+      // URL directly instead of fetching 32MB into a Blob URL first: on Android
+      // WebView that extra copy can stall or exhaust memory before FFmpeg starts.
       const coreURL = new URL(resolveCoreUrl('ffmpeg-core.js'), window.location.href).href;
-      const wasmURL = await toBlobURL(resolveCoreUrl('ffmpeg-core.wasm'), 'application/wasm');
+      const wasmURL = new URL(resolveCoreUrl('ffmpeg-core.wasm'), window.location.href).href;
       checkAborted();
-      await instance.load({ coreURL, wasmURL });
+      let loadTimer;
+      try {
+        const loadTimeout = new Promise((_, reject) => {
+          loadTimer = setTimeout(() => reject(new Error('FFmpeg 核心加载超过 90 秒。请检查手机网络或安装版缓存后重试。')), 90000);
+        });
+        await Promise.race([instance.load({ coreURL, wasmURL }), loadTimeout]);
+      } finally {
+        clearTimeout(loadTimer);
+      }
       checkAborted();
       ffmpegLoaded = true;
       if (onProgress) onProgress(100);
