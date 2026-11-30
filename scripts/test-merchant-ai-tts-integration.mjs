@@ -45,4 +45,4 @@ assert.match(music, /schedulePad/);
 assert.match(music, /scheduleBass/);
 assert.match(music, /schedulePluck/);
 
-console.log('商家工作流十种在线中文人声与自动配乐接入契约测试通过');
+console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');
