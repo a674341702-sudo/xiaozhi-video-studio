@@ -12,7 +12,7 @@ const SERVICE_PATHS = Object.freeze({
 export function getAiServiceBaseUrl(config = globalThis.XIAOZHI_CONFIG) {
   const configured = config?.aiEndpoint || config?.ttsEndpoint;
   if (typeof configured !== 'string' || !configured.trim()) return '';
-  const endpoint = configured.trim().replace(/\\/+$/, '');
+  const endpoint = configured.trim().replace(/\/+$/, '');
   let parsed;
   try {
     parsed = new URL(endpoint);
