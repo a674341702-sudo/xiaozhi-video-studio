@@ -1341,7 +1341,17 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       if (!musicFile) {
         setStatus('正在本机生成原创轻音乐……');
         try {
-          musicFile = await createDefaultMusicFile({ industry: profile.industry });
+          musicFile = await createDefaultMusicFile({
+            industry: profile.industry,
+            durationSeconds: Math.min(60, Math.max(5, cursor || targetSeconds)),
+            storyBeats: shots.map(shot => ({
+              start: shot.start,
+              duration: shot.duration,
+              role: shot.role,
+              caption: shot.caption,
+              name: shot.name
+            }))
+          });
           assertGenerationCurrent();
           usingDefaultMusic = Boolean(musicFile);
         } catch (musicError) {
