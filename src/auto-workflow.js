@@ -1063,8 +1063,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
                 duration: shotDuration
               });
               if (signageScan) {
-                cameraKeyframes = signageScan;
-                setStatus('已识别到 ' + signageScan.signageOcr.text.length + ' 处文字区域，正在安排从左向右的招牌镜头……');
+                const { signageOcr, ...scanKeyframes } = signageScan;
+                cameraKeyframes = scanKeyframes;
+                setStatus('已识别到 ' + signageOcr.text.length + ' 处文字区域，正在安排从左向右的招牌镜头……');
               } else {
                 setStatus('没有识别到足够清晰的招牌文字，使用普通门头镜头继续制作。');
               }
