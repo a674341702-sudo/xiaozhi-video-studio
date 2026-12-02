@@ -28,6 +28,20 @@ export function getAiServiceBaseUrl(config = globalThis.XIAOZHI_CONFIG) {
   return endpoint;
 }
 
+export function getDedicatedAiServiceUrl(service, config = globalThis.XIAOZHI_CONFIG) {
+  const settings = config || {};
+  const key = ({
+    director: 'directorEndpoint',
+    mediaAnalysis: 'mediaAnalysisEndpoint',
+    videoAnalysis: 'videoAnalysisEndpoint',
+    voices: 'ttsEndpoint',
+    tts: 'ttsEndpoint',
+    music: 'musicEndpoint'
+  })[service];
+  if (!key || typeof settings[key] !== 'string' || !settings[key].trim()) return '';
+  return getAiServiceBaseUrl({ aiEndpoint: settings[key] });
+}
+
 export function getAiServiceUrl(service, config) {
   const path = SERVICE_PATHS[service];
   if (!path) throw new Error('未知的 AI 服务能力：' + String(service));
