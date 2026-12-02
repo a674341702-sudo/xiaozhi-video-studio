@@ -1222,11 +1222,14 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
             throw new Error('第 ' + (i + 1) + ' 段镜头同步配音未能正确进入音频轨道，已停止生成。');
           }
           const sourceDuration = voice.duration;
+          if (sourceDuration > shotDuration + 0.35) {
+            throw new Error('第 ' + (i + 1) + ' 段旁白需要 ' + sourceDuration.toFixed(1) + ' 秒，超过当前镜头 ' + shotDuration.toFixed(1) + ' 秒；为避免把一句话硬切断，请缩短这段口播或给该镜头增加时长后重试。');
+          }
           voice.startTime = cursor;
           voice.trimStart = 0;
           voice.loop = false;
           voice.volume = audioMix.voice;
-          voice.duration = getVoiceClipDuration(sourceDuration, shotDuration);
+          voice.duration = sourceDuration;
           voice.trimEnd = voice.duration;
           voice.keyframes = null;
           console.info('[小智镜头配音] 已按镜头对齐', {
