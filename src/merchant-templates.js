@@ -70,6 +70,9 @@ const FALLBACK_CAMERA_MOTIONS = [
   'cinematic_push_in',
   'cinematic_pull_out'
 ];
+// Reserve soft dissolves for story reveals and proof beats; keep the hook,
+// setup, detail and CTA crisp so the edit has contrast instead of fading every cut.
+const FALLBACK_TRANSITIONS = ['cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cut'];
 
 export function getMerchantShotPlan(industry, count = 6) {
   const source = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
@@ -84,7 +87,8 @@ export function getMerchantShotPlan(industry, count = 6) {
       story_beat: item.story_beat || FALLBACK_STORY_BEATS[beatIndex],
       // Give consecutive photos distinct, story-led camera moves instead of
       // repeating the same role-based Ken Burns animation on every shot.
-      motion: item.motion || FALLBACK_CAMERA_MOTIONS[beatIndex]
+      motion: item.motion || FALLBACK_CAMERA_MOTIONS[beatIndex],
+      transition_out: item.transition_out || FALLBACK_TRANSITIONS[beatIndex]
     };
   });
 }

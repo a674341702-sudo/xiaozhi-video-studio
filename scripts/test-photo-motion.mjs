@@ -85,6 +85,10 @@ assert.deepEqual(fallbackStory.map(shot => shot.motion), [
 ]);
 assert.equal(new Set(fallbackStory.map(shot => shot.motion)).size, 4,
   'fallback storyboard should vary camera movement across consecutive shots');
+assert.deepEqual(fallbackStory.map(shot => shot.transition_out), [
+  'cut', 'crossfade', 'cut', 'cut', 'crossfade', 'cut'
+], 'fallback editing should use dissolves selectively on reveal and proof beats');
 const shortFallbackStory = getMerchantShotPlan('餐饮探店', 3);
 assert.deepEqual(shortFallbackStory.map(shot => shot.story_beat), ['hook', 'reveal', 'setup']);
+assert.deepEqual(shortFallbackStory.map(shot => shot.transition_out), ['cut', 'crossfade', 'cut']);
 console.log('Fallback merchant story beats and camera movement tests passed.');
