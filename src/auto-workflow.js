@@ -1112,6 +1112,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       const videoAudioClips = [];
       const subtitleClips = [];
       let previousTransitionDuration = 0;
+      const narrationWindows = [];
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
         const assignment = orderedAssignments[i];
         const file = generatedHeroFiles.get(assignment.fileIndex) || files[assignment.fileIndex];
@@ -1366,7 +1367,6 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           console.warn('[小智商家短视频] 内置配乐生成失败，将保留无配乐成片能力', musicError);
         }
       }
-      const narrationWindows = [];
       let musicTimelineClip = null;
       if (musicFile) {
         const music = await mediaManager.importFile(musicFile, { startTime: 0, trackIndex: 4 });
