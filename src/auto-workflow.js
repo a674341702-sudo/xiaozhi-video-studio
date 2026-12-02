@@ -11,6 +11,7 @@ import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
 import { getSubtitleFontSize } from './subtitle-sizing.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { getShotTransitionDuration } from './shot-continuity.js';
 import { getDirectorShotDurations } from './shot-pacing.js';
 import { estimateImageDepth, isHotelSpatialShot } from './depth-estimator.js';
 import { createDepthLayerCanvases, getHotelDepthParallaxProfile, setDepthParallaxLayers } from './depth-parallax.js';
@@ -1149,9 +1150,15 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         // The final shot has no incoming successor, so never extend it for an
         // outgoing dissolve beyond the requested runtime.
         const hasNextShot = i < orderedAssignments.length - 1;
-        const transitionOut = hasNextShot && assignedShot?.transition_out === 'crossfade'
-          ? 0.28
-          : (hasNextShot && currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0);
+        const transitionOut = getShotTransitionDuration({
+          hasNextShot,
+          currentShot: assignedShot,
+          nextShot,
+          currentMediaType: clip.type,
+          nextMediaType: nextFile ? (isStillImageFile(nextFile) ? 'image' : 'video') : '',
+          currentIsHotelSpatial,
+          nextIsHotelSpatial
+        });
         const transitionIn = previousTransitionDuration;
         const visualDuration = shotDuration + transitionOut;
         clip.duration = visualDuration;

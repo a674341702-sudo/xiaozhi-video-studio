@@ -257,7 +257,7 @@ assert.ok(narrationDeclarationIndex >= 0 && narrationDeclarationIndex < narratio
 assert.equal(restrictionUiSource.split('const narrationWindows = [];').length - 1, 1,
   'narration windows must have one initialization in the workflow scope');
 const hasNextShotIndex = restrictionUiSource.indexOf('const hasNextShot = i < orderedAssignments.length - 1;');
-const transitionGuardIndex = restrictionUiSource.indexOf("const transitionOut = hasNextShot && assignedShot?.transition_out");
+const transitionGuardIndex = restrictionUiSource.indexOf('getShotTransitionDuration({', hasNextShotIndex);
 assert.ok(hasNextShotIndex >= 0 && transitionGuardIndex > hasNextShotIndex,
   'the final shot must not reserve outgoing transition time beyond the target runtime');
 

@@ -1,0 +1,38 @@
+/**
+ * Choose a restrained dissolve only when adjacent images describe the same
+ * spatial context. Detail/product shots keep crisp cuts; explicit director
+ * crossfades and the existing hotel-space dissolve retain priority.
+ */
+function getSpatialContext(role) {
+  const text = String(role || '');
+  if (/门头|店招|招牌|外观|门店亮相|店内环境|门店环境|大厅入口/.test(text)) return 'venue';
+  if (/房间|客房|空间|环境|公共区域|大厅|室内|全景/.test(text)) return 'interior';
+  if (/周边|交通|位置|道路|街区/.test(text)) return 'surroundings';
+  return '';
+}
+
+export function getShotTransitionDuration({
+  hasNextShot = false,
+  currentShot = {},
+  nextShot = {},
+  currentMediaType = '',
+  nextMediaType = '',
+  currentIsHotelSpatial = false,
+  nextIsHotelSpatial = false
+} = {}) {
+  if (!hasNextShot) return 0;
+  if (currentShot?.transition_out === 'crossfade') return 0.28;
+  if (currentIsHotelSpatial && nextIsHotelSpatial) return 0.22;
+  if (currentMediaType !== 'image' || nextMediaType !== 'image') return 0;
+  const currentContext = getSpatialContext(currentShot?.role);
+  const nextContext = getSpatialContext(nextShot?.role);
+  const sameSpace = currentContext && currentContext === nextContext;
+  const connectedEstablishingSpaces = new Set([currentContext, nextContext]);
+  const venueToInterior = connectedEstablishingSpaces.size === 2
+    && connectedEstablishingSpaces.has('venue')
+    && connectedEstablishingSpaces.has('interior');
+  const venueToSurroundings = connectedEstablishingSpaces.size === 2
+    && connectedEstablishingSpaces.has('venue')
+    && connectedEstablishingSpaces.has('surroundings');
+  return sameSpace ? 0.18 : (venueToInterior ? 0.18 : (venueToSurroundings ? 0.14 : 0));
+}

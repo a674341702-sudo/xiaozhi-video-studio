@@ -92,3 +92,46 @@ const shortFallbackStory = getMerchantShotPlan('餐饮探店', 3);
 assert.deepEqual(shortFallbackStory.map(shot => shot.story_beat), ['hook', 'reveal', 'setup']);
 assert.deepEqual(shortFallbackStory.map(shot => shot.transition_out), ['cut', 'crossfade', 'cut']);
 console.log('Fallback merchant story beats and camera movement tests passed.');
+
+
+import { getShotTransitionDuration } from '../src/shot-continuity.js';
+assert.equal(getShotTransitionDuration({ hasNextShot: false, currentShot: { transition_out: 'crossfade' } }), 0,
+  'the final shot must never extend beyond the requested runtime');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true,
+  currentShot: { role: '门店亮相' },
+  nextShot: { role: '店内环境' },
+  currentMediaType: 'image',
+  nextMediaType: 'image'
+}), 0.18, 'storefront-to-interior establishing stills should use a short spatial bridge');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true,
+  currentShot: { role: '房间全景' },
+  nextShot: { role: '公共空间' },
+  currentMediaType: 'image',
+  nextMediaType: 'image',
+  currentIsHotelSpatial: true,
+  nextIsHotelSpatial: true
+}), 0.22, 'hotel spatial dissolves should retain their existing duration');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true,
+  currentShot: { role: '菜品特写' },
+  nextShot: { role: '产品细节' },
+  currentMediaType: 'image',
+  nextMediaType: 'image'
+}), 0, 'detail shots should keep crisp cuts');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true,
+  currentShot: { role: '门店亮相', transition_out: 'crossfade' },
+  nextShot: { role: '菜品特写' },
+  currentMediaType: 'image',
+  nextMediaType: 'image'
+}), 0.28, 'explicit director transitions must take priority');
+assert.equal(getShotTransitionDuration({
+  hasNextShot: true,
+  currentShot: { role: '门店亮相' },
+  nextShot: { role: '店内环境' },
+  currentMediaType: 'video',
+  nextMediaType: 'image'
+}), 0, 'video-to-image cuts should not add a dissolve by default');
+console.log('Merchant spatial shot continuity tests passed.');
