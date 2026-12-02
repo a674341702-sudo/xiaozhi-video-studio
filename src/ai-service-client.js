@@ -6,7 +6,8 @@ const SERVICE_PATHS = Object.freeze({
   videoAnalysis: '/v1/video/analyze',
   voices: '/v1/voices',
   tts: '/v1/tts',
-  music: '/v1/music/generate'
+  music: '/v1/music/generate',
+  imageToVideo: '/v1/video/generate'
 });
 
 export function getAiServiceBaseUrl(config = globalThis.XIAOZHI_CONFIG) {
