@@ -26,5 +26,13 @@ export function getShotTransitionDuration({
   if (currentMediaType !== 'image' || nextMediaType !== 'image') return 0;
   const currentContext = getSpatialContext(currentShot?.role);
   const nextContext = getSpatialContext(nextShot?.role);
-  return currentContext && currentContext === nextContext ? 0.18 : 0;
+  const sameSpace = currentContext && currentContext === nextContext;
+  const connectedEstablishingSpaces = new Set([currentContext, nextContext]);
+  const venueToInterior = connectedEstablishingSpaces.size === 2
+    && connectedEstablishingSpaces.has('venue')
+    && connectedEstablishingSpaces.has('interior');
+  const venueToSurroundings = connectedEstablishingSpaces.size === 2
+    && connectedEstablishingSpaces.has('venue')
+    && connectedEstablishingSpaces.has('surroundings');
+  return sameSpace ? 0.18 : (venueToInterior ? 0.18 : (venueToSurroundings ? 0.14 : 0));
 }
