@@ -109,12 +109,22 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
  */
 export function getDepthParallaxOffsets(progress, maxShift, direction = 'horizontal') {
   const t = clamp(Number.isFinite(Number(progress)) ? Number(progress) : 0, 0, 1);
-  const rawShift = Math.max(0, Number(maxShift) || 0) * (t * 2 - 1);
+  // Ease the camera in and out so the parallax does not start or stop abruptly.
+  const eased = t * t * (3 - 2 * t);
+  const rawShift = Math.max(0, Number(maxShift) || 0) * (eased * 2 - 1);
   const shift = Object.is(rawShift, -0) ? 0 : rawShift;
-  const axis = direction === 'vertical' ? 'y' : 'x';
+  const vectors = {
+    horizontal: [1, 0],
+    'horizontal-reverse': [-1, 0],
+    vertical: [0, 1],
+    'vertical-reverse': [0, -1],
+    diagonal: [Math.SQRT1_2, Math.SQRT1_2],
+    'diagonal-reverse': [Math.SQRT1_2, -Math.SQRT1_2]
+  };
+  const [axisX, axisY] = vectors[direction] || vectors.horizontal;
   const make = factor => {
-    const x = axis === 'x' ? -shift * factor : 0;
-    const y = axis === 'y' ? -shift * factor : 0;
+    const x = -shift * factor * axisX;
+    const y = -shift * factor * axisY;
     return { x: Object.is(x, -0) ? 0 : x, y: Object.is(y, -0) ? 0 : y };
   };
   return {
@@ -129,6 +139,25 @@ function smoothstep(edge0, edge1, value) {
   if (edge0 === edge1) return value < edge0 ? 0 : 1;
   const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Conservative camera profiles for hotel room imagery. These are 2.5D
+ * movements only: they add depth parallax, not unseen 360-degree geometry.
+ */
+export function getHotelDepthParallaxProfile(role, imageIndex = 0) {
+  const text = String(role || '');
+  const index = Math.max(0, Number(imageIndex) || 0);
+  if (/房间|客房/.test(text)) {
+    return { direction: index % 2 ? 'diagonal-reverse' : 'diagonal', maxShiftRatio: 0.008 };
+  }
+  if (/设施细节/.test(text)) {
+    return { direction: index % 2 ? 'horizontal-reverse' : 'horizontal', maxShiftRatio: 0.005 };
+  }
+  if (/公共空间|大厅|环境|空间/.test(text)) {
+    return { direction: index % 2 ? 'horizontal-reverse' : 'horizontal', maxShiftRatio: 0.007 };
+  }
+  return { direction: 'horizontal', maxShiftRatio: 0.006 };
 }
 
 /**
