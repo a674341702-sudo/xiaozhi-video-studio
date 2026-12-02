@@ -4,6 +4,7 @@
  */
 export function auditMerchantTimeline({
   shots = [],
+  visuals = [],
   subtitles = [],
   narrationWindows = [],
   totalDuration,
@@ -26,6 +27,18 @@ export function auditMerchantTimeline({
       errors.push('第 ' + (index + 1) + ' 个镜头与上一镜头之间存在时间断层');
     }
     cursor = shot.start + shot.duration;
+  }
+  if (visuals.length !== shots.length) {
+    errors.push('实际画面轨道数量与镜头清单不一致');
+  }
+  for (let index = 0; index < Math.min(visuals.length, shots.length); index++) {
+    const visual = visuals[index];
+    const shot = shots[index];
+    if (!Number.isFinite(visual?.startTime) || !finitePositive(visual?.duration) ||
+        Math.abs(visual.startTime - shot.start) > tolerance ||
+        visual.duration + tolerance < shot.duration) {
+      errors.push('第 ' + (index + 1) + ' 个实际画面没有覆盖对应镜头时间');
+    }
   }
   if (Number.isFinite(storyDuration) && Math.abs(cursor - storyDuration) > tolerance) {
     errors.push('镜头总时长与成片总时长不一致');

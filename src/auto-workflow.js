@@ -1434,6 +1434,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       }
       const timelineAudit = auditMerchantTimeline({
         shots,
+        visuals: visualClips,
         subtitles: subtitleClips,
         narrationWindows,
         totalDuration: cursor,

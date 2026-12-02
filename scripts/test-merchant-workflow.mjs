@@ -277,6 +277,7 @@ assert.equal(getMerchantCaptionForShot(['', '  '], 1, '行业镜头建议'), '�
 console.log('逐镜字幕不循环重复及行业模板回退测试通过');
 
 const validTimeline = auditMerchantTimeline({
+  visuals: [{ startTime: 0, duration: 4.28 }, { startTime: 4, duration: 5 }],
   shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
   subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
   narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
@@ -307,6 +308,7 @@ assert.equal(outOfRangeVoice.valid, false, 'narration must not run past the end 
 console.log('镜头、字幕、旁白与配乐统一时间轴验收测试通过');
 
 const brandedOutroTimeline = auditMerchantTimeline({
+  visuals: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
   shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
   subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
   narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
@@ -316,3 +318,17 @@ const brandedOutroTimeline = auditMerchantTimeline({
 });
 assert.equal(brandedOutroTimeline.valid, true,
   'a branded outro may extend the music bed without extending story subtitles or narration');
+
+const missingVisual = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }],
+  visuals: [],
+  totalDuration: 4
+});
+assert.equal(missingVisual.valid, false, 'a shot without a real visual clip must be rejected');
+assert.ok(missingVisual.errors.some(error => error.includes('画面轨道')));
+const visualStartsLate = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }],
+  visuals: [{ startTime: 0.5, duration: 4 }],
+  totalDuration: 4
+});
+assert.equal(visualStartsLate.valid, false, 'visual clips must start with their assigned shot');
