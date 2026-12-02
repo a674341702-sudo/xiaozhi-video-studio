@@ -1,17 +1,60 @@
 /**
- * Build subtle, alternating Ken Burns keyframes for merchant photo shots.
- * Motion stays intentionally small so important products and shop details remain visible.
+ * Build shot-aware camera keyframes for merchant photos.
+ *
+ * This is a deterministic 2D camera-motion fallback, not AI depth reconstruction.
+ * A later depth-map renderer can consume the same shot role and timeline interval.
  */
-export function getPhotoMotionKeyframes(index, width, height, startTime, duration) {
+export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '') {
   const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const shotIndex = Math.abs(Math.trunc(finite(index))) % 4;
   const frameWidth = Math.max(0, finite(width));
   const frameHeight = Math.max(0, finite(height));
   const start = finite(startTime);
   const length = Math.max(0, finite(duration));
-  const pattern = shotIndex;
-  const horizontal = pattern === 0 || pattern === 2;
-  const reverse = pattern === 1 || pattern === 2;
+  const endTime = start + length;
+  const cleanZero = value => Object.is(value, -0) ? 0 : value;
+  const pair = (from, to) => [
+    { time: start, value: cleanZero(from), easing: 'easeInOut' },
+    { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
+  ];
+
+  const shotRole = String(role || '');
+  const isSignOrStorefront = /门头|招牌|外观位置|门店亮相|开场吸引|氛围开场/.test(shotRole);
+  const isRoomOrEnvironment = /房间|客房|空间|环境|公共区域|大厅/.test(shotRole);
+  const isDetail = /细节|菜品|产品|设施|制作|操作/.test(shotRole);
+
+  // Storefront: a controlled left-to-right sign scan with a modest push-in.
+  // This does not split/animate individual Chinese glyphs; OCR masking is a later stage.
+  if (isSignOrStorefront) {
+    return {
+      scale: pair(1.075, 1.12),
+      x: pair(frameWidth * 0.028, -frameWidth * 0.028),
+      y: pair(0, 0)
+    };
+  }
+
+  // Room/environment: slow lateral sweep plus a slight vertical parallax cue.
+  // It simulates a camera move; it cannot reveal unseen parts of a single photo.
+  if (isRoomOrEnvironment) {
+    return {
+      scale: pair(1.045, 1.095),
+      x: pair(-frameWidth * 0.022, frameWidth * 0.022),
+      y: pair(frameHeight * 0.008, -frameHeight * 0.008)
+    };
+  }
+
+  // Product/food/feature detail: deliberate close-up rather than a generic pan.
+  if (isDetail) {
+    return {
+      scale: pair(1.035, 1.14),
+      x: pair(frameWidth * 0.006, -frameWidth * 0.006),
+      y: pair(frameHeight * 0.004, -frameHeight * 0.004)
+    };
+  }
+
+  // Backward-compatible gentle Ken Burns fallback for unclassified shots.
+  const horizontal = shotIndex === 0 || shotIndex === 2;
+  const reverse = shotIndex === 1 || shotIndex === 2;
   const panX = frameWidth * 0.008;
   const panY = frameHeight * 0.006;
   const zoomIn = (shotIndex % 2) === 0;
@@ -21,12 +64,6 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   const toX = -fromX;
   const fromY = horizontal ? 0 : (reverse ? -panY : panY);
   const toY = -fromY;
-  const endTime = start + length;
-  const cleanZero = value => Object.is(value, -0) ? 0 : value;
-  const pair = (from, to) => [
-    { time: start, value: cleanZero(from), easing: 'easeInOut' },
-    { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
-  ];
   return {
     scale: pair(startScale, endScale),
     x: pair(fromX, toX),
