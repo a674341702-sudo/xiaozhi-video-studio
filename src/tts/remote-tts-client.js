@@ -63,6 +63,51 @@ export async function checkRemoteTtsHealth({ signal } = {}) {
   return { configured: true, ready, engine: payload.engine || 'ModelScope xiaozhi-tts', error: payload.error || '' };
 }
 
+
+/**
+ * Decode generated speech before it enters the editing timeline.
+ * Header checks alone can accept truncated or silent audio; decoding here
+ * catches broken payloads early and verifies that speech contains a signal.
+ */
+export async function inspectDecodedTtsAudio(blob, AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext) {
+  if (typeof AudioContextClass !== 'function') return { checked: false };
+  const context = new AudioContextClass();
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const duration = Number(decoded?.duration);
+    const channels = Number(decoded?.numberOfChannels);
+    if (!Number.isFinite(duration) || duration < 0.12 || duration > 120 ||
+        !Number.isInteger(channels) || channels < 1 || channels > 2 ||
+        typeof decoded.getChannelData !== 'function') {
+      throw new Error('AI 配音解码后的时长或声道异常，已阻止导入');
+    }
+    let peak = 0;
+    let sumSquares = 0;
+    let sampleCount = 0;
+    for (let channel = 0; channel < channels; channel++) {
+      const samples = decoded.getChannelData(channel);
+      if (!samples || !samples.length) throw new Error('AI 配音解码后没有有效采样数据');
+      for (let index = 0; index < samples.length; index++) {
+        const sample = Number(samples[index]);
+        if (!Number.isFinite(sample)) throw new Error('AI 配音包含无效采样数据，已阻止导入');
+        peak = Math.max(peak, Math.abs(sample));
+        sumSquares += sample * sample;
+        sampleCount++;
+      }
+    }
+    const rms = sampleCount ? Math.sqrt(sumSquares / sampleCount) : 0;
+    if (peak < 0.0002 || rms < 0.00005) {
+      throw new Error('AI 配音解码后接近静音，已阻止加入时间线；请重新生成配音');
+    }
+    return { checked: true, duration, peak, rms, channels };
+  } catch (error) {
+    if (error?.message?.includes('AI 配音')) throw error;
+    throw new Error('AI 配音文件无法正常解码，已阻止导入：' + (error?.message || '音频格式异常'));
+  } finally {
+    try { await context.close(); } catch (_) {}
+  }
+}
+
 export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm', signal } = {}) {
   const endpoint = getRemoteTtsEndpoint();
   if (!endpoint) throw new Error('统一中文配音服务尚未配置');
@@ -105,5 +150,6 @@ export async function synthesizeMerchantVoice({ text, voice = 'xiaozhi_zh_f_warm
       throw new Error('AI 配音文件不是有效的 MP3 音频');
     }
   }
+  await inspectDecodedTtsAudio(blob);
   return blob;
 }
