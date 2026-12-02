@@ -1,6 +1,6 @@
 import { getAiServiceUrl } from './ai-service-client.js';
 
-export async function generateMerchantProductionPlan({ brief, assets, targetSeconds = 30, signal } = {}) {
+export async function generateMerchantProductionPlan({ brief, assets, visualAnalysis, targetSeconds = 30, signal } = {}) {
   const endpoint = getAiServiceUrl('director');
   if (!endpoint) return null;
   if (!Array.isArray(assets) || !assets.length) throw new Error('制作计划缺少照片或视频素材');
@@ -9,6 +9,7 @@ export async function generateMerchantProductionPlan({ brief, assets, targetSeco
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
     body: JSON.stringify({
       brief: brief || {},
+      visual_analysis: Array.isArray(visualAnalysis) ? visualAnalysis : undefined,
       assets: assets.map(asset => ({
         name: String(asset.name || 'merchant-media'),
         media_type: String(asset.media_type || 'image'),

@@ -21,7 +21,8 @@ import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
-import { getAiServiceBaseUrl } from './ai-service-client.js';
+import { getAiServiceBaseUrl, getDedicatedAiServiceUrl } from './ai-service-client.js';
+import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
@@ -891,6 +892,21 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const perShot = Math.max(2.5, targetSeconds / files.length);
     const productionRequestVersion = productionGeneration;
     let remoteProductionPlan = null;
+    let remoteMediaAnalysis = null;
+    if (getDedicatedAiServiceUrl('mediaAnalysis')) {
+      setStatus('正在识别门头、客房、环境、商品和菜品素材……');
+      try {
+        remoteMediaAnalysis = await analyzeMerchantMedia(files);
+        if (productionRequestVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期素材分析');
+        if (remoteMediaAnalysis) {
+          setStatus('素材理解完成，正在把场景识别结果交给导演安排分镜……');
+        }
+      } catch (analysisError) {
+        if (productionRequestVersion !== productionGeneration) throw analysisError;
+        console.warn('[小智素材理解] 远程视觉服务暂不可用，保留本地规则：', analysisError);
+        setStatus('素材理解服务暂不可用，正在使用本地规则继续制作：' + (analysisError?.message || '未知错误'));
+      }
+    }
     if (getAiServiceBaseUrl()) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
       try {
@@ -914,7 +930,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
             media_type: isVideoMediaFile(file) ? 'video' : 'image',
             size: file.size
           })),
-          targetSeconds
+          targetSeconds,
+          visualAnalysis: remoteMediaAnalysis
         });
         assertGenerationCurrent();
       } catch (planError) {

@@ -3,6 +3,7 @@ import { getRemoteTtsEndpoint } from '../src/tts/remote-tts-client.js';
 import {
   getAiServiceBaseUrl,
   getAiServiceUrl,
+  getDedicatedAiServiceUrl,
   getAiServiceContract,
   requestAiServiceJson
 } from '../src/ai-service-client.js';
@@ -22,6 +23,8 @@ globalThis.XIAOZHI_CONFIG = {};
 assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/production/plan');
 assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/analyze');
 assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/analyze');
+assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { mediaAnalysisEndpoint: 'https://vision.example.com' }), 'https://vision.example.com/v1/media/analyze');
+assert.equal(getDedicatedAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), '');
 assert.equal(getAiServiceUrl('music', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/music/generate');
 assert.deepEqual(getAiServiceContract(), ['health','capabilities','director','mediaAnalysis','videoAnalysis','voices','tts','music']);
 assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'http://ai.example.com' }), /HTTPS/);
