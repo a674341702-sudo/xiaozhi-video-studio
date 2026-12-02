@@ -9,7 +9,24 @@ The Docker image installs `ffmpeg`/`ffprobe` for temporary video keyframe extrac
 - `POST /v1/production/plan` — director narration, captions and one-to-one storyboard.
 - `POST /v1/media/analyze` — multipart merchant photos and videos; photos are analyzed directly, videos are sampled at three time points using local `ffmpeg`/`ffprobe`, then analyzed by the local vision model.
 - `POST /v1/video/analyze` — up to five compressed reference-video keyframes.
+- `POST /v1/video/generate` — optional local Wan 2.2 TI2V-5B image-to-video generation; disabled by default and returns MP4 only when local model code, weights and a compatible CUDA GPU are present.
 - `POST /v1/music/generate` — explicitly returns 501 until a commercially licensed music provider is configured. The frontend then uses its local original-music fallback.
+
+## Optional Wan 2.2 image-to-video engine
+
+The local I2V route is deliberately disabled by default. It never calls a hosted generation provider. To enable it only after the Wan code and TI2V-5B weights have been installed on the same GPU host:
+
+```bash
+WAN_I2V_ENABLED=true
+WAN_REPO_DIR=/opt/Wan2.2
+WAN_CHECKPOINT_DIR=/models/Wan2.2-TI2V-5B
+WAN_MIN_VRAM_GB=23
+WAN_GENERATION_TIMEOUT_SECONDS=1200
+```
+
+The service invokes the official `generate.py` with `--task ti2v-5B`, image input, a 704×1280 portrait or 1280×704 landscape output, 121 frames, CPU T5/offload and dtype conversion flags. Each request generates one short clip (about five seconds at 24 FPS), not a complete 30-second advertisement. The frontend/editor must sequence generated clips with existing source-media shots and voice/music. Only one generation job is accepted at a time. The API checks for CUDA and sufficient VRAM before starting. It does not download model weights automatically.
+
+Official upstream describes TI2V-5B as requiring at least 24GB VRAM for the 720P single-GPU command. Actual runtime and memory headroom must be verified on the target GPU; an A10 has not yet been tested by this project. Model weights are Apache-2.0 according to the upstream model card. The GPU instance and storage are still potentially billable; do not enable or start them without confirming free quota and explicit approval.
 
 ## Free-first configuration
 
