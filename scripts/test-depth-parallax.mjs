@@ -33,8 +33,8 @@ for (let i = 0; i < masks.count; i++) {
 }
 const reversedMasks = createDepthLayerMasks([0, 1, 2, 3, 4, 5, 6, 7, 8], { nearIsHigh: false });
 assert.equal(reversedMasks.valid, true);
-assert.ok(reversedMasks.far[0] > reversedMasks.near[0]);
-assert.ok(reversedMasks.near[8] > reversedMasks.far[8]);
+assert.ok(reversedMasks.near[0] > reversedMasks.far[0]);
+assert.ok(reversedMasks.far[8] > reversedMasks.near[8]);
 assert.equal(createDepthLayerMasks([1, 1, 1]).valid, false);
 
 const clamped = getDepthParallaxOffsets(2, 5);
