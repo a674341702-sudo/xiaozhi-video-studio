@@ -7,6 +7,7 @@ import { clamp } from './utils.js';
 import { applyClipTransformsAtTime } from './keyframes.js';
 import { getTextClipLineLimit, hasRenderableText, wrapTextLines } from './text-layout.js';
 import { getMediaDrawGeometry } from './media-fit.js';
+import { renderDepthParallaxLayers } from './depth-parallax.js';
 
 export class CanvasPreview {
   constructor({ canvas, composition, onSelectClip, onChangeClipTransform, onCommitClipTransform, onContextMenu }) {
@@ -112,7 +113,7 @@ export class CanvasPreview {
       if (clip.type === 'video') {
         this._renderVideoClipAtTime(ctx, clip, time);
       } else if (clip.type === 'image') {
-        this._renderImageClip(ctx, clip);
+        this._renderImageClip(ctx, clip, time);
       } else if (clip.type === 'text') {
         this._renderTextClip(ctx, clip);
       }
@@ -236,7 +237,7 @@ export class CanvasPreview {
       if (clip.type === 'video') {
         this._renderVideoClip(ctx, clip);
       } else if (clip.type === 'image') {
-        this._renderImageClip(ctx, clip);
+        this._renderImageClip(ctx, clip, this.currentTime);
       } else if (clip.type === 'text') {
         this._renderTextClip(ctx, clip);
       }
@@ -270,11 +271,21 @@ export class CanvasPreview {
     } catch (e) {}
   }
 
-  _renderImageClip(ctx, clip) {
+  _renderImageClip(ctx, clip, time = this.currentTime) {
     if (!clip.element) return;
     try {
+      const usedDepthLayers = renderDepthParallaxLayers(
+        ctx,
+        clip,
+        time,
+        (layerCtx, element, layerClip) => this._drawMediaClip(layerCtx, element, layerClip),
+        (layerCtx, layerClip) => this._drawMediaClip(layerCtx, clip.element, layerClip)
+      );
+      if (!usedDepthLayers) this._drawMediaClip(ctx, clip.element, clip);
+    } catch (error) {
+      // Depth rendering is optional; preserve the original photo if it fails.
       this._drawMediaClip(ctx, clip.element, clip);
-    } catch (e) {}
+    }
   }
 
   async _loadCustomFont(clip) {
