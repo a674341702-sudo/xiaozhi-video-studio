@@ -344,8 +344,7 @@ export class CanvasPreview {
           layerCtx,
           clip,
           time,
-          (target, element, layerClip) => this._drawDepthLayerMedia(target, element, layerClip),
-          (target, layerClip) => this._drawMediaClip(target, clip.element, layerClip)
+          (target, element, layerClip) => this._drawDepthLayerMedia(target, element, layerClip)
         );
       } finally {
         layerCtx.restore();
@@ -356,8 +355,21 @@ export class CanvasPreview {
         return;
       }
 
-      // Composite the isolated depth surface once with source-over. Never run
-      // additive layer blending against other timeline tracks already on ctx.
+      // Fill disocclusion gaps with a deliberately soft approximation on the
+      // main canvas. The transparent depth layers are composited over it below;
+      // this avoids adding the blurred image to the RGB values of every layer.
+      ctx.save();
+      try {
+        if ('filter' in ctx) ctx.filter = 'blur(18px)';
+        ctx.globalAlpha *= 0.68;
+        this._drawMediaClip(ctx, clip.element, clip);
+      } finally {
+        ctx.restore();
+      }
+
+      // The isolated surface contains only the three alpha-masked layers.
+      // Their masks sum to 255 per pixel, so additive blending reconstructs
+      // the source image; source-over then places it above the blurred fill.
       ctx.save();
       try {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
