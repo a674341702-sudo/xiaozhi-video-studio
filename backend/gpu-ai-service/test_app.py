@@ -1,79 +1,139 @@
-import assert from 'node:assert/strict';
-import { applyDirectorStoryboard } from '../src/director-storyboard.js';
+import json
+import os
+import unittest
+from unittest.mock import AsyncMock, patch
 
-const fallbackShotPlan = [
-  { role: '门店亮相', caption: '欢迎光临', tip: '展示门头' },
-  { role: '产品展示', caption: '特色产品', tip: '展示产品' },
-  { role: '环境展示', caption: '舒适环境', tip: '展示环境' }
-];
-const fallbackAssignments = [
-  { fileIndex: 0, shotIndex: 0 },
-  { fileIndex: 1, shotIndex: 1 },
-  { fileIndex: 2, shotIndex: 2 }
-];
+from fastapi.testclient import TestClient
+from fastapi import HTTPException
 
-const directed = applyDirectorStoryboard({
-  storyboard: [
-    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', motion: 'pan_left_to_right' },
-    { asset_index: 0, role: '外观位置', caption: '酒店外观' },
-    { asset_index: 1, role: '设施细节', caption: '精致卫浴细节' }
-  ],
-  fallbackShotPlan,
-  fallbackAssignments,
-  assetCount: 3
-});
-assert.equal(directed.applied, true);
-assert.equal(directed.reordered, true);
-assert.deepEqual(directed.orderedAssignments, [
-  { fileIndex: 2, shotIndex: 0 },
-  { fileIndex: 0, shotIndex: 1 },
-  { fileIndex: 1, shotIndex: 2 }
-]);
-assert.equal(directed.shotPlan[0].role, '房间全景');
-assert.equal(directed.shotPlan[0].motion, 'pan_left_to_right');
-assert.equal(directed.shotPlan[2].caption, '精致卫浴细节');
-assert.equal(fallbackShotPlan[0].role, '门店亮相', 'input plan must not be mutated');
+import app as service
 
-const partial = applyDirectorStoryboard({
-  storyboard: [{ asset_index: 1, role: '房间全景' }],
-  fallbackShotPlan,
-  fallbackAssignments,
-  assetCount: 3
-});
-assert.equal(partial.applied, true);
-assert.equal(partial.reordered, false);
-assert.deepEqual(partial.orderedAssignments, fallbackAssignments);
-assert.equal(partial.shotPlan[0].role, '房间全景');
 
-const duplicate = applyDirectorStoryboard({
-  storyboard: [
-    { asset_index: 0, role: '门头' },
-    { asset_index: 0, role: '客房' },
-    { asset_index: 2, role: '设施' }
-  ],
-  fallbackShotPlan,
-  fallbackAssignments,
-  assetCount: 3
-});
-assert.equal(duplicate.reordered, false);
-assert.deepEqual(duplicate.orderedAssignments, fallbackAssignments);
+class GpuAiServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(service.app)
+        self.env = patch.dict(os.environ, {
+            "MODEL_BASE_URL": "http://127.0.0.1:8001/v1",
+            "MODEL_NAME": "test-model",
+            "ALLOW_REMOTE_MODEL_ENDPOINT": "false",
+            "MAX_DAILY_MODEL_CALLS": "30",
+        })
+        self.env.start()
 
-const invalid = applyDirectorStoryboard({
-  storyboard: [{ asset_index: 99, role: '不可信镜头' }],
-  fallbackShotPlan,
-  fallbackAssignments,
-  assetCount: 3
-});
-assert.equal(invalid.reordered, false);
-assert.deepEqual(invalid.orderedAssignments, fallbackAssignments);
+    def tearDown(self):
+        self.env.stop()
 
-const absent = applyDirectorStoryboard({
-  storyboard: null,
-  fallbackShotPlan,
-  fallbackAssignments,
-  assetCount: 3
-});
-assert.equal(absent.applied, false);
-assert.deepEqual(absent.shotPlan, fallbackShotPlan);
+    def test_health_and_capabilities_are_free_first(self):
+        health = self.client.get("/health").json()
+        caps = self.client.get("/v1/capabilities").json()
+        self.assertEqual(health["billing_mode"], "local_model_only")
+        self.assertTrue(caps["director"])
+        self.assertTrue(caps["media_analysis"])
+        self.assertTrue(caps["video_analysis"])
+        self.assertFalse(caps["music_generation"])
+        self.assertFalse(caps["remote_fallback"])
 
-console.log('Director storyboard tests passed');
+    def test_remote_model_endpoint_rejected_by_default(self):
+        with patch.dict(os.environ, {
+            "MODEL_BASE_URL": "https://paid-provider.example/v1",
+            "ALLOW_REMOTE_MODEL_ENDPOINT": "false",
+        }):
+            with self.assertRaises(HTTPException):
+                service.model_settings()
+
+    def test_director_returns_validated_storyboard(self):
+        model_result = {
+            "content": {"narration": "欢迎来到我们的酒店。", "captions": ["舒适客房", "温馨大堂"]},
+            "storyboard": [
+                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "motion": "pan_left_to_right"},
+                {"asset_index": 0, "role": "房间全景", "caption": "舒适客房"},
+            ],
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))):
+            response = self.client.post("/v1/production/plan", json={
+                "brief": {"industry": "酒店"},
+                "assets": [{"name": "room.jpg"}, {"name": "lobby.jpg"}],
+                "visual_analysis": [{"asset_index": 0, "role": "房间全景"}],
+                "target_seconds": 30,
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["asset_index"] for item in response.json()["storyboard"]], [1, 0])
+        self.assertEqual(response.json()["storyboard"][0]["motion"], "pan_left_to_right")
+
+    def test_director_rejects_duplicate_asset_indices(self):
+        model_result = {
+            "content": {"narration": "文案", "captions": []},
+            "storyboard": [
+                {"asset_index": 0, "role": "门头"},
+                {"asset_index": 0, "role": "客房"},
+            ],
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result))):
+            response = self.client.post("/v1/production/plan", json={
+                "brief": {}, "assets": [{"name": "a.jpg"}, {"name": "b.jpg"}],
+            })
+        self.assertEqual(response.status_code, 502)
+
+    def test_media_analysis_handles_image_and_video_keyframes(self):
+        model_result = {
+            "scene": "客房",
+            "role": "房间全景",
+            "subject": "床和窗户",
+            "description": "可见客床与窗户",
+            "ocr_text": "",
+            "motion_hint": "缓慢横移",
+            "confidence": 0.92,
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))), \
+             patch.object(service, "extract_video_keyframes", return_value=(8.5, [
+                 {"timestamp": 1.2, "data": b"frame-one" * 300},
+                 {"timestamp": 4.2, "data": b"frame-two" * 300},
+                 {"timestamp": 7.2, "data": b"frame-three" * 300},
+             ])):
+            response = self.client.post("/v1/media/analyze", files=[
+                ("files", ("room.jpg", b"image-bytes" * 300, "image/jpeg")),
+                ("files", ("clip.mp4", b"video-bytes" * 300, "video/mp4")),
+            ])
+        self.assertEqual(response.status_code, 200)
+        assets = response.json()["assets"]
+        self.assertEqual(len(assets), 2)
+        self.assertEqual(assets[0]["role"], "房间全景")
+        self.assertEqual(assets[1]["role"], "房间全景")
+        self.assertEqual(assets[1]["sampled_keyframes"], 3)
+        self.assertEqual(assets[1]["duration_seconds"], 8.5)
+
+    def test_reference_video_returns_abstract_segments(self):
+        model_result = {
+            "segments": [
+                {"start_seconds": 0, "end_seconds": 3, "scene": "门头", "shot_size": "远景"},
+                {"start_seconds": 3, "end_seconds": 8, "scene": "产品", "camera_motion": "推进"},
+            ]
+        }
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))):
+            response = self.client.post("/v1/video/analyze", data={
+                "timestamps_seconds": "[1,5]",
+                "duration_seconds": "10",
+            }, files=[
+                ("keyframes", ("frame1.jpg", b"frame-one" * 300, "image/jpeg")),
+                ("keyframes", ("frame2.jpg", b"frame-two" * 300, "image/jpeg")),
+            ])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["segments"]), 2)
+
+    def test_music_is_explicitly_not_configured(self):
+        response = self.client.post("/v1/music/generate")
+        self.assertEqual(response.status_code, 501)
+        self.assertIn("music_provider_not_configured", response.text)
+
+    def test_daily_quota_stops_model_calls(self):
+        service._quota_date = service.date.today()
+        service._quota_calls = 0
+        with patch.dict(os.environ, {"MAX_DAILY_MODEL_CALLS": "1"}):
+            service.consume_model_call()
+            with self.assertRaises(HTTPException) as raised:
+                service.consume_model_call()
+        self.assertEqual(raised.exception.status_code, 429)
+
+
+if __name__ == "__main__":
+    unittest.main()

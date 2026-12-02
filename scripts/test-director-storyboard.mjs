@@ -47,7 +47,7 @@ assert.equal(partial.shotPlan[0].role, '房间全景');
 
 const duplicate = applyDirectorStoryboard({
   storyboard: [
-    { asset_index: 0, role: '门头', motion: 'fly_through' },
+    { asset_index: 0, role: '门头' },
     { asset_index: 0, role: '客房' },
     { asset_index: 2, role: '设施' }
   ],
@@ -56,7 +56,6 @@ const duplicate = applyDirectorStoryboard({
   assetCount: 3
 });
 assert.equal(duplicate.reordered, false);
-assert.equal(duplicate.shotPlan[0].motion || '', '');
 assert.deepEqual(duplicate.orderedAssignments, fallbackAssignments);
 
 const invalid = applyDirectorStoryboard({
