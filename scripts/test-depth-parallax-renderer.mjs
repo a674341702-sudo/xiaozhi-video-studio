@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   clearDepthParallaxLayers,
   createDepthLayerCanvases,
+  getDepthLayerBands,
   renderDepthParallaxLayers,
   setDepthParallaxLayers
 } from '../src/depth-parallax.js';
@@ -21,6 +22,14 @@ function makeCanvas(width, height) {
   canvas.getContext = () => context;
   return canvas;
 }
+
+const histogramBands = getDepthLayerBands(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8]));
+const floatBands = getDepthLayerBands(new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]));
+assert.equal(histogramBands.valid, true);
+assert.equal(histogramBands.count, 9);
+assert.ok(Math.abs(histogramBands.farMax - floatBands.farMax) < 1e-8);
+assert.ok(Math.abs(histogramBands.nearMin - floatBands.nearMin) < 1e-8);
+assert.equal(getDepthLayerBands(new Uint8Array([128, 128, 128])).valid, false);
 
 const source = { width: 4, height: 2 };
 const layers = createDepthLayerCanvases(source, [0, 1, 2, 3, 4, 5, 6, 7], 4, 2, {

@@ -32,19 +32,63 @@ function quantile(sorted, fraction) {
  * The supplied depth convention is preserved: smaller values are farther away
  * only when the caller sets nearIsHigh=true (the default).
  */
+function histogramQuantile(histogram, count, fraction) {
+  const position = clamp(fraction, 0, 1) * (count - 1);
+  const lowerRank = Math.floor(position);
+  const upperRank = Math.ceil(position);
+  const valueAt = rank => {
+    let cumulative = 0;
+    for (let value = 0; value < histogram.length; value++) {
+      cumulative += histogram[value];
+      if (cumulative > rank) return value;
+    }
+    return histogram.length - 1;
+  };
+  const lower = valueAt(lowerRank);
+  const upper = valueAt(upperRank);
+  return lower + (upper - lower) * (position - lowerRank);
+}
+
 export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
-  const values = finiteValues(depthValues).sort((a, b) => a - b);
-  if (values.length < 3) {
-    return { valid: false, count: values.length, farMax: 0, nearMin: 1, nearIsHigh };
+  let count = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  let low;
+  let high;
+
+  if (depthValues instanceof Uint8Array || depthValues instanceof Uint8ClampedArray) {
+    // The browser depth pipeline returns an 8-bit grayscale RawImage. A fixed
+    // 256-bin histogram avoids sorting hundreds of thousands of JS numbers.
+    const histogram = new Uint32Array(256);
+    for (let i = 0; i < depthValues.length; i++) {
+      const value = depthValues[i];
+      histogram[value]++;
+    }
+    count = depthValues.length;
+    min = 0;
+    max = 255;
+    while (min < 255 && histogram[min] === 0) min++;
+    while (max > 0 && histogram[max] === 0) max--;
+    low = histogramQuantile(histogram, count, 1 / 3);
+    high = histogramQuantile(histogram, count, 2 / 3);
+  } else {
+    const values = finiteValues(depthValues).sort((a, b) => a - b);
+    count = values.length;
+    if (count >= 3) {
+      low = quantile(values, 1 / 3);
+      high = quantile(values, 2 / 3);
+      min = values[0];
+      max = values[count - 1];
+    }
   }
 
-  const low = quantile(values, 1 / 3);
-  const high = quantile(values, 2 / 3);
-  const min = values[0];
-  const max = values[values.length - 1];
+  if (count < 3) {
+    return { valid: false, count, farMax: 0, nearMin: 1, nearIsHigh };
+  }
+
   const range = max - min;
   if (!(range > 1e-8)) {
-    return { valid: false, count: values.length, farMax: 0, nearMin: 1, nearIsHigh };
+    return { valid: false, count, farMax: 0, nearMin: 1, nearIsHigh };
   }
 
   const normalize = value => (value - min) / range;
@@ -52,7 +96,7 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
   const second = normalize(high);
   return {
     valid: true,
-    count: values.length,
+    count,
     farMax: nearIsHigh ? first : 1 - second,
     nearMin: nearIsHigh ? second : 1 - first,
     nearIsHigh
@@ -163,10 +207,11 @@ export function clearDepthParallaxLayers(clip) {
 /**
  * Draw previously prepared depth layers through the shared image renderer.
  * Returns false when no prepared layers exist so the caller can draw the
- * original photo unchanged. Small shifts limit, but cannot eliminate,
+ * original photo unchanged. Background gap-fill belongs underneath this
+ * transparent layer composite in the caller. Small shifts limit, but cannot eliminate,
  * disocclusion artifacts from regions hidden in the source photo.
  */
-export function renderDepthParallaxLayers(ctx, clip, time, drawMedia, drawBackground) {
+export function renderDepthParallaxLayers(ctx, clip, time, drawMedia) {
   const entry = clip && preparedDepthLayers.get(clip);
   if (!entry || typeof drawMedia !== 'function') return false;
 
@@ -178,20 +223,9 @@ export function renderDepthParallaxLayers(ctx, clip, time, drawMedia, drawBackgr
 
   ctx.save();
   try {
-    // A soft, enlarged copy fills small gaps exposed by layer motion.
-    // It is deliberately blurred: it is a background approximation, not
-    // fabricated room geometry.
-    if (typeof drawBackground === 'function') {
-      ctx.save();
-      try {
-        if ('filter' in ctx) ctx.filter = 'blur(18px)';
-        ctx.globalAlpha *= 0.5;
-        drawBackground(ctx, clip);
-      } finally {
-        ctx.restore();
-      }
-    }
-
+    // Additive blending reconstructs the source RGB from the three masks,
+    // whose alpha values sum to 255. The blurred gap-fill is drawn underneath
+    // this transparent surface by CanvasPreview, not into this surface.
     ctx.globalCompositeOperation = 'lighter';
     for (const name of ['far', 'middle', 'near']) {
       const layer = entry.layers[name];
@@ -218,7 +252,7 @@ export function renderDepthParallaxLayers(ctx, clip, time, drawMedia, drawBackgr
  */
 export function createDepthLayerCanvases(source, depthValues, depthWidth, depthHeight, {
   canvasFactory,
-  maxDimension = 1024,
+  maxDimension = 768,
   nearIsHigh = true,
   feather = 0.08
 } = {}) {
@@ -241,7 +275,7 @@ export function createDepthLayerCanvases(source, depthValues, depthWidth, depthH
     throw new Error('当前环境不支持 Canvas');
   });
 
-  const scale = Math.min(1, Math.max(1, Number(maxDimension) || 1024) / Math.max(sourceWidth, sourceHeight));
+  const scale = Math.min(1, Math.max(1, Number(maxDimension) || 768) / Math.max(sourceWidth, sourceHeight));
   const width = Math.max(1, Math.round(sourceWidth * scale));
   const height = Math.max(1, Math.round(sourceHeight * scale));
   const sourceCanvas = factory(width, height);
