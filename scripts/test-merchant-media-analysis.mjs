@@ -16,8 +16,8 @@ const result = await analyzeMerchantMedia(files, {
       json: async () => ({
         success: true,
         assets: [
-          { asset_index: 1, media_type: 'image', scene: '酒店大堂', role: '公共空间', subject: '前台与休息区', confidence: 1.4 },
-          { asset_index: 0, media_type: 'image', scene: '客房', role: '房间全景', ocr_text: 'Room 501', confidence: 0.87 }
+          { asset_index: 1, media_type: 'video', scene: '酒店大堂', role: '公共空间', subject: '前台与休息区', focus_x: 0.76, focus_y: 0.42, duration_seconds: 8.5, sampled_keyframes: 3, confidence: 1.4 },
+          { asset_index: 0, media_type: 'image', scene: '客房', role: '房间全景', ocr_text: 'Room 501', focus_x: 0.63, focus_y: 0.38, confidence: 0.87 }
         ]
       })
     };
@@ -30,6 +30,12 @@ assert.equal(captured.options.headers['Content-Type'], undefined, 'browser must 
 assert.equal(captured.options.body.getAll('files').length, 2);
 assert.deepEqual(result.map(item => item.asset_index), [0, 1]);
 assert.equal(result[0].role, '房间全景');
+assert.equal(result[0].focus_x, 0.63);
+assert.equal(result[0].focus_y, 0.38);
+assert.equal(result[1].focus_x, 0.76);
+assert.equal(result[1].focus_y, 0.42);
+assert.equal(result[1].duration_seconds, 8.5);
+assert.equal(result[1].sampled_keyframes, 3);
 assert.equal(result[1].confidence, 1);
 
 assert.equal(await analyzeMerchantMedia(files, { config: {} }), null);

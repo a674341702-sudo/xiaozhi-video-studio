@@ -71,6 +71,10 @@ export async function analyzeMerchantMedia(files, {
       description: cleanText(item.description, 300),
       ocr_text: cleanText(item.ocr_text, 500),
       motion_hint: cleanText(item.motion_hint, 80),
+      focus_x: Number.isFinite(Number(item.focus_x)) ? Math.min(1, Math.max(0, Number(item.focus_x))) : 0.5,
+      focus_y: Number.isFinite(Number(item.focus_y)) ? Math.min(1, Math.max(0, Number(item.focus_y))) : 0.5,
+      duration_seconds: Number.isFinite(Number(item.duration_seconds)) && Number(item.duration_seconds) > 0 ? Number(item.duration_seconds) : null,
+      sampled_keyframes: Number.isInteger(item.sampled_keyframes) ? Math.max(0, item.sampled_keyframes) : null,
       confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : null
     };
   });
