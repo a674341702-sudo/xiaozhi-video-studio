@@ -35,7 +35,7 @@ assert.equal(normalizeAudioBufferPeak({
 assert.equal(plan.length, 4, 'the default 12-second ambient bed should use four harmonic sections');
 const storyPlan = getDefaultMusicChordPlan('酒店民宿', [
   { start: 0, duration: 3, role: '门店开场', caption: '酒店亮相' },
-  { start: 3, duration: 4, role: '客房空间展示', caption: '舒适客房' },
+  { start: 3, duration: 4, role: '环境空间介绍', caption: '空间舒适' },
   { start: 7, duration: 3, role: '设施细节', caption: '品质细节' },
   { start: 10, duration: 4, role: '预订引导', caption: '欢迎预订' }
 ], 15);
