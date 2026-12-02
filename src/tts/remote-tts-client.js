@@ -13,7 +13,8 @@ const KNOWN_VOICE_LABELS = Object.freeze({
 });
 
 export function getRemoteTtsEndpoint() {
-  return getAiServiceBaseUrl();
+  const config = globalThis.XIAOZHI_CONFIG || {};
+  return getAiServiceBaseUrl({ aiEndpoint: config.ttsEndpoint || config.aiEndpoint || '' });
 }
 
 export function isRemoteTtsConfigured() {
