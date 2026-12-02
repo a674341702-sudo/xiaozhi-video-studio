@@ -45,7 +45,7 @@ class GpuAiServiceTests(unittest.TestCase):
         model_result = {
             "content": {"narration": "欢迎来到本店，公共空间明亮温馨。", "captions": ["舒适客房", "温馨大堂"]},
             "storyboard": [
-                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "narration": "欢迎来到本店，", "motion": "pan_left_to_right", "transition_out": "crossfade", "focus_x": 0.72, "focus_y": 0.35, "duration_seconds": 7.5},
+                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "narration": "欢迎来到本店，", "shot_size": "wide", "story_beat": "hook", "motion": "reveal_left_to_right", "transition_out": "crossfade", "focus_x": 0.72, "focus_y": 0.35, "duration_seconds": 7.5},
                 {"asset_index": 0, "role": "房间全景", "caption": "舒适客房", "narration": "公共空间明亮温馨。"},
             ],
         }
@@ -58,7 +58,9 @@ class GpuAiServiceTests(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["asset_index"] for item in response.json()["storyboard"]], [1, 0])
-        self.assertEqual(response.json()["storyboard"][0]["motion"], "pan_left_to_right")
+        self.assertEqual(response.json()["storyboard"][0]["motion"], "reveal_left_to_right")
+        self.assertEqual(response.json()["storyboard"][0]["shot_size"], "wide")
+        self.assertEqual(response.json()["storyboard"][0]["story_beat"], "hook")
         self.assertEqual(response.json()["storyboard"][0]["transition_out"], "crossfade")
         self.assertEqual(response.json()["storyboard"][0]["focus_x"], 0.72)
         self.assertEqual(response.json()["storyboard"][0]["focus_y"], 0.35)

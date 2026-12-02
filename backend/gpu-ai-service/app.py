@@ -230,10 +230,10 @@ async def production_plan(request: ProductionRequest):
     prompt = (
         "你是中国本地商家的短视频导演。只使用用户提供的商家事实和素材分析，不得虚构价格、地址、服务或设施。"
         "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。content.narration 必须等于所有 storyboard narration 按镜头顺序连接后的完整旁白。"
-        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、narration、tip、motion、transition_out、focus_x、focus_y、duration_seconds。每个镜头 narration 必须是一句与该镜头画面和 caption 对应的独立中文口播，不要把整段旁白重复到每个镜头；每段长度应适合该镜头 duration_seconds，正常语速下不要超时。所有镜头 narration 合起来应形成完整自然的宣传故事。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。focus_x/focus_y是主体中心归一化坐标0到1，应优先沿用对应素材 visual_analysis 的焦点。"
+        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、narration、tip、motion、shot_size、story_beat、transition_out、focus_x、focus_y、duration_seconds。shot_size 只能是 wide、medium、close_up、detail；story_beat 只能是 hook、setup、reveal、detail、proof、cta。每个镜头 narration 必须是一句与该镜头画面和 caption 对应的独立中文口播，不要把整段旁白重复到每个镜头；每段长度应适合该镜头 duration_seconds，正常语速下不要超时。所有镜头 narration 合起来应形成完整自然的宣传故事。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。focus_x/focus_y是主体中心归一化坐标0到1，应优先沿用对应素材 visual_analysis 的焦点。"
         "镜头运动必须围绕主体构图：招牌保持文字在安全区域，菜品/商品以主体为中心缓慢推进，客房空间优先横向扫视并保留空间层次；不要让主体被推到画面边缘。相邻镜头景别有变化，运动方向尽量顺接。"
         "剪辑要有专业节奏：多数镜头使用干净利落的 cut；只有空间氛围、场景转换或需要柔和衔接时才使用短 crossfade，不能每张图都溶解。相邻镜头的运动方向尽量形成视觉呼应，避免连续重复同一种推拉。"
-        "镜头顺序要形成真实宣传故事：门头/外观开场、空间/环境、产品/服务细节、信任与到店引导；"
+        "镜头顺序要形成短剧式微叙事：hook 用最有吸引力的真实画面提出悬念或利益点；setup 交代场景；reveal 展示核心空间/产品；detail 用特写强化质感；proof 只展示素材能证明的真实细节；cta 以简短明确的到店引导收束。每个镜头必须有独立叙事任务，不能只换一种说法重复介绍。shot_size 根据素材选择 wide/medium/close_up/detail；story_beat 根据全片故事进程选择 hook/setup/reveal/detail/proof/cta。"
         "只能根据 visual_analysis 决定场景角色，不确定时使用中性角色，不得编造照片里没有的内容。"
         "duration_seconds 按镜头重要性和叙事节奏分配，所有镜头时长之和应接近 target_seconds；开场抓眼球但不要过长，产品/服务特写给足展示时间，环境全景适当舒展，结尾引导简洁有力。duration_seconds 建议1.5到12秒。narration 用自然口语中文，长度适合目标时长；caption 短而清楚。"
     )
@@ -275,10 +275,12 @@ async def production_plan(request: ProductionRequest):
         normalized.append({
             "asset_index": index,
             "role": str(shot.get("role", "门店展示"))[:80],
+            "shot_size": shot.get("shot_size") if shot.get("shot_size") in {"wide", "medium", "close_up", "detail"} else "medium",
+            "story_beat": shot.get("story_beat") if shot.get("story_beat") in {"hook", "setup", "reveal", "detail", "proof", "cta"} else "setup",
             "caption": str(shot.get("caption", ""))[:120],
             "narration": str(shot.get("narration", ""))[:600],
             "tip": str(shot.get("tip", ""))[:180],
-            "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down"} else "",
+            "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down", "cinematic_push_in", "cinematic_pull_out", "reveal_left_to_right", "reveal_right_to_left", "tilt_reveal_up", "tilt_reveal_down"} else "",
             "transition_out": shot.get("transition_out") if shot.get("transition_out") in {"cut", "crossfade"} else "cut",
             "focus_x": focus_coordinate(shot.get("focus_x"), focus_coordinate(analysis.get("focus_x"), 0.5)),
             "focus_y": focus_coordinate(shot.get("focus_y"), focus_coordinate(analysis.get("focus_y"), 0.5)),

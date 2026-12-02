@@ -23,8 +23,10 @@ export function applyDirectorStoryboard({
       role: typeof shot?.role === 'string' ? shot.role.trim().slice(0, 80) : '',
       caption: typeof shot?.caption === 'string' ? shot.caption.trim().slice(0, 120) : '',
       narration: typeof shot?.narration === 'string' ? shot.narration.trim().slice(0, 600) : '',
+      shot_size: ['wide', 'medium', 'close_up', 'detail'].includes(shot?.shot_size) ? shot.shot_size : 'medium',
+      story_beat: ['hook', 'setup', 'reveal', 'detail', 'proof', 'cta'].includes(shot?.story_beat) ? shot.story_beat : 'setup',
       tip: typeof shot?.tip === 'string' ? shot.tip.trim().slice(0, 180) : '',
-      motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down'].includes(shot?.motion) ? shot.motion : '',
+      motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down','cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left','tilt_reveal_up','tilt_reveal_down'].includes(shot?.motion) ? shot.motion : '',
       transitionOut: shot?.transition_out === 'crossfade' ? 'crossfade' : 'cut',
       focus: Number.isFinite(Number(shot?.focus_x)) && Number.isFinite(Number(shot?.focus_y)) && Number(shot.focus_x) >= 0 && Number(shot.focus_x) <= 1 && Number(shot.focus_y) >= 0 && Number(shot.focus_y) <= 1 ? { x: Number(shot.focus_x), y: Number(shot.focus_y) } : null,
       durationSeconds: Number.isFinite(Number(shot?.duration_seconds)) && Number(shot.duration_seconds) > 0 ? Math.max(1.5, Math.min(12, Number(shot.duration_seconds))) : null
@@ -36,6 +38,8 @@ export function applyDirectorStoryboard({
     if (item.role) shotPlan[item.shotIndex].role = item.role;
     if (item.caption) shotPlan[item.shotIndex].caption = item.caption;
     if (item.narration) shotPlan[item.shotIndex].narration = item.narration;
+    shotPlan[item.shotIndex].shot_size = item.shot_size;
+    shotPlan[item.shotIndex].story_beat = item.story_beat;
     if (item.tip) shotPlan[item.shotIndex].tip = item.tip;
     if (item.motion) shotPlan[item.shotIndex].motion = item.motion;
     shotPlan[item.shotIndex].transition_out = item.transitionOut;
