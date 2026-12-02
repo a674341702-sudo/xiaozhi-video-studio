@@ -271,6 +271,34 @@ export class CanvasPreview {
     } catch (e) {}
   }
 
+  _drawDepthLayerMedia(ctx, element, clip) {
+    const sourceWidth = element.width || element.naturalWidth || element.videoWidth;
+    const sourceHeight = element.height || element.naturalHeight || element.videoHeight;
+    if (!sourceWidth || !sourceHeight) return;
+
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(clip.x, clip.y, clip.width, clip.height);
+      ctx.clip();
+
+      if (clip.fit === 'contain' || clip.fit === 'cover') {
+        const geometry = getMediaDrawGeometry(
+          sourceWidth, sourceHeight, clip.x, clip.y, clip.width, clip.height, clip.fit
+        );
+        ctx.drawImage(
+          element,
+          geometry.sx, geometry.sy, geometry.sw, geometry.sh,
+          geometry.dx, geometry.dy, geometry.dw, geometry.dh
+        );
+      } else {
+        ctx.drawImage(element, clip.x, clip.y, clip.width, clip.height);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+
   _renderImageClip(ctx, clip, time = this.currentTime) {
     if (!clip.element) return;
     try {
@@ -278,7 +306,7 @@ export class CanvasPreview {
         ctx,
         clip,
         time,
-        (layerCtx, element, layerClip) => this._drawMediaClip(layerCtx, element, layerClip),
+        (layerCtx, element, layerClip) => this._drawDepthLayerMedia(layerCtx, element, layerClip),
         (layerCtx, layerClip) => this._drawMediaClip(layerCtx, clip.element, layerClip)
       );
       if (!usedDepthLayers) this._drawMediaClip(ctx, clip.element, clip);
