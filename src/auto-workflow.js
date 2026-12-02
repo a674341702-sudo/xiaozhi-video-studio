@@ -19,6 +19,7 @@ import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
+import { getAiServiceBaseUrl } from './ai-service-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
@@ -888,7 +889,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const perShot = Math.max(2.5, targetSeconds / files.length);
     const productionRequestVersion = productionGeneration;
     let remoteProductionPlan = null;
-    if (isRemoteTtsConfigured()) {
+    if (getAiServiceBaseUrl()) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
       try {
         remoteProductionPlan = await generateMerchantProductionPlan({

@@ -1,3 +1,5 @@
+import { getAiServiceBaseUrl } from '../ai-service-client.js';
+
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
 const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);
@@ -11,19 +13,7 @@ const KNOWN_VOICE_LABELS = Object.freeze({
 });
 
 export function getRemoteTtsEndpoint() {
-  const configured = globalThis.XIAOZHI_CONFIG?.ttsEndpoint;
-  if (typeof configured !== 'string' || !configured.trim()) return '';
-  const endpoint = configured.trim().replace(/\/+$/, '');
-  let parsed;
-  try {
-    parsed = new URL(endpoint);
-  } catch {
-    throw new Error('统一配音服务地址配置不正确');
-  }
-  if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
-    throw new Error('统一配音服务必须使用 HTTPS');
-  }
-  return endpoint;
+  return getAiServiceBaseUrl();
 }
 
 export function isRemoteTtsConfigured() {
