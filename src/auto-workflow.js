@@ -972,6 +972,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       storyboard: remoteProductionPlan?.storyboard,
       fallbackShotPlan,
       fallbackAssignments: orderMerchantMediaAssignments(mediaAssignments),
+      visualAnalysis: remoteMediaAnalysis,
       assetCount: files.length
     });
     const shotPlan = directorPlan.shotPlan;

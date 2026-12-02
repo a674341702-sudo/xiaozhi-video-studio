@@ -7,15 +7,14 @@ export function applyDirectorStoryboard({
   storyboard,
   fallbackShotPlan = [],
   fallbackAssignments = [],
+  visualAnalysis = [],
   assetCount = 0
 } = {}) {
   const shotPlan = Array.from(fallbackShotPlan, shot => ({ ...shot }));
   const assignments = Array.from(fallbackAssignments, item => ({ ...item }));
-  if (!Array.isArray(storyboard) || !storyboard.length || !shotPlan.length) {
-    return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
-  }
+  if (!shotPlan.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
 
-  const normalized = storyboard.slice(0, shotPlan.length).map((shot, shotIndex) => {
+  const normalized = (Array.isArray(storyboard) ? storyboard : []).slice(0, shotPlan.length).map((shot, shotIndex) => {
     const assetIndex = Number(shot?.asset_index ?? shot?.assetIndex);
     return {
       shotIndex,
@@ -49,11 +48,42 @@ export function applyDirectorStoryboard({
 
   const count = Math.max(0, Math.floor(Number(assetCount) || 0));
   const indices = normalized.map(item => item.assetIndex);
-  const completeUniqueMapping = count > 0 &&
-    normalized.length === count &&
-    indices.every(index => Number.isInteger(index) && index >= 0 && index < count) &&
-    new Set(indices).size === count;
-
+  const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
+  const visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
+  const directorRoleShots = new Set(normalized.filter(item => item.role).map(item => item.shotIndex));
+  const directorFocusShots = new Set(normalized.filter(item => item.focus).map(item => item.shotIndex));
+  const directorMotionShots = new Set(normalized.filter(item => item.motion).map(item => item.shotIndex));
+  const visualByAsset = new Map((Array.isArray(visualAnalysis) ? visualAnalysis : []).map(item => [Number(item?.asset_index), item]).filter(([index]) => Number.isInteger(index) && index >= 0));
+  const supportedMotions = new Set(['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down','cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left','tilt_reveal_up','tilt_reveal_down']);
+  const inferMotion = hint => {
+    const value = String(hint || '').trim();
+    if (supportedMotions.has(value)) return value;
+    if (/左.*右|从左向右|左到右/.test(value)) return 'reveal_left_to_right';
+    if (/右.*左|从右向左|右到左/.test(value)) return 'reveal_right_to_left';
+    if (/向上|上摇|上移/.test(value)) return 'tilt_reveal_up';
+    if (/向下|下摇|下移/.test(value)) return 'tilt_reveal_down';
+    if (/拉远|后退|全景/.test(value)) return 'cinematic_pull_out';
+    if (/推进|推近|特写/.test(value)) return 'cinematic_push_in';
+    return '';
+  };
+  visualAssignments.forEach(assignment => {
+    const fileIndex = Number(assignment?.fileIndex);
+    const shotIndex = Number(assignment?.shotIndex);
+    const visual = visualByAsset.get(fileIndex);
+    const shot = shotPlan[shotIndex];
+    if (!visual || !shot) return;
+    const role = typeof visual.role === 'string' ? visual.role.trim().slice(0, 80) : '';
+    shot.visual_scene = typeof visual.scene === 'string' ? visual.scene.trim().slice(0, 80) : '';
+    shot.visual_subject = typeof visual.subject === 'string' ? visual.subject.trim().slice(0, 120) : '';
+    shot.visual_description = typeof visual.description === 'string' ? visual.description.trim().slice(0, 300) : '';
+    shot.visual_ocr_text = typeof visual.ocr_text === 'string' ? visual.ocr_text.trim().slice(0, 500) : '';
+    shot.visual_confidence = Number.isFinite(Number(visual.confidence)) ? Math.max(0, Math.min(1, Number(visual.confidence))) : null;
+    if (!directorRoleShots.has(shotIndex) && role) shot.role = role;
+    if (!directorFocusShots.has(shotIndex) && Number.isFinite(Number(visual.focus_x)) && Number.isFinite(Number(visual.focus_y))) shot.focus = { x: Math.max(0, Math.min(1, Number(visual.focus_x))), y: Math.max(0, Math.min(1, Number(visual.focus_y))) };
+    const inferredMotion = inferMotion(visual.motion_hint);
+    if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
+  });
+  if (!normalized.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
   if (!completeUniqueMapping) {
     return { shotPlan, orderedAssignments: assignments, applied: true, reordered: false };
   }
