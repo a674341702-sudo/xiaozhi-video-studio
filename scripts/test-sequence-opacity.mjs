@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getSequenceEdgeOpacity } from '../src/sequence-opacity.js';
+import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from '../src/sequence-opacity.js';
 const first = getSequenceEdgeOpacity(0, 3, 0, 4, 0.4);
 assert.deepEqual(first, [
   { time: 0, value: 0, easing: 'easeOut' },
@@ -19,3 +19,28 @@ assert.deepEqual(getSequenceEdgeOpacity(0, 1, 2, 4, 0.4), [
 ]);
 assert.equal(getSequenceEdgeOpacity(0, 0, 0, 4, 0.4), null);
 console.log('Sequence edge opacity tests passed.');
+
+const spatialFade = getSpatialCrossfadeOpacity(5, 0.22);
+assert.deepEqual(spatialFade, [
+  { time: 5, value: 0, easing: 'easeOut' },
+  { time: 5.22, value: 1, easing: 'easeInOut' }
+]);
+assert.equal(getSpatialCrossfadeOpacity(2, 0), null);
+assert.deepEqual(mergeOpacityKeyframes(
+  [
+    { time: 5, value: 1, easing: 'easeInOut' },
+    { time: 8.6, value: 1, easing: 'easeInOut' },
+    { time: 9, value: 0, easing: 'easeIn' }
+  ],
+  spatialFade
+), [
+  { time: 5, value: 0, easing: 'easeOut' },
+  { time: 5.22, value: 1, easing: 'easeInOut' },
+  { time: 8.6, value: 1, easing: 'easeInOut' },
+  { time: 9, value: 0, easing: 'easeIn' }
+]);
+assert.deepEqual(mergeOpacityKeyframes(
+  [{ time: 5, value: 1 }],
+  [{ time: 5, value: 0 }]
+), [{ time: 5, value: 0, easing: 'linear' }]);
+console.log('Spatial crossfade opacity tests passed.');
