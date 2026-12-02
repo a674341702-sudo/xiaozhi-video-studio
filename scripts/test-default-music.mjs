@@ -32,7 +32,31 @@ assert.ok(Math.abs(Math.max(...normalizationChannels.flatMap(channel => Array.fr
 assert.equal(normalizeAudioBufferPeak({
   numberOfChannels: 1, length: 2, getChannelData: () => new Float32Array(2)
 }).gain, 1, 'silence must remain silence');
-assert.equal(plan.length, 4, 'the original ambient bed should use a four-chord loop');
+assert.equal(plan.length, 4, 'the default 12-second ambient bed should use four harmonic sections');
+const storyPlan = getDefaultMusicChordPlan('酒店民宿', [
+  { start: 0, duration: 3, role: '门店开场', caption: '酒店亮相' },
+  { start: 3, duration: 4, role: '环境空间介绍', caption: '空间舒适' },
+  { start: 7, duration: 3, role: '设施细节', caption: '品质细节' },
+  { start: 10, duration: 4, role: '预订引导', caption: '欢迎预订' }
+], 15);
+assert.equal(storyPlan.length, 5, 'a 15-second video should receive a full-length five-section score');
+const briefOpening = getDefaultMusicChordPlan('酒店民宿', [
+  { start: 0.1, duration: 0.2, role: '门头开场', caption: '欢迎光临' }
+], 12);
+assert.equal(briefOpening[0].section, '开场',
+  'short story beats must still influence the overlapping music section even when they do not cover its midpoint');
+assert.equal(storyPlan[0].section, '开场');
+assert.equal(storyPlan[1].section, '铺垫');
+assert.equal(storyPlan[2].section, '细节');
+assert.equal(storyPlan[3].section, '收束');
+assert.equal(storyPlan.at(-1).end, 15);
+assert.ok(storyPlan[0].energy > storyPlan[1].energy, 'the hook should have more musical energy than the setup');
+assert.ok(storyPlan[1].energy < storyPlan[2].energy, 'the reveal/detail should lift energy after the setup');
+assert.ok(storyPlan[3].energy < storyPlan[2].energy, 'the call to action should settle the score');
+assert.ok(storyPlan.every((chord, index) => chord.end > chord.start &&
+  (index === 0 ? chord.start === 0 : chord.start === storyPlan[index - 1].end)),
+  'story score sections must remain continuous without gaps');
+
 assert.equal(plan[0].start, 0);
 assert.equal(plan.at(-1).end, DEFAULT_MUSIC_LOOP_SECONDS);
 assert.ok(plan.every((chord, index) =>

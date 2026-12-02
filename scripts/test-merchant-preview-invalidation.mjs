@@ -81,7 +81,7 @@ assert.match(source, /const generationVersion = productionGeneration/);
 assert.match(source, /const assertGenerationCurrent = \(\) =>/);
 assert.match(source, /制作过程中商家资料或素材发生变化/);
 assert.match(source, /await mediaManager\.importFile\(file, \{ startTime: cursor \}\);\s*assertGenerationCurrent\(\)/);
-assert.match(source, /await createDefaultMusicFile\(\{ industry: profile\.industry \}\);\s*assertGenerationCurrent\(\)/);
+assert.match(source, /await createDefaultMusicFile\(\{[\s\S]*?industry: profile\.industry,[\s\S]*?durationSeconds:[\s\S]*?storyBeats:[\s\S]*?\}\);\s*assertGenerationCurrent\(\)/);
 assert.match(source, /await mediaManager\.importFile\(musicFile, \{ startTime: 0, trackIndex: 4 \}\);\s*assertGenerationCurrent\(\)/);
 assert.match(source, /await mediaManager\.importFile\(voiceFile, \{ startTime: 0, trackIndex: 5 \}\);\s*assertGenerationCurrent\(\)/);
 

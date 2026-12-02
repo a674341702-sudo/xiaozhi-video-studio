@@ -26,19 +26,61 @@ export function resolveMerchantMusicStyle(industry = '') {
   return 'default';
 }
 
-export function getDefaultMusicChordPlan(industry = '') {
+const BASE_CHORDS = [
+  [130.81, 164.81, 196.00, 246.94],
+  [110.00, 130.81, 164.81, 196.00],
+  [87.31, 110.00, 130.81, 164.81],
+  [98.00, 123.47, 146.83, 220.00]
+];
+
+function resolveStoryEnergy(beat = {}) {
+  const text = [beat.beat, beat.type, beat.role, beat.scene, beat.caption, beat.name]
+    .filter(Boolean).join(' ').toLowerCase();
+  if (/cta|结尾|预约|预订|到店|购买|咨询|行动引导/.test(text)) return { energy: 0.78, section: '收束' };
+  if (/hook|开场|门头|亮相|吸引|引入/.test(text)) return { energy: 1.12, section: '开场' };
+  if (/reveal|产品|菜品|招牌|客房|主打|展示/.test(text)) return { energy: 1.18, section: '亮点' };
+  if (/detail|细节|品质|服务|proof|证明|评价/.test(text)) return { energy: 1.04, section: '细节' };
+  if (/setup|环境|空间|介绍|铺垫/.test(text)) return { energy: 0.9, section: '铺垫' };
+  return { energy: 1, section: '叙事' };
+}
+
+/**
+ * Build a full-length local score whose dynamics follow the director's shot
+ * sequence. No samples or network assets are used; the same harmonic palette
+ * evolves with the actual timeline instead of restarting every 12 seconds.
+ */
+export function getDefaultMusicChordPlan(industry = '', storyBeats = [], durationSeconds = DEFAULT_MUSIC_LOOP_SECONDS) {
   const style = MUSIC_STYLES[resolveMerchantMusicStyle(industry)];
-  const base = [
-    { start: 0, end: 3, notes: [130.81, 164.81, 196.00, 246.94] },
-    { start: 3, end: 6, notes: [110.00, 130.81, 164.81, 196.00] },
-    { start: 6, end: 9, notes: [87.31, 110.00, 130.81, 164.81] },
-    { start: 9, end: 12, notes: [98.00, 123.47, 146.83, 220.00] }
-  ];
-  const ratio = 2 ** (style.semitones / 12);
-  return base.map(chord => ({
-    ...chord,
-    notes: chord.notes.map(note => Number((note * ratio).toFixed(2)))
+  const duration = Number.isFinite(Number(durationSeconds))
+    ? Math.max(5, Math.min(60, Number(durationSeconds)))
+    : DEFAULT_MUSIC_LOOP_SECONDS;
+  const count = Math.max(2, Math.ceil(duration / 3));
+  const segmentDuration = duration / count;
+  const beats = Array.from(storyBeats || []).map(beat => ({
+    ...beat,
+    start: Number(beat?.start),
+    end: Number(beat?.start) + Math.max(0, Number(beat?.duration) || 0)
   }));
+  const ratio = 2 ** (style.semitones / 12);
+  return Array.from({ length: count }, (_, index) => {
+    const start = index * segmentDuration;
+    const end = index === count - 1 ? duration : (index + 1) * segmentDuration;
+    const beat = beats.reduce((best, item) => {
+      if (!Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start) return best;
+      const overlap = Math.max(0, Math.min(end, item.end) - Math.max(start, item.start));
+      return overlap > (best?.overlap || 0) ? { item, overlap } : best;
+    }, null)?.item;
+    const resolved = resolveStoryEnergy(beat || {});
+    // Slightly soften the final chord so the end card feels intentional.
+    const ending = index === count - 1 ? 0.9 : 1;
+    return {
+      start,
+      end,
+      notes: BASE_CHORDS[index % BASE_CHORDS.length].map(note => Number((note * ratio).toFixed(2))),
+      energy: resolved.energy * ending,
+      section: resolved.section
+    };
+  });
 }
 
 export function encodeAudioBufferAsWav(buffer) {
@@ -138,8 +180,9 @@ function scheduleBass(context, destination, chord) {
   oscillator.type = 'sine';
   oscillator.frequency.value = chord.notes[0] / 2;
   envelope.gain.setValueAtTime(0.0001, chord.start);
-  envelope.gain.linearRampToValueAtTime(0.055, chord.start + 0.12);
-  envelope.gain.setValueAtTime(0.055, chord.end - 0.2);
+  const bassLevel = 0.055 * (Number.isFinite(chord.energy) ? chord.energy : 1);
+  envelope.gain.linearRampToValueAtTime(bassLevel, chord.start + 0.12);
+  envelope.gain.setValueAtTime(bassLevel, chord.end - 0.2);
   envelope.gain.linearRampToValueAtTime(0.0001, chord.end);
   oscillator.connect(envelope);
   envelope.connect(destination);
@@ -147,11 +190,12 @@ function scheduleBass(context, destination, chord) {
   oscillator.stop(chord.end + 0.01);
 }
 
-export async function createDefaultMusicFile({ industry = '' } = {}) {
+export async function createDefaultMusicFile({ industry = '', storyBeats = [], durationSeconds = DEFAULT_MUSIC_LOOP_SECONDS } = {}) {
   const OfflineContext = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!OfflineContext || typeof globalThis.File !== 'function') return null;
   const sampleRate = DEFAULT_MUSIC_SAMPLE_RATE;
-  const frameCount = sampleRate * DEFAULT_MUSIC_LOOP_SECONDS;
+  const duration = Math.max(5, Math.min(60, Number(durationSeconds) || DEFAULT_MUSIC_LOOP_SECONDS));
+  const frameCount = Math.ceil(sampleRate * duration);
   const context = new OfflineContext(2, frameCount, sampleRate);
   const master = context.createGain();
   master.gain.value = 0.78;
@@ -159,8 +203,8 @@ export async function createDefaultMusicFile({ industry = '' } = {}) {
 
   const styleKey = resolveMerchantMusicStyle(industry);
   const style = MUSIC_STYLES[styleKey];
-  getDefaultMusicChordPlan(industry).forEach(chord => {
-    schedulePad(context, master, chord, style.padLevel);
+  getDefaultMusicChordPlan(industry, storyBeats, duration).forEach(chord => {
+    schedulePad(context, master, chord, style.padLevel * (Number.isFinite(chord.energy) ? chord.energy : 1));
     scheduleBass(context, master, chord);
   });
 

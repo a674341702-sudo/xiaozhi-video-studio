@@ -50,7 +50,7 @@ assert.match(exportWorker, /配音音轨已加入时间线，但解码后接近�
 assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| pendingVoiceFile/);
 assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
-assert.match(workflow, /createDefaultMusicFile\(\{ industry: profile\.industry \}\)/);
+assert.match(workflow, /createDefaultMusicFile\(\{[\s\S]*?industry: profile\.industry,[\s\S]*?durationSeconds:[\s\S]*?storyBeats:/);
 assert.match(workflow, /if \(!voiceFile && !shotVoiceFiles\.size\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
 assert.match(workflow, /hasDirectorShotNarration/);
 assert.match(workflow, /shotVoiceFiles\.get\(assignedShotIndex\)/);
