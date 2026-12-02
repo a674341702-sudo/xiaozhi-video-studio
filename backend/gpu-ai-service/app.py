@@ -1,0 +1,336 @@
+import base64
+import json
+import os
+import threading
+from datetime import date
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+APP_VERSION = "0.1.0"
+MAX_MEDIA_FILES = 12
+MAX_IMAGE_BYTES = 40 * 1024 * 1024
+MAX_TOTAL_BYTES = 120 * 1024 * 1024
+MAX_REFERENCE_FRAMES = 5
+MAX_REFERENCE_FRAME_BYTES = 1024 * 1024
+
+app = FastAPI(title="SN Free-first AI Service", version=APP_VERSION)
+origins = [item.strip() for item in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if item.strip()]
+if origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["content-type"],
+    )
+
+_quota_lock = threading.Lock()
+_quota_date = date.today()
+_quota_calls = 0
+
+
+def model_settings():
+    base_url = os.getenv("MODEL_BASE_URL", "").strip().rstrip("/")
+    if not base_url:
+        return None
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=503, detail="MODEL_BASE_URL 配置无效")
+    local_hosts = {"localhost", "127.0.0.1", "::1"}
+    remote_allowed = os.getenv("ALLOW_REMOTE_MODEL_ENDPOINT", "false").lower() == "true"
+    if parsed.hostname not in local_hosts and not remote_allowed:
+        raise HTTPException(status_code=503, detail="默认仅允许本机模型端点；远程端点必须显式设置 ALLOW_REMOTE_MODEL_ENDPOINT=true")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise HTTPException(status_code=503, detail="模型服务地址不能包含账号、密码、查询参数或片段")
+    return {
+        "base_url": base_url,
+        "model": os.getenv("MODEL_NAME", "Qwen2.5-VL-3B-Instruct"),
+        "api_key": os.getenv("MODEL_API_KEY", "").strip(),
+    }
+
+
+def consume_model_call():
+    global _quota_date, _quota_calls
+    limit = max(1, int(os.getenv("MAX_DAILY_MODEL_CALLS", "80")))
+    today = date.today()
+    with _quota_lock:
+        if _quota_date != today:
+            _quota_date = today
+            _quota_calls = 0
+        if _quota_calls >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail={"code": "quota_exceeded", "message": "今日免费模型调用上限已用完，请明天再试或调整免费额度限制"},
+            )
+        _quota_calls += 1
+
+
+async def call_model(messages, max_tokens=1400):
+    settings = model_settings()
+    if not settings:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "model_not_configured", "message": "本机 GPU 模型尚未配置"},
+        )
+    consume_model_call()
+    headers = {"Accept": "application/json"}
+    if settings["api_key"]:
+        headers["Authorization"] = "Bearer " + settings["api_key"]
+    payload = {
+        "model": settings["model"],
+        "messages": messages,
+        "temperature": 0.35,
+        "max_tokens": max_tokens,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=8.0)) as client:
+            response = await client.post(settings["base_url"] + "/chat/completions", headers=headers, json=payload)
+            response.raise_for_status()
+            result = response.json()
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="本机模型推理超时，请减少素材或稍后重试") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail="本机模型服务返回 HTTP " + str(exc.response.status_code)) from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="无法连接本机模型服务") from exc
+    try:
+        content = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=502, detail="模型响应结构不正确") from exc
+    if isinstance(content, list):
+        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    if not isinstance(content, str) or not content.strip():
+        raise HTTPException(status_code=502, detail="模型没有返回有效内容")
+    return content.strip()
+
+
+def parse_model_json(content):
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1]
+        if text.endswith("```"):
+            text = text[:-3]
+        text = text.strip()
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="模型没有按 JSON 格式返回结果") from exc
+    if not isinstance(value, dict):
+        raise HTTPException(status_code=502, detail="模型 JSON 结果必须是对象")
+    return value
+
+
+def image_data_url(content, content_type):
+    mime = content_type if content_type.startswith("image/") else "image/jpeg"
+    return "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
+
+
+class ProductionRequest(BaseModel):
+    brief: dict = Field(default_factory=dict)
+    assets: list[dict] = Field(min_length=1, max_length=MAX_MEDIA_FILES)
+    visual_analysis: list[dict] = Field(default_factory=list)
+    target_seconds: int = Field(default=30, ge=10, le=60)
+
+
+@app.get("/health")
+async def health():
+    configured = model_settings() is not None
+    return {
+        "success": True,
+        "service": "sn-free-first-ai-service",
+        "status": "ready" if configured else "model_not_configured",
+        "model_configured": configured,
+        "billing_mode": "local_model_only",
+    }
+
+
+@app.get("/v1/capabilities")
+async def capabilities():
+    configured = model_settings() is not None
+    return {
+        "success": True,
+        "director": configured,
+        "media_analysis": configured,
+        "video_analysis": configured,
+        "music_generation": False,
+        "billing_mode": "local_model_only",
+        "remote_fallback": False,
+    }
+
+
+@app.post("/v1/production/plan")
+async def production_plan(request: ProductionRequest):
+    brief = request.brief
+    assets = request.assets
+    prompt = (
+        "你是中国本地商家的短视频导演。只使用用户提供的商家事实和素材分析，不得虚构价格、地址、服务或设施。"
+        "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。"
+        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip。"
+        "镜头顺序要形成真实宣传故事：门头/外观开场、空间/环境、产品/服务细节、信任与到店引导；"
+        "只能根据 visual_analysis 决定场景角色，不确定时使用中性角色，不得编造照片里没有的内容。"
+        "narration 用自然口语中文，长度适合目标时长；caption 短而清楚。"
+    )
+    user_data = {
+        "brief": brief,
+        "assets": assets,
+        "visual_analysis": request.visual_analysis,
+        "target_seconds": request.target_seconds,
+        "required_asset_count": len(assets),
+    }
+    raw = await call_model([
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": json.dumps(user_data, ensure_ascii=False)},
+    ], max_tokens=2200)
+    result = parse_model_json(raw)
+    content = result.get("content")
+    storyboard = result.get("storyboard")
+    if not isinstance(content, dict) or not isinstance(content.get("narration"), str) or not isinstance(content.get("captions"), list):
+        raise HTTPException(status_code=502, detail="导演模型没有返回完整旁白和字幕")
+    if not isinstance(storyboard, list) or len(storyboard) != len(assets):
+        raise HTTPException(status_code=502, detail="导演分镜数量与上传素材不一致")
+    normalized = []
+    seen = set()
+    for shot in storyboard:
+        if not isinstance(shot, dict):
+            raise HTTPException(status_code=502, detail="导演分镜格式不正确")
+        index = shot.get("asset_index")
+        if not isinstance(index, int) or index < 0 or index >= len(assets) or index in seen:
+            raise HTTPException(status_code=502, detail="导演分镜素材编号重复或越界")
+        seen.add(index)
+        normalized.append({
+            "asset_index": index,
+            "role": str(shot.get("role", "门店展示"))[:80],
+            "caption": str(shot.get("caption", ""))[:120],
+            "tip": str(shot.get("tip", ""))[:180],
+        })
+    if len(seen) != len(assets):
+        raise HTTPException(status_code=502, detail="导演分镜没有覆盖全部素材")
+    captions = [str(item)[:80] for item in content["captions"][:len(assets)] if isinstance(item, str)]
+    return {
+        "success": True,
+        "content": {"narration": content["narration"][:1200], "captions": captions},
+        "storyboard": normalized,
+    }
+
+
+@app.post("/v1/media/analyze")
+async def analyze_media(files: list[UploadFile] = File(...)):
+    if not files or len(files) > MAX_MEDIA_FILES:
+        raise HTTPException(status_code=400, detail="一次最多分析12个素材")
+    total = 0
+    output = []
+    for index, upload in enumerate(files):
+        data = await upload.read(MAX_IMAGE_BYTES + 1)
+        if not data or len(data) > MAX_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="单个素材为空或超过40MB")
+        total += len(data)
+        if total > MAX_TOTAL_BYTES:
+            raise HTTPException(status_code=413, detail="本次素材总大小超过120MB")
+        content_type = upload.content_type or ""
+        if not content_type.startswith("image/"):
+            output.append({
+                "asset_index": index,
+                "media_type": "video",
+                "scene": "视频素材",
+                "role": "视频素材待分析",
+                "subject": "",
+                "description": "视频文件已保留；请使用参考视频关键帧分析能力识别镜头结构",
+                "ocr_text": "",
+                "motion_hint": "",
+                "confidence": None,
+            })
+            continue
+        user_content = [
+            {"type": "text", "text": "观察这张商家素材照片。只描述可见事实。输出 JSON：scene, role, subject, description, ocr_text, motion_hint, confidence(0到1)。若不确定，降低 confidence，不要猜测。"},
+            {"type": "image_url", "image_url": {"url": image_data_url(data, content_type)}},
+        ]
+        raw = await call_model([
+            {"role": "system", "content": "你是谨慎的商业图片理解助手。只报告图像中可见的内容，不臆测商家不存在的设施、价格或服务。"},
+            {"role": "user", "content": user_content},
+        ], max_tokens=500)
+        item = parse_model_json(raw)
+        confidence = item.get("confidence")
+        try:
+            confidence = max(0.0, min(1.0, float(confidence)))
+        except (TypeError, ValueError):
+            confidence = None
+        output.append({
+            "asset_index": index,
+            "media_type": "image",
+            "scene": str(item.get("scene", ""))[:80],
+            "role": str(item.get("role", ""))[:80],
+            "subject": str(item.get("subject", ""))[:120],
+            "description": str(item.get("description", ""))[:300],
+            "ocr_text": str(item.get("ocr_text", ""))[:500],
+            "motion_hint": str(item.get("motion_hint", ""))[:80],
+            "confidence": confidence,
+        })
+    return {"success": True, "assets": output}
+
+
+@app.post("/v1/video/analyze")
+async def analyze_video(
+    keyframes: list[UploadFile] = File(...),
+    timestamps_seconds: str = Form(...),
+    duration_seconds: float = Form(0),
+):
+    if not keyframes or len(keyframes) > MAX_REFERENCE_FRAMES:
+        raise HTTPException(status_code=400, detail="参考视频最多分析5张关键帧")
+    try:
+        timestamps = json.loads(timestamps_seconds)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="关键帧时间戳不是有效 JSON") from exc
+    if not isinstance(timestamps, list) or len(timestamps) != len(keyframes):
+        raise HTTPException(status_code=400, detail="关键帧数量与时间戳数量不一致")
+    duration = min(600.0, max(0.0, float(duration_seconds or 0)))
+    content = [{"type": "text", "text": (
+        "分析以下参考视频关键帧，只提取抽象的镜头节奏、场景、景别、运镜和字幕节奏。"
+        "不要复述或复制原视频具体文案，不要建议复用原画面。请严格输出 JSON：segments 数组，"
+        "每项包含 start_seconds,end_seconds,scene,shot_size,camera_motion,caption_rhythm,notes。"
+        "时间段应根据给定关键帧时间估计，必须在视频时长内。"
+    )}]
+    for index, upload in enumerate(keyframes):
+        data = await upload.read(MAX_REFERENCE_FRAME_BYTES + 1)
+        if not data or len(data) > MAX_REFERENCE_FRAME_BYTES:
+            raise HTTPException(status_code=413, detail="单张关键帧为空或超过1MB")
+        timestamp = float(timestamps[index])
+        if timestamp < 0 or timestamp > duration + 1:
+            raise HTTPException(status_code=400, detail="关键帧时间戳超出视频时长")
+        content.append({"type": "text", "text": "关键帧时间：" + str(round(timestamp, 2)) + "秒"})
+        content.append({"type": "image_url", "image_url": {"url": image_data_url(data, upload.content_type or "image/jpeg")}})
+    raw = await call_model([
+        {"role": "system", "content": "你是视频分镜分析助手，只提取可迁移的抽象拍摄方法，尊重版权，不复制原视频内容。"},
+        {"role": "user", "content": content},
+    ], max_tokens=1200)
+    result = parse_model_json(raw)
+    segments = result.get("segments")
+    if not isinstance(segments, list) or not segments:
+        raise HTTPException(status_code=502, detail="视频模型没有返回有效分镜段落")
+    clean_segments = []
+    for item in segments[:20]:
+        start = float(item.get("start_seconds", -1))
+        end = float(item.get("end_seconds", -1))
+        if start < 0 or end <= start or start > duration or end > duration + 1:
+            raise HTTPException(status_code=502, detail="视频模型返回了无效时间段")
+        clean_segments.append({
+            "start_seconds": start,
+            "end_seconds": min(duration, end),
+            "scene": str(item.get("scene", ""))[:120],
+            "shot_size": str(item.get("shot_size", ""))[:60],
+            "camera_motion": str(item.get("camera_motion", ""))[:80],
+            "caption_rhythm": str(item.get("caption_rhythm", ""))[:100],
+            "notes": str(item.get("notes", ""))[:200],
+        })
+    return {"success": True, "segments": clean_segments}
+
+
+@app.post("/v1/music/generate")
+async def generate_music_not_configured():
+    raise HTTPException(
+        status_code=501,
+        detail={"code": "music_provider_not_configured", "message": "远程原创配乐模型尚未配置；请使用本机原创配乐，不会切换收费服务"},
+    )
