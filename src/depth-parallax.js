@@ -66,7 +66,8 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
  */
 export function getDepthParallaxOffsets(progress, maxShift, direction = 'horizontal') {
   const t = clamp(Number.isFinite(Number(progress)) ? Number(progress) : 0, 0, 1);
-  const shift = Math.max(0, Number(maxShift) || 0) * (t * 2 - 1);
+  const rawShift = Math.max(0, Number(maxShift) || 0) * (t * 2 - 1);
+  const shift = Object.is(rawShift, -0) ? 0 : rawShift;
   const axis = direction === 'vertical' ? 'y' : 'x';
   const make = factor => ({ x: axis === 'x' ? -shift * factor : 0, y: axis === 'y' ? -shift * factor : 0 });
   return {
