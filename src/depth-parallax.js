@@ -145,16 +145,26 @@ function smoothstep(edge0, edge1, value) {
  * Conservative camera profiles for hotel room imagery. These are 2.5D
  * movements only: they add depth parallax, not unseen 360-degree geometry.
  */
-export function getHotelDepthParallaxProfile(role, imageIndex = 0) {
+export function getHotelDepthParallaxProfile(role, imageIndex = 0, motion = '') {
   const text = String(role || '');
   const index = Math.max(0, Number(imageIndex) || 0);
+  const motionDirections = {
+    pan_left_to_right: 'horizontal',
+    pan_right_to_left: 'horizontal-reverse',
+    tilt_up: 'vertical',
+    tilt_down: 'vertical-reverse'
+  };
+  const directed = motionDirections[String(motion || '')];
   if (/房间|客房/.test(text)) {
+    if (directed) return { direction: directed, maxShiftRatio: 0.008 };
     return { direction: index % 2 ? 'diagonal-reverse' : 'diagonal', maxShiftRatio: 0.008 };
   }
   if (/设施细节/.test(text)) {
+    if (directed) return { direction: directed, maxShiftRatio: 0.005 };
     return { direction: index % 2 ? 'horizontal-reverse' : 'horizontal', maxShiftRatio: 0.005 };
   }
   if (/公共空间|大厅|环境|空间/.test(text)) {
+    if (directed) return { direction: directed, maxShiftRatio: 0.007 };
     return { direction: index % 2 ? 'horizontal-reverse' : 'horizontal', maxShiftRatio: 0.007 };
   }
   return { direction: 'horizontal', maxShiftRatio: 0.006 };

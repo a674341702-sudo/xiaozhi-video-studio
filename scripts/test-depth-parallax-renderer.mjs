@@ -3,6 +3,7 @@ import {
   clearDepthParallaxLayers,
   createDepthLayerCanvases,
   getDepthLayerBands,
+  getHotelDepthParallaxProfile,
   renderDepthParallaxLayers,
   setDepthParallaxLayers
 } from '../src/depth-parallax.js';

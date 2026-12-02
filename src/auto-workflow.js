@@ -1149,7 +1149,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
                 clip.element, depth.data, depth.width, depth.height,
                 { maxDimension: 768, nearIsHigh: depth.nearIsHigh }
               );
-              const cameraProfile = getHotelDepthParallaxProfile(assignedShot?.role || '', i);
+              const cameraProfile = getHotelDepthParallaxProfile(assignedShot?.role || '', i, assignedShot?.motion || '');
               if (!setDepthParallaxLayers(clip, layers, cameraProfile)) {
                 throw new Error('客房景深图层注册失败');
               }
