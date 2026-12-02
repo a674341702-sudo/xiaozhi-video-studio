@@ -64,17 +64,23 @@ export function createDepthEstimator({
     }
 
     const channels = Math.max(1, Math.floor(values.length / (width * height)));
-    const data = new Float32Array(width * height);
-    if (channels === 1) {
-      for (let i = 0; i < data.length; i++) data[i] = Number(values[i]);
-    } else {
+    // Transformers.js returns the processed depth as a single-channel RawImage.
+    // Keep its Uint8Array instead of expanding millions of pixels to Float32;
+    // this matters on phones when the source photo is high resolution.
+    let data = values;
+    if (channels > 1) {
+      data = new Float32Array(width * height);
       for (let i = 0; i < data.length; i++) {
         let total = 0;
         for (let channel = 0; channel < channels; channel++) total += Number(values[i * channels + channel]);
         data[i] = total / channels;
       }
     }
-    if (!data.some(Number.isFinite)) throw new Error('深度模型输出没有有效像素');
+    let finiteCount = 0;
+    for (let i = 0; i < data.length; i++) {
+      if (Number.isFinite(Number(data[i]))) finiteCount++;
+    }
+    if (finiteCount < data.length * 0.99) throw new Error('深度模型输出没有足够的有效像素');
     return { data, width, height, nearIsHigh: true };
   }
 
