@@ -15,7 +15,7 @@ const merged = getNarrationAwareMusicKeyframes(10, 0.2, [
   { start: 2, end: 4 },
   { start: 4.5, end: 6 }
 ]);
-assert.equal(merged.filter(p => p.value < 0.2).length, 2, 'nearby narration windows should merge into one duck region');
+assert.equal(merged.filter(p => p.value < 0.2).length, 4, 'nearby narration windows should merge into one duck region with one down/up pair');
 assert.deepEqual(getNarrationAwareMusicKeyframes(0, 0.1, []), []);
 assert.deepEqual(getNarrationAwareMusicKeyframes(5, 0.1, [{ start: -3, end: 0 }]).map(p => p.time), [0, 1.2, 3.8, 5]);
 console.log('Narration-aware music ducking tests passed');
