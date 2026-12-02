@@ -15,6 +15,7 @@ let runtimeLoads = 0;
 let pipelineLoads = 0;
 let inferenceCalls = 0;
 let pipelineOptions;
+const depthPixels = new Uint8Array([1, 2, 3, 4]);
 const runtime = {
   env: { backends: { onnx: { wasm: {} } } },
   pipeline: async (task, modelId, options) => {
@@ -23,7 +24,7 @@ const runtime = {
     return async image => {
       inferenceCalls++;
       assert.equal(image.tag, 'hotel-photo');
-      return { depth: { width: 2, height: 2, data: new Uint8Array([1, 2, 3, 4]) } };
+      return { depth: { width: 2, height: 2, channels: 1, data: depthPixels } };
     };
   }
 };
@@ -38,6 +39,7 @@ assert.equal(pipelineLoads, 1);
 assert.equal(inferenceCalls, 2);
 assert.equal(first.width, 2);
 assert.equal(first.height, 2);
+assert.equal(first.data, depthPixels, 'single-channel depth buffer should be reused without a Float32 copy');
 assert.deepEqual(Array.from(first.data), [1, 2, 3, 4]);
 assert.equal(first.nearIsHigh, true);
 assert.equal(pipelineOptions.task, 'depth-estimation');
