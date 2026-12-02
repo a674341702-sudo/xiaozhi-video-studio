@@ -80,9 +80,9 @@ assert.deepEqual(fallbackStory.map(shot => shot.story_beat), [
   'hook', 'reveal', 'setup', 'detail', 'proof', 'cta'
 ]);
 assert.deepEqual(fallbackStory.map(shot => shot.motion), [
-  'cinematic_push_in', 'reveal_left_to_right', 'cinematic_pull_out',
-  'tilt_reveal_up', 'cinematic_push_in', 'cinematic_pull_out'
-]);
+  'reveal_left_to_right', 'reveal_left_to_right', 'cinematic_push_in',
+  'reveal_left_to_right', 'cinematic_push_in', 'reveal_left_to_right'
+], 'hotel exterior and room-wide shots should reveal the space, while facility/traffic details push in');
 assert.equal(new Set(fallbackStory.map(shot => shot.motion)).size, 4,
   'fallback storyboard should vary camera movement across consecutive shots');
 assert.deepEqual(fallbackStory.map(shot => shot.transition_out), [
