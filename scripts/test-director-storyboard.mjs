@@ -142,3 +142,38 @@ assert.ok(hotelGrammar.every(shot => [
 
 const variedDetails = getMerchantShotPlan('餐饮探店', 6);
 assert.notEqual(variedDetails[3].motion, variedDetails[4].motion, 'adjacent detail shots must not repeat the same fallback camera move');
+
+const visionOnly = applyDirectorStoryboard({
+  storyboard: null,
+  fallbackShotPlan,
+  fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '酒店入口', role: '酒店门头识别', subject: '酒店招牌', description: '入口与招牌清晰可见', ocr_text: '云栖酒店', motion_hint: '从左向右揭示招牌', focus_x: 0.78, focus_y: 0.42, confidence: 0.94 },
+    { asset_index: 1, scene: '客房', role: '客房床铺', subject: '双人床', description: '床铺位于画面中央', motion_hint: '缓慢推进', focus_x: 0.52, focus_y: 0.56, confidence: 0.88 }
+  ],
+  assetCount: 3
+});
+assert.equal(visionOnly.applied, false, 'vision-only mode must remain clearly distinct from a remote director plan');
+assert.equal(visionOnly.shotPlan[0].role, '酒店门头识别', 'visual analysis should enrich local roles even without a director endpoint');
+assert.equal(visionOnly.shotPlan[0].visual_subject, '酒店招牌');
+assert.equal(visionOnly.shotPlan[0].visual_ocr_text, '云栖酒店');
+assert.deepEqual(visionOnly.shotPlan[0].focus, { x: 0.78, y: 0.42 });
+assert.equal(visionOnly.shotPlan[0].motion, 'reveal_left_to_right');
+assert.equal(visionOnly.shotPlan[1].motion, 'cinematic_push_in');
+
+const visionWithDirector = applyDirectorStoryboard({
+  storyboard: [{ asset_index: 1, role: '导演指定客房全景', motion: 'cinematic_pull_out', focus_x: 0.3, focus_y: 0.3 }, { asset_index: 0 } , { asset_index: 2 }],
+  fallbackShotPlan,
+  fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, role: '视觉识别门头', subject: '门头招牌', focus_x: 0.9, focus_y: 0.5, motion_hint: '从左向右' },
+    { asset_index: 1, role: '视觉识别床铺', subject: '床铺', focus_x: 0.8, focus_y: 0.8, motion_hint: '缓慢推进' }
+  ],
+  assetCount: 3
+});
+assert.equal(visionWithDirector.shotPlan[0].role, '导演指定客房全景', 'explicit director role must override visual role');
+assert.equal(visionWithDirector.shotPlan[0].motion, 'cinematic_pull_out', 'explicit director motion must override visual motion hint');
+assert.deepEqual(visionWithDirector.shotPlan[0].focus, { x: 0.3, y: 0.3 }, 'explicit director focus must override visual focus');
+assert.equal(visionWithDirector.shotPlan[0].visual_subject, '床铺', 'visual subject should still be retained for debugging and downstream direction');
+assert.equal(visionWithDirector.shotPlan[1].role, '视觉识别门头', 'vision result should map by asset index after director reordering');
+console.log('Vision-to-shot director integration tests passed.');

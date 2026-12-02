@@ -11,11 +11,9 @@ export function applyDirectorStoryboard({
 } = {}) {
   const shotPlan = Array.from(fallbackShotPlan, shot => ({ ...shot }));
   const assignments = Array.from(fallbackAssignments, item => ({ ...item }));
-  if (!Array.isArray(storyboard) || !storyboard.length || !shotPlan.length) {
-    return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
-  }
+  if (!shotPlan.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
 
-  const normalized = storyboard.slice(0, shotPlan.length).map((shot, shotIndex) => {
+  const normalized = (Array.isArray(storyboard) ? storyboard : []).slice(0, shotPlan.length).map((shot, shotIndex) => {
     const assetIndex = Number(shot?.asset_index ?? shot?.assetIndex);
     return {
       shotIndex,
@@ -47,7 +45,8 @@ export function applyDirectorStoryboard({
     if (item.durationSeconds) shotPlan[item.shotIndex].duration_seconds = item.durationSeconds;
   }
 
-  const count = Math.max(0, Math.floor(Number(assetCount) || 0));
+  if (!normalized.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
+    const count = Math.max(0, Math.floor(Number(assetCount) || 0));
   const indices = normalized.map(item => item.assetIndex);
   const completeUniqueMapping = count > 0 &&
     normalized.length === count &&
