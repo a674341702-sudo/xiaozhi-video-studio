@@ -1282,7 +1282,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           voice.loop = false;
           voice.volume = audioMix.voice;
           voice.duration = sourceDuration;
-          narrationWindows.push({ start: cursor, end: cursor + sourceDuration });
+          narrationWindows.push({ start: cursor, end: cursor + sourceDuration, shotIndex: shots.length - 1 });
           voice.trimEnd = voice.duration;
           voice.keyframes = { volume: getNarrationEdgeFadeKeyframes(voice.duration, audioMix.voice) };
           console.info('[小智镜头配音] 已按镜头对齐', {

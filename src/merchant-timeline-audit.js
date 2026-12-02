@@ -55,12 +55,27 @@ export function auditMerchantTimeline({
       errors.push('第 ' + (index + 1) + ' 段字幕没有与对应镜头对齐');
     }
   }
-  for (let index = 0; index < narrationWindows.length; index++) {
-    const window = narrationWindows[index];
+  const orderedNarration = [...narrationWindows].sort((a, b) => (a?.start ?? 0) - (b?.start ?? 0));
+  for (let index = 0; index < orderedNarration.length; index++) {
+    const window = orderedNarration[index];
     if (!Number.isFinite(window?.start) || !Number.isFinite(window?.end) ||
         window.end <= window.start || window.start < -tolerance ||
         window.end > storyDuration + tolerance) {
       errors.push('第 ' + (index + 1) + ' 段旁白超出成片时间范围');
+      continue;
+    }
+    if (index > 0 && window.start < orderedNarration[index - 1].end - tolerance) {
+      errors.push('第 ' + (index + 1) + ' 段旁白与上一段发生时间重叠');
+    }
+    // Per-shot TTS carries shotIndex; verify it starts on its assigned shot
+    // and finishes before that shot changes. A single full-story narration
+    // intentionally has no shotIndex and remains supported.
+    if (Number.isInteger(window.shotIndex)) {
+      const shot = shots[window.shotIndex];
+      if (!shot || Math.abs(window.start - shot.start) > tolerance ||
+          window.end > shot.start + shot.duration + tolerance) {
+        errors.push('第 ' + (window.shotIndex + 1) + ' 段旁白没有完整落在对应镜头内');
+      }
     }
   }
   if (musicDuration !== null &&
