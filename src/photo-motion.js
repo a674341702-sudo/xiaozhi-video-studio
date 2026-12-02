@@ -4,7 +4,7 @@
  * This is a deterministic 2D camera-motion fallback, not AI depth reconstruction.
  * A later depth-map renderer can consume the same shot role and timeline interval.
  */
-export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '', motion = '', focus = null) {
+export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '', motion = '', focus = null, shotSize = 'medium') {
   const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const shotIndex = Math.abs(Math.trunc(finite(index))) % 4;
   const frameWidth = Math.max(0, finite(width));
@@ -15,6 +15,11 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   const cleanZero = value => Object.is(value, -0) ? 0 : value;
   const pair = (from, to) => [
     { time: start, value: cleanZero(from), easing: 'easeInOut' },
+    { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
+  ];
+  const cinematic = (from, middle, to) => [
+    { time: start, value: cleanZero(from), easing: 'easeInOut' },
+    { time: start + length * 0.58, value: cleanZero(middle), easing: 'easeInOut' },
     { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
   ];
   const applyFocus = keyframes => {
@@ -36,6 +41,22 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
     tilt_up: { scale: [1.075, 1.075], x: [0, 0], y: [0.02, -0.02] },
     tilt_down: { scale: [1.075, 1.075], x: [0, 0], y: [-0.02, 0.02] }
   };
+  const cinematicProfiles = {
+    cinematic_push_in: { scale: [1.025, 1.095, 1.16], x: [0, 0, 0], y: [0, 0, 0] },
+    cinematic_pull_out: { scale: [1.16, 1.095, 1.025], x: [0, 0, 0], y: [0, 0, 0] },
+    reveal_left_to_right: { scale: [1.09, 1.09, 1.09], x: [-0.038, -0.006, 0.038], y: [0, 0, 0] },
+    reveal_right_to_left: { scale: [1.09, 1.09, 1.09], x: [0.038, 0.006, -0.038], y: [0, 0, 0] },
+    tilt_reveal_up: { scale: [1.085, 1.085, 1.085], x: [0, 0, 0], y: [0.032, 0, -0.032] },
+    tilt_reveal_down: { scale: [1.085, 1.085, 1.085], x: [0, 0, 0], y: [-0.032, 0, 0.032] }
+  };
+  const cinematicProfile = cinematicProfiles[requestedMotion];
+  if (cinematicProfile) {
+    return applyFocus({
+      scale: cinematic(...cinematicProfile.scale),
+      x: cinematicProfile.x.every(value => value === 0) ? pair(0, 0) : cinematic(...cinematicProfile.x.map(value => value * frameWidth)),
+      y: cinematicProfile.y.every(value => value === 0) ? pair(0, 0) : cinematic(...cinematicProfile.y.map(value => value * frameHeight))
+    });
+  }
   const profile = motionProfiles[requestedMotion];
   if (profile) {
     return applyFocus({
@@ -49,6 +70,7 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   const isSignOrStorefront = /门头|店招|招牌文字|招牌字|外观位置|门店亮相|开场吸引|氛围开场/.test(shotRole);
   const isRoomOrEnvironment = /房间|客房|空间|环境|公共区域|大厅/.test(shotRole);
   const isDetail = /细节|菜品|产品|设施|制作|操作/.test(shotRole);
+  const size = ['wide', 'medium', 'close_up', 'detail'].includes(shotSize) ? shotSize : 'medium';
 
   // Storefront: a controlled left-to-right sign scan with a modest push-in.
   // This does not split/animate individual Chinese glyphs; OCR masking is a later stage.
@@ -62,18 +84,19 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
 
   // Room/environment: slow lateral sweep plus a slight vertical parallax cue.
   // It simulates a camera move; it cannot reveal unseen parts of a single photo.
-  if (isRoomOrEnvironment) {
+  if (isRoomOrEnvironment || size === 'wide') {
     return applyFocus({
-      scale: pair(1.045, 1.095),
-      x: pair(-frameWidth * 0.022, frameWidth * 0.022),
+      scale: pair(size === 'wide' ? 1.035 : 1.045, size === 'wide' ? 1.075 : 1.095),
+      x: pair(-frameWidth * (size === 'wide' ? 0.018 : 0.022), frameWidth * (size === 'wide' ? 0.018 : 0.022)),
       y: pair(frameHeight * 0.008, -frameHeight * 0.008)
     });
   }
 
   // Product/food/feature detail: deliberate close-up rather than a generic pan.
-  if (isDetail) {
+  if (isDetail || size === 'close_up' || size === 'detail') {
+    const detailEndScale = size === 'detail' ? 1.17 : 1.14;
     return applyFocus({
-      scale: pair(1.035, 1.14),
+      scale: pair(size === 'detail' ? 1.055 : 1.035, detailEndScale),
       x: pair(frameWidth * 0.006, -frameWidth * 0.006),
       y: pair(frameHeight * 0.004, -frameHeight * 0.004)
     });

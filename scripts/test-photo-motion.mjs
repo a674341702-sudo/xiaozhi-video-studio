@@ -62,3 +62,13 @@ assert.deepEqual(centeredFocus.x.map(frame => frame.value), [0, 0]);
 const invalidFocus = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '菜品特写', 'push_in', { x: 2, y: -1 });
 assert.deepEqual(invalidFocus.x.map(frame => frame.value), [0, 0]);
 console.log('Subject-aware camera focus tests passed.');
+
+const cinematicPush = getPhotoMotionKeyframes(0, 1000, 1600, 1, 4, '产品特写', 'cinematic_push_in');
+assert.deepEqual(cinematicPush.scale.map(frame => frame.value), [1.025, 1.095, 1.16]);
+assert.deepEqual(cinematicPush.scale.map(frame => frame.time), [1, 3.32, 5]);
+const reveal = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '空间展示', 'reveal_left_to_right');
+assert.deepEqual(reveal.x.map(frame => frame.value), [-38, -6, 38]);
+const wideShot = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '门店环境', '', null, 'wide');
+const detailShot = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '产品', '', null, 'detail');
+assert.ok(wideShot.scale[1].value < detailShot.scale[1].value, 'wide shots should move more gently than detail shots');
+console.log('Cinematic multi-phase camera motion tests passed.');

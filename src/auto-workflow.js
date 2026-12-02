@@ -1128,7 +1128,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           // shots, attempt browser-local Chinese OCR and focus the sweep on text boxes.
           let cameraKeyframes = getPhotoMotionKeyframes(
             i, composition.width, composition.height, clip.startTime, visualDuration,
-            assignedShot?.role || '', assignedShot?.motion || '', assignedShot?.focus || null
+            assignedShot?.role || '', assignedShot?.motion || '', assignedShot?.focus || null, assignedShot?.shot_size || 'medium'
           );
           if (isSignageShotRole(assignedShot?.role || '')) {
             try {

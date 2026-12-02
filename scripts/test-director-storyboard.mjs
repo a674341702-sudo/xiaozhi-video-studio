@@ -14,7 +14,7 @@ const fallbackAssignments = [
 
 const directed = applyDirectorStoryboard({
   storyboard: [
-    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', narration: '推开房门，感受宽敞舒适的客房。', motion: 'pan_left_to_right', transition_out: 'crossfade', focus_x: 0.72, focus_y: 0.4, duration_seconds: 7.5 },
+    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', narration: '推开房门，感受宽敞舒适的客房。', shot_size: 'wide', story_beat: 'reveal', motion: 'reveal_left_to_right', transition_out: 'crossfade', focus_x: 0.72, focus_y: 0.4, duration_seconds: 7.5 },
     { asset_index: 0, role: '外观位置', caption: '酒店外观' },
     { asset_index: 1, role: '设施细节', caption: '精致卫浴细节' }
   ],
@@ -30,7 +30,9 @@ assert.deepEqual(directed.orderedAssignments, [
   { fileIndex: 1, shotIndex: 2 }
 ]);
 assert.equal(directed.shotPlan[0].role, '房间全景');
-assert.equal(directed.shotPlan[0].motion, 'pan_left_to_right');
+assert.equal(directed.shotPlan[0].motion, 'reveal_left_to_right');
+assert.equal(directed.shotPlan[0].shot_size, 'wide');
+assert.equal(directed.shotPlan[0].story_beat, 'reveal');
 assert.equal(directed.shotPlan[0].transition_out, 'crossfade');
 assert.deepEqual(directed.shotPlan[0].focus, { x: 0.72, y: 0.4 });
 assert.equal(directed.shotPlan[0].duration_seconds, 7.5);
