@@ -41,7 +41,7 @@ export function buildImageToVideoPrompt({ shot = {}, industry = '', shop = '' } 
   const narration = String(shot.narration || shot.caption || '').trim().slice(0, 160);
   let movement = '镜头平稳缓慢向主体推进，带有真实摄影机的轻微视差和自然运动';
   if (/客房|房间|大厅|空间|环境/.test(role)) movement = '摄影机在原有可见空间内缓慢横移并轻微推进，保持建筑结构和家具位置稳定';
-  else if (/门头|招牌|外观/.test(role)) movement = '镜头从画面一侧平稳揭示门店主体，再缓慢推进，保持招牌文字形状和可读性';
+  else if (/门头|招牌文字|店招|外观/.test(role)) movement = '镜头从画面一侧平稳揭示门店主体，再缓慢推进，保持招牌文字形状和可读性';
   else if (/菜品|产品|商品|细节/.test(role)) movement = '镜头进行克制的微距推进，主体保持完整稳定，突出材质、光泽和细节';
   else if (beat === 'hook') movement = '开场镜头快速但平滑地建立主体，随后轻微推进，形成电影预告片式视觉吸引力';
   const context = [String(industry || '').trim(), String(shop || '').trim()].filter(Boolean).join(' · ');
