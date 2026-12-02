@@ -1050,7 +1050,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       const shots = [];
       const visualClips = [];
       const subtitleClips = [];
-      let previousHotelSpatial = false;
+      let previousTransitionDuration = 0;
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
         const assignment = orderedAssignments[i];
         const file = files[assignment.fileIndex];
@@ -1082,8 +1082,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const currentIsHotelSpatial = isHotelSpatialShot(
           profile.industry, assignedShot?.role || '', clip.type
         );
-        const transitionOut = currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0;
-        const transitionIn = previousHotelSpatial && currentIsHotelSpatial ? 0.22 : 0;
+        const transitionOut = assignedShot?.transition_out === 'crossfade'
+          ? 0.28
+          : (currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0);
+        const transitionIn = previousTransitionDuration;
         const visualDuration = shotDuration + transitionOut;
         clip.duration = visualDuration;
         clip.trimEnd = (clip.trimStart || 0) + visualDuration;
@@ -1105,9 +1107,6 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
             i, composition.width, composition.height, clip.startTime, visualDuration,
             assignedShot?.role || '', assignedShot?.motion || ''
           );
-          if (transitionIn > 0) {
-            cameraKeyframes.opacity = getSpatialCrossfadeOpacity(clip.startTime, transitionIn);
-          }
           if (isSignageShotRole(assignedShot?.role || '')) {
             try {
               setStatus('正在本机识别门头文字（首次会下载 OCR 模型，可能需要一些时间）……');
@@ -1161,6 +1160,13 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           }
           clip.keyframes = cameraKeyframes;
         }
+        if (transitionIn > 0) {
+          const incomingOpacity = getSpatialCrossfadeOpacity(clip.startTime, transitionIn);
+          clip.keyframes = {
+            ...(clip.keyframes || {}),
+            opacity: mergeOpacityKeyframes(clip.keyframes?.opacity, incomingOpacity)
+          };
+        }
         const fade = Math.min(0.45, shotDuration / 4);
         visualClips.push(clip);
 
@@ -1183,7 +1189,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           subtitleClips.push(subtitleClip);
         }
         shots.push({name:file.name,role:assignedShot?.role || '门店展示',caption,start:cursor,duration:shotDuration});
-        previousHotelSpatial = currentIsHotelSpatial;
+        previousTransitionDuration = transitionOut;
         cursor += shotDuration;
         onCompositionChanged();
       }
