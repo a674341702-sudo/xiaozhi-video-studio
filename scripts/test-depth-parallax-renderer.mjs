@@ -62,6 +62,24 @@ assert.equal(ctx.globalCompositeOperation, 'source-over');
 calls.length = 0;
 assert.equal(renderDepthParallaxLayers(ctx, clip, 6, draw), true);
 assert.equal(calls.filter(call => call[0] === 'translate').length, 3);
+const diagonalClip = { startTime: 0, duration: 2, width: 1000, height: 600 };
+assert.equal(setDepthParallaxLayers(diagonalClip, layers, {
+  direction: 'diagonal-reverse',
+  maxShiftRatio: 0.008
+}), true);
+const diagonalCalls = [];
+const diagonalContext = {
+  globalAlpha: 1,
+  globalCompositeOperation: 'source-over',
+  filter: 'none',
+  save() {},
+  restore() {},
+  translate(x, y) { diagonalCalls.push([x, y]); }
+};
+assert.equal(renderDepthParallaxLayers(diagonalContext, diagonalClip, 0, draw), true);
+assert.ok(diagonalCalls.some(([x, y]) => x !== 0 && y !== 0), 'stored diagonal direction must move both axes');
+clearDepthParallaxLayers(diagonalClip);
+
 clearDepthParallaxLayers(clip);
 assert.equal(renderDepthParallaxLayers(ctx, clip, 3, draw), false);
 console.log('Depth parallax renderer tests passed.');
