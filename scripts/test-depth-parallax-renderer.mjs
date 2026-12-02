@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {
+  clearDepthParallaxLayers,
+  createDepthLayerCanvases,
+  renderDepthParallaxLayers,
+  setDepthParallaxLayers
+} from '../src/depth-parallax.js';
+
+function makeCanvas(width, height) {
+  const canvas = { width, height, image: null };
+  const context = {
+    drawImage() {},
+    getImageData() {
+      return { data: new Uint8ClampedArray(width * height * 4).fill(100), width, height };
+    },
+    createImageData(w, h) {
+      return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h };
+    },
+    putImageData(image) { canvas.image = image; }
+  };
+  canvas.getContext = () => context;
+  return canvas;
+}
+
+const source = { width: 4, height: 2 };
+const layers = createDepthLayerCanvases(source, [0, 1, 2, 3, 4, 5, 6, 7], 4, 2, {
+  canvasFactory: makeCanvas,
+  maxDimension: 4
+});
+assert.equal(layers.width, 4);
+assert.equal(layers.height, 2);
+for (const name of ['far', 'middle', 'near']) {
+  assert.equal(layers[name].image.data.length, 4 * 2 * 4);
+}
+assert.throws(() => createDepthLayerCanvases(source, [1, 1, 1, 1], 2, 2, { canvasFactory: makeCanvas }), /景深变化/);
+
+const clip = { startTime: 2, duration: 4, width: 1000, height: 600 };
+assert.equal(setDepthParallaxLayers(clip, layers), true);
+const calls = [];
+const ctx = {
+  globalAlpha: 1,
+  globalCompositeOperation: 'source-over',
+  filter: 'none',
+  save() { calls.push(['save']); },
+  restore() { calls.push(['restore']); },
+  translate(x, y) { calls.push(['translate', x, y]); }
+};
+const draw = (_ctx, element) => calls.push(['draw', element]);
+assert.equal(renderDepthParallaxLayers(ctx, clip, 2, draw), true);
+assert.deepEqual(calls.filter(call => call[0] === 'draw').map(call => call[1]), [layers.far, layers.middle, layers.near]);
+assert.equal(ctx.globalCompositeOperation, 'source-over');
+calls.length = 0;
+assert.equal(renderDepthParallaxLayers(ctx, clip, 6, draw), true);
+assert.equal(calls.filter(call => call[0] === 'translate').length, 3);
+clearDepthParallaxLayers(clip);
+assert.equal(renderDepthParallaxLayers(ctx, clip, 3, draw), false);
+console.log('Depth parallax renderer tests passed.');
