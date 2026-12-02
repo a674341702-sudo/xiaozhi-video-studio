@@ -93,6 +93,21 @@ export function getSignageScanKeyframes({
   };
 }
 
+export async function getImageDimensions(file, bitmapFactory = globalThis.createImageBitmap) {
+  if (typeof bitmapFactory !== 'function') {
+    throw new Error('当前浏览器不支持读取图片尺寸');
+  }
+  const bitmap = await bitmapFactory(file);
+  try {
+    const width = Number(bitmap?.width);
+    const height = Number(bitmap?.height);
+    if (!(width > 0 && height > 0)) throw new Error('无法读取照片尺寸');
+    return { imageWidth: width, imageHeight: height };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
 async function getOcrEngine() {
   if (!enginePromise) {
     enginePromise = (async () => {
@@ -119,13 +134,14 @@ async function getOcrEngine() {
  */
 export async function recognizeSignageText(file) {
   if (!file || typeof file !== 'object') throw new Error('缺少待识别的门头照片');
+  const dimensions = await getImageDimensions(file);
   const engine = await getOcrEngine();
-  const results = await engine.predict(file, { textRecScoreThresh: 0.65 });
+  const results = await engine.predict(file);
   const result = results?.[0];
   return {
     items: Array.from(result?.items || []),
-    imageWidth: Number(result?.image?.width) || 0,
-    imageHeight: Number(result?.image?.height) || 0,
+    imageWidth: dimensions.imageWidth,
+    imageHeight: dimensions.imageHeight,
     metrics: result?.metrics || null,
     runtime: result?.runtime || null
   };
