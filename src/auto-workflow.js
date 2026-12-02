@@ -11,6 +11,7 @@ import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
 import { getSubtitleFontSize } from './subtitle-sizing.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
 import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
@@ -1043,14 +1044,37 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           clip.volume = audioMix.video;
         }
         if (clip.type === 'image') {
-          // Subtle Ken Burns motion: alternate horizontal/vertical pans and
-          // gentle push-ins/pull-backs without aggressively cropping shop details.
-          // Match camera movement to the selected industry shot role.
-          // This is role-guided motion today; visual recognition/depth maps are separate follow-up work.
-          clip.keyframes = getPhotoMotionKeyframes(
+          // Start with the safe role-guided camera move. For likely storefront
+          // shots, attempt browser-local Chinese OCR and focus the sweep on text boxes.
+          let cameraKeyframes = getPhotoMotionKeyframes(
             i, composition.width, composition.height, clip.startTime, shotDuration,
             assignedShot?.role || ''
           );
+          if (isSignageShotRole(assignedShot?.role || '')) {
+            try {
+              setStatus('正在本机识别门头文字（首次会下载 OCR 模型，可能需要一些时间）……');
+              const recognition = await recognizeSignageText(file);
+              assertGenerationCurrent();
+              const signageScan = getSignageScanKeyframes({
+                ...recognition,
+                frameWidth: composition.width,
+                frameHeight: composition.height,
+                startTime: clip.startTime,
+                duration: shotDuration
+              });
+              if (signageScan) {
+                const { signageOcr, ...scanKeyframes } = signageScan;
+                cameraKeyframes = scanKeyframes;
+                setStatus('已识别到 ' + signageOcr.text.length + ' 处文字区域，正在安排从左向右的招牌镜头……');
+              } else {
+                setStatus('没有识别到足够清晰的招牌文字，使用普通门头镜头继续制作。');
+              }
+            } catch (ocrError) {
+              console.warn('[小智门头 OCR] 识别不可用，回退普通镜头：', ocrError);
+              setStatus('门头文字识别暂不可用，已自动回退普通镜头，不影响继续制作。');
+            }
+          }
+          clip.keyframes = cameraKeyframes;
         }
         const fade = Math.min(0.45, shotDuration / 4);
         visualClips.push(clip);
