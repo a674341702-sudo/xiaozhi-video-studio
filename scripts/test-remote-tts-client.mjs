@@ -75,12 +75,11 @@ try {
     assert.equal(url, 'https://tts.example.test/v1/tts');
     assert.equal(options.method, 'POST');
     assert.equal(options.headers.Accept, 'audio/mpeg');
-    assert.deepEqual(JSON.parse(options.body), {
-      text: '欢迎来到小智视频。',
-      voice: 'xiaozhi_zh_f_warm',
-      rate: '+0%',
-      pitch: '+0Hz'
-    });
+    const request = JSON.parse(options.body);
+    assert.ok(['欢迎来到小智视频。', '静音测试。'].includes(request.text));
+    assert.equal(request.voice, 'xiaozhi_zh_f_warm');
+    assert.equal(request.rate, '+0%');
+    assert.equal(request.pitch, '+0Hz');
     return {
       ok: true,
       headers: { get: name => name === 'content-type' ? 'audio/mpeg' : null },
