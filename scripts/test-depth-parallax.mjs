@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getDepthLayerBands, getDepthParallaxOffsets } from '../src/depth-parallax.js';
+import { createDepthLayerMasks, getDepthLayerBands, getDepthParallaxOffsets } from '../src/depth-parallax.js';
 
 const bands = getDepthLayerBands([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 assert.equal(bands.valid, true);
@@ -9,7 +9,7 @@ assert.equal(bands.nearIsHigh, true);
 
 const reversed = getDepthLayerBands([0, 1, 2, 3, 4, 5, 6, 7, 8], { nearIsHigh: false });
 assert.equal(reversed.valid, true);
-assert.ok(reversed.farMax > reversed.nearMin);
+assert.ok(reversed.farMax < reversed.nearMin);
 
 assert.equal(getDepthLayerBands([1, 1, 1]).valid, false);
 assert.equal(getDepthLayerBands([1, Number.NaN]).valid, false);
@@ -26,6 +26,17 @@ assert.deepEqual(end.near, { x: -18, y: 0 });
 
 const vertical = getDepthParallaxOffsets(0.5, 12, 'vertical');
 assert.deepEqual(vertical.near, { x: 0, y: 0 });
+const masks = createDepthLayerMasks([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+assert.equal(masks.valid, true);
+for (let i = 0; i < masks.count; i++) {
+  assert.ok(Math.abs(masks.far[i] + masks.middle[i] + masks.near[i] - 255) <= 1);
+}
+const reversedMasks = createDepthLayerMasks([0, 1, 2, 3, 4, 5, 6, 7, 8], { nearIsHigh: false });
+assert.equal(reversedMasks.valid, true);
+assert.ok(reversedMasks.near[0] > reversedMasks.far[0]);
+assert.ok(reversedMasks.far[8] > reversedMasks.near[8]);
+assert.equal(createDepthLayerMasks([1, 1, 1]).valid, false);
+
 const clamped = getDepthParallaxOffsets(2, 5);
 assert.deepEqual(clamped.middle, { x: -5, y: 0 });
 
