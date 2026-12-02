@@ -253,7 +253,7 @@ const narrationDeclarationIndex = restrictionUiSource.indexOf('const narrationWi
 const narrationPushIndex = restrictionUiSource.indexOf('narrationWindows.push({ start: cursor, end: cursor + sourceDuration });');
 assert.ok(narrationDeclarationIndex >= 0 && narrationDeclarationIndex < narrationPushIndex,
   'per-shot narration windows must be initialized before the timeline loop can append to them');
-assert.equal((restrictionUiSource.match(/const narrationWindows = \\[\\];/g) || []).length, 1,
+assert.equal(restrictionUiSource.split('const narrationWindows = [];').length - 1, 1,
   'narration windows must have one initialization in the workflow scope');
 assert.match(restrictionUiSource, /const hasNextShot = i < orderedAssignments\.length - 1;[\\s\\S]*?const transitionOut = hasNextShot && assignedShot\?\.transition_out/,
   'the final shot must not reserve outgoing transition time beyond the target runtime');
