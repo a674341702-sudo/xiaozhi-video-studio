@@ -39,7 +39,8 @@ export function getDedicatedAiServiceUrl(service, config = globalThis.XIAOZHI_CO
     music: 'musicEndpoint'
   })[service];
   if (!key || typeof settings[key] !== 'string' || !settings[key].trim()) return '';
-  return getAiServiceBaseUrl({ aiEndpoint: settings[key] });
+  const base = getAiServiceBaseUrl({ aiEndpoint: settings[key] });
+  return base ? base + SERVICE_PATHS[service] : '';
 }
 
 export function getAiServiceUrl(service, config) {
