@@ -140,3 +140,144 @@ export function createDepthLayerMasks(depthValues, { nearIsHigh = true, feather 
 
   return { valid: true, count, far, middle, near, bands };
 }
+
+
+// Prepared layer canvases are kept out of project JSON and timeline clip objects.
+// This also makes cleanup possible without changing the composition schema.
+const preparedDepthLayers = new WeakMap();
+
+export function setDepthParallaxLayers(clip, layers, options = {}) {
+  if (!clip || typeof clip !== 'object' || !layers ||
+      !layers.far || !layers.middle || !layers.near) return false;
+  preparedDepthLayers.set(clip, {
+    layers,
+    maxShiftRatio: clamp(Number(options.maxShiftRatio) || 0.012, 0, 0.025),
+    direction: options.direction === 'vertical' ? 'vertical' : 'horizontal'
+  });
+  return true;
+}
+
+export function clearDepthParallaxLayers(clip) {
+  if (clip && typeof clip === 'object') preparedDepthLayers.delete(clip);
+}
+
+/**
+ * Draw previously prepared depth layers through the shared image renderer.
+ * Returns false when no prepared layers exist so the caller can draw the
+ * original photo unchanged. Small shifts limit, but cannot eliminate,
+ * disocclusion artifacts from regions hidden in the source photo.
+ */
+export function renderDepthParallaxLayers(ctx, clip, time, drawMedia, drawBackground) {
+  const entry = clip && preparedDepthLayers.get(clip);
+  if (!entry || typeof drawMedia !== 'function') return false;
+
+  const start = Number(clip.startTime) || 0;
+  const duration = Math.max(0.1, Number(clip.duration) || 1);
+  const progress = clamp((Number(time) - start) / duration, 0, 1);
+  const maxShift = Math.max(1, Math.min(Number(clip.width) || 1, Number(clip.height) || 1) * entry.maxShiftRatio);
+  const offsets = getDepthParallaxOffsets(progress, maxShift, entry.direction);
+
+  ctx.save();
+  try {
+    // A soft, enlarged copy fills small gaps exposed by layer motion.
+    // It is deliberately blurred: it is a background approximation, not
+    // fabricated room geometry.
+    if (typeof drawBackground === 'function') {
+      ctx.save();
+      try {
+        if ('filter' in ctx) ctx.filter = 'blur(18px)';
+        ctx.globalAlpha *= 0.5;
+        drawBackground(ctx, clip);
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const name of ['far', 'middle', 'near']) {
+      const layer = entry.layers[name];
+      const offset = offsets[name];
+      if (!layer) continue;
+      ctx.save();
+      try {
+        ctx.translate(offset.x, offset.y);
+        drawMedia(ctx, layer, clip);
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+  return true;
+}
+
+/**
+ * Convert a source image and a matching low-resolution depth map into three
+ * alpha-weighted canvases. Inject canvasFactory for tests or non-DOM runtimes.
+ * maxDimension caps mobile memory use; 1024px keeps three RGBA layers modest.
+ */
+export function createDepthLayerCanvases(source, depthValues, depthWidth, depthHeight, {
+  canvasFactory,
+  maxDimension = 1024,
+  nearIsHigh = true,
+  feather = 0.08
+} = {}) {
+  const sourceWidth = Number(source?.naturalWidth || source?.videoWidth || source?.width);
+  const sourceHeight = Number(source?.naturalHeight || source?.videoHeight || source?.height);
+  if (!sourceWidth || !sourceHeight || !depthValues ||
+      depthValues.length !== Number(depthWidth) * Number(depthHeight) ||
+      !depthWidth || !depthHeight) {
+    throw new Error('深度图尺寸或原始图片尺寸无效');
+  }
+
+  const factory = canvasFactory || ((width, height) => {
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    }
+    throw new Error('当前环境不支持 Canvas');
+  });
+
+  const scale = Math.min(1, Math.max(1, Number(maxDimension) || 1024) / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const sourceCanvas = factory(width, height);
+  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true });
+  if (!sourceContext) throw new Error('无法创建图片像素上下文');
+  sourceContext.drawImage(source, 0, 0, width, height);
+  const image = sourceContext.getImageData(0, 0, width, height);
+  const resizedDepth = new Float32Array(width * height);
+
+  for (let y = 0; y < height; y++) {
+    const dy = Math.min(depthHeight - 1, Math.floor((y / height) * depthHeight));
+    for (let x = 0; x < width; x++) {
+      const dx = Math.min(depthWidth - 1, Math.floor((x / width) * depthWidth));
+      resizedDepth[y * width + x] = Number(depthValues[dy * depthWidth + dx]);
+    }
+  }
+
+  const masks = createDepthLayerMasks(resizedDepth, { nearIsHigh, feather });
+  if (!masks.valid) throw new Error('深度图没有足够的有效景深变化');
+
+  const result = { width, height };
+  for (const name of ['far', 'middle', 'near']) {
+    const canvas = factory(width, height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('无法创建景深图层上下文');
+    const layerImage = context.createImageData(width, height);
+    for (let pixel = 0; pixel < width * height; pixel++) {
+      const p = pixel * 4;
+      layerImage.data[p] = image.data[p];
+      layerImage.data[p + 1] = image.data[p + 1];
+      layerImage.data[p + 2] = image.data[p + 2];
+      layerImage.data[p + 3] = masks[name][pixel];
+    }
+    context.putImageData(layerImage, 0, 0);
+    result[name] = canvas;
+  }
+  return result;
+}
