@@ -63,6 +63,7 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(response.json()["storyboard"][0]["focus_x"], 0.72)
         self.assertEqual(response.json()["storyboard"][0]["focus_y"], 0.35)
         self.assertEqual(response.json()["storyboard"][0]["duration_seconds"], 7.5)
+        self.assertEqual(response.json()["storyboard"][0]["narration"], "欢迎来到本店。")
         self.assertEqual(response.json()["storyboard"][1]["focus_x"], 0.66)
         self.assertEqual(response.json()["storyboard"][1]["focus_y"], 0.4)
 

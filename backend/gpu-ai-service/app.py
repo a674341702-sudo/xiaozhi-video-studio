@@ -229,8 +229,8 @@ async def production_plan(request: ProductionRequest):
     assets = request.assets
     prompt = (
         "你是中国本地商家的短视频导演。只使用用户提供的商家事实和素材分析，不得虚构价格、地址、服务或设施。"
-        "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。"
-        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip、motion、transition_out、focus_x、focus_y、duration_seconds。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。focus_x/focus_y是主体中心归一化坐标0到1，应优先沿用对应素材 visual_analysis 的焦点。"
+        "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。content.narration 必须等于所有 storyboard narration 按镜头顺序连接后的完整旁白。"
+        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、narration、tip、motion、transition_out、focus_x、focus_y、duration_seconds。每个镜头 narration 必须是一句与该镜头画面和 caption 对应的独立中文口播，不要把整段旁白重复到每个镜头；每段长度应适合该镜头 duration_seconds，正常语速下不要超时。所有镜头 narration 合起来应形成完整自然的宣传故事。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。focus_x/focus_y是主体中心归一化坐标0到1，应优先沿用对应素材 visual_analysis 的焦点。"
         "镜头运动必须围绕主体构图：招牌保持文字在安全区域，菜品/商品以主体为中心缓慢推进，客房空间优先横向扫视并保留空间层次；不要让主体被推到画面边缘。相邻镜头景别有变化，运动方向尽量顺接。"
         "剪辑要有专业节奏：多数镜头使用干净利落的 cut；只有空间氛围、场景转换或需要柔和衔接时才使用短 crossfade，不能每张图都溶解。相邻镜头的运动方向尽量形成视觉呼应，避免连续重复同一种推拉。"
         "镜头顺序要形成真实宣传故事：门头/外观开场、空间/环境、产品/服务细节、信任与到店引导；"
@@ -276,6 +276,7 @@ async def production_plan(request: ProductionRequest):
             "asset_index": index,
             "role": str(shot.get("role", "门店展示"))[:80],
             "caption": str(shot.get("caption", ""))[:120],
+            "narration": str(shot.get("narration", ""))[:600],
             "tip": str(shot.get("tip", ""))[:180],
             "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down"} else "",
             "transition_out": shot.get("transition_out") if shot.get("transition_out") in {"cut", "crossfade"} else "cut",
