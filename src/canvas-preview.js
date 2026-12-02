@@ -21,6 +21,7 @@ export class CanvasPreview {
 
     this.currentTime = 0;
     this._videoSeekListeners = new WeakSet();
+    this._depthLayerSurfaces = new WeakMap();
 
     this.isDragging = false;
     this.dragMode = null;
@@ -299,17 +300,71 @@ export class CanvasPreview {
     }
   }
 
+  _getDepthLayerSurface(targetCanvas) {
+    if (!targetCanvas || typeof targetCanvas !== 'object') return null;
+    let surface = this._depthLayerSurfaces.get(targetCanvas);
+    const width = Math.max(1, Number(targetCanvas.width) || 1);
+    const height = Math.max(1, Number(targetCanvas.height) || 1);
+    if (!surface || surface.width !== width || surface.height !== height) {
+      if (typeof OffscreenCanvas !== 'undefined') {
+        surface = new OffscreenCanvas(width, height);
+      } else if (typeof document !== 'undefined') {
+        surface = document.createElement('canvas');
+        surface.width = width;
+        surface.height = height;
+      } else {
+        return null;
+      }
+      this._depthLayerSurfaces.set(targetCanvas, surface);
+    }
+    return surface;
+  }
+
   _renderImageClip(ctx, clip, time = this.currentTime) {
     if (!clip.element) return;
     try {
-      const usedDepthLayers = renderDepthParallaxLayers(
-        ctx,
-        clip,
-        time,
-        (layerCtx, element, layerClip) => this._drawDepthLayerMedia(layerCtx, element, layerClip),
-        (layerCtx, layerClip) => this._drawMediaClip(layerCtx, clip.element, layerClip)
-      );
-      if (!usedDepthLayers) this._drawMediaClip(ctx, clip.element, clip);
+      const transform = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+      const surface = transform && ctx.canvas ? this._getDepthLayerSurface(ctx.canvas) : null;
+      const layerCtx = surface?.getContext?.('2d');
+      if (!surface || !layerCtx || typeof layerCtx.setTransform !== 'function') {
+        this._drawMediaClip(ctx, clip.element, clip);
+        return;
+      }
+
+      layerCtx.save();
+      let usedDepthLayers = false;
+      try {
+        layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+        layerCtx.clearRect(0, 0, surface.width, surface.height);
+        layerCtx.globalAlpha = 1;
+        layerCtx.globalCompositeOperation = 'source-over';
+        if ('filter' in layerCtx) layerCtx.filter = 'none';
+        layerCtx.setTransform(transform);
+        usedDepthLayers = renderDepthParallaxLayers(
+          layerCtx,
+          clip,
+          time,
+          (target, element, layerClip) => this._drawDepthLayerMedia(target, element, layerClip),
+          (target, layerClip) => this._drawMediaClip(target, clip.element, layerClip)
+        );
+      } finally {
+        layerCtx.restore();
+      }
+
+      if (!usedDepthLayers) {
+        this._drawMediaClip(ctx, clip.element, clip);
+        return;
+      }
+
+      // Composite the isolated depth surface once with source-over. Never run
+      // additive layer blending against other timeline tracks already on ctx.
+      ctx.save();
+      try {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(surface, 0, 0);
+      } finally {
+        ctx.restore();
+      }
     } catch (error) {
       // Depth rendering is optional; preserve the original photo if it fails.
       this._drawMediaClip(ctx, clip.element, clip);
