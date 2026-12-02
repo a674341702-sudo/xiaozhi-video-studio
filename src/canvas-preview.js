@@ -7,6 +7,7 @@ import { clamp } from './utils.js';
 import { applyClipTransformsAtTime } from './keyframes.js';
 import { getTextClipLineLimit, hasRenderableText, wrapTextLines } from './text-layout.js';
 import { getMediaDrawGeometry } from './media-fit.js';
+import { renderDepthParallaxLayers } from './depth-parallax.js';
 
 export class CanvasPreview {
   constructor({ canvas, composition, onSelectClip, onChangeClipTransform, onCommitClipTransform, onContextMenu }) {
@@ -112,7 +113,7 @@ export class CanvasPreview {
       if (clip.type === 'video') {
         this._renderVideoClipAtTime(ctx, clip, time);
       } else if (clip.type === 'image') {
-        this._renderImageClip(ctx, clip);
+        this._renderImageClip(ctx, clip, time);
       } else if (clip.type === 'text') {
         this._renderTextClip(ctx, clip);
       }
@@ -236,7 +237,7 @@ export class CanvasPreview {
       if (clip.type === 'video') {
         this._renderVideoClip(ctx, clip);
       } else if (clip.type === 'image') {
-        this._renderImageClip(ctx, clip);
+        this._renderImageClip(ctx, clip, this.currentTime);
       } else if (clip.type === 'text') {
         this._renderTextClip(ctx, clip);
       }
@@ -270,11 +271,49 @@ export class CanvasPreview {
     } catch (e) {}
   }
 
-  _renderImageClip(ctx, clip) {
+  _drawDepthLayerMedia(ctx, element, clip) {
+    const sourceWidth = element.width || element.naturalWidth || element.videoWidth;
+    const sourceHeight = element.height || element.naturalHeight || element.videoHeight;
+    if (!sourceWidth || !sourceHeight) return;
+
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(clip.x, clip.y, clip.width, clip.height);
+      ctx.clip();
+
+      if (clip.fit === 'contain' || clip.fit === 'cover') {
+        const geometry = getMediaDrawGeometry(
+          sourceWidth, sourceHeight, clip.x, clip.y, clip.width, clip.height, clip.fit
+        );
+        ctx.drawImage(
+          element,
+          geometry.sx, geometry.sy, geometry.sw, geometry.sh,
+          geometry.dx, geometry.dy, geometry.dw, geometry.dh
+        );
+      } else {
+        ctx.drawImage(element, clip.x, clip.y, clip.width, clip.height);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  _renderImageClip(ctx, clip, time = this.currentTime) {
     if (!clip.element) return;
     try {
+      const usedDepthLayers = renderDepthParallaxLayers(
+        ctx,
+        clip,
+        time,
+        (layerCtx, element, layerClip) => this._drawDepthLayerMedia(layerCtx, element, layerClip),
+        (layerCtx, layerClip) => this._drawMediaClip(layerCtx, clip.element, layerClip)
+      );
+      if (!usedDepthLayers) this._drawMediaClip(ctx, clip.element, clip);
+    } catch (error) {
+      // Depth rendering is optional; preserve the original photo if it fails.
       this._drawMediaClip(ctx, clip.element, clip);
-    } catch (e) {}
+    }
   }
 
   async _loadCustomFont(clip) {
