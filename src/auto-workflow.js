@@ -1081,7 +1081,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           if (isHotelSpatialShot(profile.industry, assignedShot?.role || '', clip.type)) {
             try {
               setStatus('正在分析客房空间景深（首次会下载约27MB模型，请保持页面打开）……');
-              const depth = await estimateImageDepth(clip.element, {
+              const depth = await estimateImageDepth(file, {
                 onProgress: progress => {
                   if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
                     setStatus('正在准备客房景深模型：' + Math.round(progress.progress) + '%……');
