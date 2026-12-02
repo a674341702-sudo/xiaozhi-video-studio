@@ -30,3 +30,17 @@ const negativeDuration = getPhotoMotionKeyframes(0, 720, 1280, 3, -4);
 assert.deepEqual(negativeDuration.scale.map(frame => frame.time), [3, 3], 'negative duration should collapse safely to a zero-length motion interval');
 
 console.log('Gentle photo motion tests passed.');
+
+const storefront = getPhotoMotionKeyframes(0, 720, 1280, 1, 4, '门店亮相');
+assert.deepEqual(storefront.x.map(k => k.value), [20.16, -20.16]);
+assert.deepEqual(storefront.scale.map(k => k.value), [1.075, 1.12]);
+
+const hotelRoom = getPhotoMotionKeyframes(1, 720, 1280, 2, 5, '房间全景');
+assert.deepEqual(hotelRoom.x.map(k => k.value), [-15.84, 15.84]);
+assert.deepEqual(hotelRoom.y.map(k => k.value), [10.24, -10.24]);
+assert.deepEqual(hotelRoom.scale.map(k => k.value), [1.045, 1.095]);
+
+const foodDetail = getPhotoMotionKeyframes(2, 720, 1280, 0, 3, '招牌展示');
+assert.deepEqual(foodDetail.scale.map(k => k.value), [1.035, 1.14]);
+
+console.log('Shot-role director motion tests passed.');
