@@ -13,19 +13,7 @@ const KNOWN_VOICE_LABELS = Object.freeze({
 });
 
 export function getRemoteTtsEndpoint() {
-  const configured = globalThis.XIAOZHI_CONFIG?.ttsEndpoint;
-  if (typeof configured !== 'string' || !configured.trim()) return '';
-  const endpoint = configured.trim().replace(/\/+$/, '');
-  let parsed;
-  try {
-    parsed = new URL(endpoint);
-  } catch {
-    throw new Error('统一配音服务地址配置不正确');
-  }
-  if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
-    throw new Error('统一配音服务必须使用 HTTPS');
-  }
-  return endpoint;
+  return getAiServiceBaseUrl();
 }
 
 export function isRemoteTtsConfigured() {

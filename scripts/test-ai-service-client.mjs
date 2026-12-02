@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getRemoteTtsEndpoint } from '../src/tts/remote-tts-client.js';
 import {
   getAiServiceBaseUrl,
   getAiServiceUrl,
@@ -9,6 +10,11 @@ import {
 assert.equal(getAiServiceBaseUrl({ aiEndpoint: 'https://ai.example.com/' }), 'https://ai.example.com');
 assert.equal(getAiServiceBaseUrl({ ttsEndpoint: 'https://legacy.example.com' }), 'https://legacy.example.com');
 assert.equal(getAiServiceBaseUrl({}), '');
+globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://ai.example.com/' };
+assert.equal(getRemoteTtsEndpoint(), 'https://ai.example.com');
+globalThis.XIAOZHI_CONFIG = { ttsEndpoint: 'https://legacy.example.com/' };
+assert.equal(getRemoteTtsEndpoint(), 'https://legacy.example.com');
+globalThis.XIAOZHI_CONFIG = {};
 assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/production/plan');
 assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/analyze');
 assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/analyze');
