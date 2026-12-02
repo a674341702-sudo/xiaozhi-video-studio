@@ -255,7 +255,9 @@ assert.ok(narrationDeclarationIndex >= 0 && narrationDeclarationIndex < narratio
   'per-shot narration windows must be initialized before the timeline loop can append to them');
 assert.equal(restrictionUiSource.split('const narrationWindows = [];').length - 1, 1,
   'narration windows must have one initialization in the workflow scope');
-assert.match(restrictionUiSource, /const hasNextShot = i < orderedAssignments\.length - 1;[\\s\\S]*?const transitionOut = hasNextShot && assignedShot\?\.transition_out/,
+const hasNextShotIndex = restrictionUiSource.indexOf('const hasNextShot = i < orderedAssignments.length - 1;');
+const transitionGuardIndex = restrictionUiSource.indexOf("const transitionOut = hasNextShot && assignedShot?.transition_out");
+assert.ok(hasNextShotIndex >= 0 && transitionGuardIndex > hasNextShotIndex,
   'the final shot must not reserve outgoing transition time beyond the target runtime');
 
 assert.ok(restrictionUiSource.includes('系统不会自动审查画面'), '禁止项确认必须明确说明画面由人工核查');
