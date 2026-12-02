@@ -32,6 +32,7 @@ assert.deepEqual(directed.orderedAssignments, [
 assert.equal(directed.shotPlan[0].role, '房间全景');
 assert.equal(directed.shotPlan[0].motion, 'reveal_left_to_right');
 assert.equal(directed.shotPlan[0].shot_size, 'wide');
+assert.equal(directed.shotPlan[1].shot_size, 'medium', 'missing director shot size must preserve the existing fallback size');
 assert.equal(directed.shotPlan[0].story_beat, 'reveal');
 assert.equal(directed.shotPlan[0].transition_out, 'crossfade');
 assert.deepEqual(directed.shotPlan[0].focus, { x: 0.72, y: 0.4 });
@@ -104,3 +105,15 @@ const fallbackPaced = getDirectorShotDurations([{ role: '门头开场' }, { role
 assert.equal(fallbackPaced.length, 3);
 assert.ok(Math.abs(fallbackPaced.reduce((sum, value) => sum + value, 0) - 30) < 0.02);
 console.log('Director shot pacing tests passed.');
+
+import { getMerchantShotPlan } from '../src/merchant-templates.js';
+const hotelGrammar = getMerchantShotPlan('酒店民宿', 6);
+assert.deepEqual(hotelGrammar.map(shot => shot.shot_size), [
+  'wide', 'wide', 'detail', 'wide', 'medium', 'wide'
+], 'hotel edits should establish room scale and reserve close detail for facilities');
+const restaurantGrammar = getMerchantShotPlan('餐饮探店', 6);
+assert.deepEqual(restaurantGrammar.map(shot => shot.shot_size), [
+  'wide', 'detail', 'wide', 'detail', 'close_up', 'wide'
+], 'restaurant edits should alternate storefront, food detail, environment and closing context');
+assert.ok(hotelGrammar.every(shot => ['wide', 'medium', 'close_up', 'detail'].includes(shot.shot_size)));
+console.log('Director shot-size grammar tests passed.');

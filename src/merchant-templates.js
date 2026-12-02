@@ -62,6 +62,7 @@ export const MERCHANT_SHOT_TEMPLATES = {
 };
 
 const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'cta'];
+const FALLBACK_SHOT_SIZES = ['wide', 'close_up', 'medium', 'detail', 'close_up', 'wide'];
 const FALLBACK_CAMERA_MOTIONS = [
   'cinematic_push_in',
   'reveal_left_to_right',
@@ -87,6 +88,10 @@ export function getMerchantShotPlan(industry, count = 6) {
       story_beat: item.story_beat || FALLBACK_STORY_BEATS[beatIndex],
       // Give consecutive photos distinct, story-led camera moves instead of
       // repeating the same role-based Ken Burns animation on every shot.
+      // Build visual contrast into the edit: establish the space, reveal a subject,
+      // then alternate context and detail before returning to a clear closing frame.
+      shot_size: item.shot_size || (/门头|外观|全景|空间|环境|房间/.test(item.role) ? 'wide' :
+        /细节|特写|菜品|产品|设施/.test(item.role) ? 'detail' : FALLBACK_SHOT_SIZES[beatIndex]),
       motion: item.motion || FALLBACK_CAMERA_MOTIONS[beatIndex],
       transition_out: item.transition_out || FALLBACK_TRANSITIONS[beatIndex]
     };
