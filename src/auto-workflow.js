@@ -1045,8 +1045,11 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         if (clip.type === 'image') {
           // Subtle Ken Burns motion: alternate horizontal/vertical pans and
           // gentle push-ins/pull-backs without aggressively cropping shop details.
+          // Match camera movement to the selected industry shot role.
+          // This is role-guided motion today; visual recognition/depth maps are separate follow-up work.
           clip.keyframes = getPhotoMotionKeyframes(
-            i, composition.width, composition.height, clip.startTime, shotDuration
+            i, composition.width, composition.height, clip.startTime, shotDuration,
+            assignedShot?.role || ''
           );
         }
         const fade = Math.min(0.45, shotDuration / 4);
