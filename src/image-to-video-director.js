@@ -1,4 +1,4 @@
-const IMAGE_EXTENSIONS = /\\.(jpe?g|png|webp|gif|avif)$/i;
+const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif|avif)$/i;
 const BEAT_PRIORITY = Object.freeze({
   hook: 100,
   reveal: 90,
