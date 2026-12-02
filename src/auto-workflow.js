@@ -11,6 +11,7 @@ import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
 import { getSubtitleFontSize } from './subtitle-sizing.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { getDirectorShotDurations } from './shot-pacing.js';
 import { estimateImageDepth, isHotelSpatialShot } from './depth-estimator.js';
 import { createDepthLayerCanvases, getHotelDepthParallaxProfile, setDepthParallaxLayers } from './depth-parallax.js';
 import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
@@ -889,7 +890,6 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const ratio = $('xzw-ratio').value;
     const dims = { '9:16':[720,1280], '4:5':[720,900], '1:1':[720,720], '16:9':[1280,720] }[ratio];
     const targetSeconds = Number(profile.length) || 30;
-    const perShot = Math.max(2.5, targetSeconds / files.length);
     const productionRequestVersion = productionGeneration;
     let remoteProductionPlan = null;
     let remoteMediaAnalysis = null;
@@ -969,6 +969,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     });
     const shotPlan = directorPlan.shotPlan;
     const orderedAssignments = directorPlan.orderedAssignments;
+    const shotDurations = getDirectorShotDurations(shotPlan, targetSeconds);
     if (directorPlan.reordered) {
       setStatus('导演分镜已接管素材顺序和镜头角色，正在按导演方案编排成片……');
     } else if (directorPlan.applied) {
@@ -1077,7 +1078,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         // duration. The workflow has its own sequential shot schedule, so restore the
         // requested cursor before applying the shorter shot duration.
         clip.startTime = cursor;
-        const shotDuration = getMerchantShotDuration({ plannedDuration: perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
+        const plannedShotDuration = shotDurations[assignedShotIndex] || (targetSeconds / Math.max(1, files.length));
+        const shotDuration = getMerchantShotDuration({ plannedDuration: plannedShotDuration, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
         if (!shotDuration) throw new Error('视频“' + file.name + '”的有效时长无法识别，请换一个正常的视频文件');
         const currentIsHotelSpatial = isHotelSpatialShot(
           profile.industry, assignedShot?.role || '', clip.type
