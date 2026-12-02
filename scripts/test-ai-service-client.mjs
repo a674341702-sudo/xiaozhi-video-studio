@@ -21,6 +21,7 @@ assert.throws(() => getAiServiceUrl('not-a-service', { aiEndpoint: 'https://ai.e
 let captured;
 const payload = await requestAiServiceJson('director', {
   body: { brief: { shop: '测试门店' }, assets: [] },
+  config: { aiEndpoint: 'https://ai.example.com' },
   fetchImpl: async (url, options) => {
     captured = { url, options };
     return { ok: true, status: 200, json: async () => ({ success: true, content: {}, storyboard: [] }) };
@@ -34,9 +35,11 @@ assert.equal(captured.options.headers.Accept, 'application/json');
 assert.deepEqual(JSON.parse(captured.options.body), { brief: { shop: '测试门店' }, assets: [] });
 
 await assert.rejects(() => requestAiServiceJson('director', {
+  config: { aiEndpoint: 'https://ai.example.com' },
   fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({ detail: '额度暂不可用' }) })
 }), /额度暂不可用/);
 await assert.rejects(() => requestAiServiceJson('director', {
+  config: { aiEndpoint: 'https://ai.example.com' },
   fetchImpl: async () => ({ ok: true, status: 200, json: async () => 'not-an-object' })
 }), /数据格式不正确/);
 

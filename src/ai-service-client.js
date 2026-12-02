@@ -43,9 +43,10 @@ export async function requestAiServiceJson(service, {
   method = 'POST',
   body,
   signal,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  config
 } = {}) {
-  const url = getAiServiceUrl(service);
+  const url = getAiServiceUrl(service, config);
   if (!url) throw new Error('统一 AI 服务尚未配置');
   if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   const response = await fetchImpl(url, {
