@@ -119,11 +119,11 @@ assert.ok(hotelGrammar.every(shot => ['wide', 'medium', 'close_up', 'detail'].in
 console.log('Director shot-size grammar tests passed.');
 assert.deepEqual(hotelGrammar.map(shot => shot.motion), [
   'reveal_left_to_right',
-  'reveal_left_to_right',
+  'reveal_right_to_left',
   'cinematic_push_in',
-  'reveal_left_to_right',
-  'cinematic_push_in',
-  'reveal_left_to_right'
+  'reveal_right_to_left',
+  'cinematic_pull_out',
+  'cinematic_pull_out'
 ], 'hotel storefront, room-wide and facility-detail shots must use different role-matched camera moves');
 assert.deepEqual(restaurantGrammar.map(shot => shot.motion), [
   'reveal_left_to_right',
@@ -131,7 +131,7 @@ assert.deepEqual(restaurantGrammar.map(shot => shot.motion), [
   'cinematic_pull_out',
   'cinematic_push_in',
   'cinematic_push_in',
-  'reveal_left_to_right'
+  'cinematic_pull_out'
 ], 'restaurant edits should reveal the storefront, push into food details and pull back for the CTA');
 assert.ok(hotelGrammar.every(shot => [
   'push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down',

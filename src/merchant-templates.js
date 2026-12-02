@@ -82,13 +82,16 @@ function getFallbackCameraMotion(role, shotSize, beatIndex) {
   if (/门头|店招|招牌|外观|门店亮相|开场吸引/.test(label)) {
     return beatIndex % 2 === 0 ? 'reveal_left_to_right' : 'reveal_right_to_left';
   }
-  if (/房间|客房|空间|环境|公共区域|大厅|全景/.test(label) || shotSize === 'wide') {
-    return beatIndex % 2 === 0 ? 'cinematic_pull_out' : 'reveal_left_to_right';
+  // Finish by widening back out to the complete venue or its booking cue.
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === 5) {
+    return 'cinematic_pull_out';
+  }
+  if (/房间|客房|空间|环境|公共区域|大厅|全景|交通|周边|位置/.test(label) || shotSize === 'wide') {
+    return beatIndex % 2 === 0 ? 'cinematic_pull_out' : 'reveal_right_to_left';
   }
   if (/细节|菜品|产品|设施|制作|操作|材质/.test(label) || shotSize === 'detail' || shotSize === 'close_up') {
     return 'cinematic_push_in';
   }
-  if (beatIndex === 5) return 'cinematic_pull_out';
   if (beatIndex === 3) return 'tilt_reveal_up';
   return beatIndex % 2 === 0 ? 'cinematic_push_in' : 'reveal_right_to_left';
 }
