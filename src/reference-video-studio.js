@@ -99,6 +99,10 @@ export function initReferenceVideoStudio(workflowModal) {
 
   fileInput.addEventListener('change', () => {
     clearFrames();
+    $('xzw-reference-notes').value = '';
+    workflowModal.dataset.referenceNotes = '';
+    workflowModal.dataset.referenceKeyframes = '';
+    workflowModal.dataset.referenceDuration = '';
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     const file = fileInput.files?.[0];
     if (!file) return;
