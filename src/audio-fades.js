@@ -22,3 +22,11 @@ export function getAudioFadeKeyframes(duration, peakVolume = 1, fadeInSeconds = 
     { time: endTime, value: 0, easing: 'easeIn' }
   ];
 }
+
+/**
+ * Very short edge ramps for spoken clips: suppress decoder/cut clicks without
+ * the audible swell of music-style fades or sacrificing the opening syllable.
+ */
+export function getNarrationEdgeFadeKeyframes(duration, peakVolume = 1) {
+  return getAudioFadeKeyframes(duration, peakVolume, 0.025, 0.06);
+}

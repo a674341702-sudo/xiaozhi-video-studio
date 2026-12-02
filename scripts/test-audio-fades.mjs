@@ -20,3 +20,12 @@ assert.deepEqual(getAudioFadeKeyframes(2, 1.2).map(point => point.value), [0, 1.
 assert.deepEqual(getAudioFadeKeyframes(2, 1.5).map(point => point.value), [0, 1.5, 1.5, 0], 'maximum supported narration gain must survive fade keyframes');
 assert.ok(getAudioFadeKeyframes(0.01, 0.5).every(point => Number.isFinite(point.time)));
 console.log('音频淡入淡出关键帧测试通过');
+
+import { getNarrationEdgeFadeKeyframes } from '../src/audio-fades.js';
+const spoken = getNarrationEdgeFadeKeyframes(8, 0.85);
+assert.deepEqual(spoken.map(point => point.time), [0, 0.025, 7.94, 8]);
+assert.deepEqual(spoken.map(point => point.value), [0, 0.85, 0.85, 0],
+  'spoken clips should use a tiny attack and slightly longer release to prevent hard-edge clicks without music-style fades');
+const shortSpoken = getNarrationEdgeFadeKeyframes(0.03, 0.7);
+assert.deepEqual(shortSpoken.map(point => point.time), [0, 0.01, 0.02, 0.03],
+  'very short clips must clamp edge ramps to one third of duration');
