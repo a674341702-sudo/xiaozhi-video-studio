@@ -37,12 +37,13 @@ assert.throws(() => createDepthLayerCanvases(source, [1, 1, 1, 1], 2, 2, { canva
 const clip = { startTime: 2, duration: 4, width: 1000, height: 600 };
 assert.equal(setDepthParallaxLayers(clip, layers), true);
 const calls = [];
+const state = [];
 const ctx = {
   globalAlpha: 1,
   globalCompositeOperation: 'source-over',
   filter: 'none',
-  save() { calls.push(['save']); },
-  restore() { calls.push(['restore']); },
+  save() { calls.push(['save']); state.push({ globalAlpha: this.globalAlpha, globalCompositeOperation: this.globalCompositeOperation, filter: this.filter }); },
+  restore() { calls.push(['restore']); Object.assign(this, state.pop()); },
   translate(x, y) { calls.push(['translate', x, y]); }
 };
 const draw = (_ctx, element) => calls.push(['draw', element]);
