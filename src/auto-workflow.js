@@ -17,7 +17,7 @@ import { createDepthLayerCanvases, getHotelDepthParallaxProfile, setDepthParalla
 import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
 import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
-import { getAudioFadeKeyframes } from './audio-fades.js';
+import { getAudioFadeKeyframes, getNarrationEdgeFadeKeyframes } from './audio-fades.js';
 import { getNarrationAwareMusicKeyframes, getClipLocalNarrationWindows } from './narration-music-ducking.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
@@ -1272,7 +1272,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           voice.duration = sourceDuration;
           narrationWindows.push({ start: cursor, end: cursor + sourceDuration });
           voice.trimEnd = voice.duration;
-          voice.keyframes = null;
+          voice.keyframes = { volume: getNarrationEdgeFadeKeyframes(voice.duration, audioMix.voice) };
           console.info('[小智镜头配音] 已按镜头对齐', {
             shotIndex: assignedShotIndex, start: cursor, sourceDuration, duration: voice.duration
           });
@@ -1403,7 +1403,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           throw new Error('中文配音时长异常或旁白时间线为空，已停止生成。');
         }
         voice.trimEnd = voice.duration;
-        voice.keyframes = null;
+        voice.keyframes = { volume: getNarrationEdgeFadeKeyframes(voice.duration, audioMix.voice) };
         console.info('[小智配音验收] 已加入时间线', {
           name: voice.name,
           bytes: voiceFile.size,
