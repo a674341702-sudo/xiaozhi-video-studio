@@ -69,7 +69,11 @@ export function getDepthParallaxOffsets(progress, maxShift, direction = 'horizon
   const rawShift = Math.max(0, Number(maxShift) || 0) * (t * 2 - 1);
   const shift = Object.is(rawShift, -0) ? 0 : rawShift;
   const axis = direction === 'vertical' ? 'y' : 'x';
-  const make = factor => ({ x: axis === 'x' ? -shift * factor : 0, y: axis === 'y' ? -shift * factor : 0 });
+  const make = factor => {
+    const x = axis === 'x' ? -shift * factor : 0;
+    const y = axis === 'y' ? -shift * factor : 0;
+    return { x: Object.is(x, -0) ? 0 : x, y: Object.is(y, -0) ? 0 : y };
+  };
   return {
     far: make(0.35),
     middle: make(1),
