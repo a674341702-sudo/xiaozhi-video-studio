@@ -14,7 +14,7 @@ const fallbackAssignments = [
 
 const directed = applyDirectorStoryboard({
   storyboard: [
-    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', motion: 'pan_left_to_right', transition_out: 'crossfade', focus_x: 0.72, focus_y: 0.4 },
+    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', motion: 'pan_left_to_right', transition_out: 'crossfade', focus_x: 0.72, focus_y: 0.4, duration_seconds: 7.5 },
     { asset_index: 0, role: '外观位置', caption: '酒店外观' },
     { asset_index: 1, role: '设施细节', caption: '精致卫浴细节' }
   ],
@@ -33,6 +33,7 @@ assert.equal(directed.shotPlan[0].role, '房间全景');
 assert.equal(directed.shotPlan[0].motion, 'pan_left_to_right');
 assert.equal(directed.shotPlan[0].transition_out, 'crossfade');
 assert.deepEqual(directed.shotPlan[0].focus, { x: 0.72, y: 0.4 });
+assert.equal(directed.shotPlan[0].duration_seconds, 7.5);
 assert.equal(directed.shotPlan[1].transition_out, 'cut');
 assert.equal(directed.shotPlan[2].caption, '精致卫浴细节');
 assert.equal(fallbackShotPlan[0].role, '门店亮相', 'input plan must not be mutated');
@@ -80,3 +81,19 @@ assert.equal(absent.applied, false);
 assert.deepEqual(absent.shotPlan, fallbackShotPlan);
 
 console.log('Director storyboard tests passed');
+
+import { getDirectorShotDurations } from '../src/shot-pacing.js';
+const paced = getDirectorShotDurations([
+  { role: '门头开场', duration_seconds: 4 },
+  { role: '客房全景', duration_seconds: 8 },
+  { role: '产品特写', duration_seconds: 6 },
+  { role: '到店引导', duration_seconds: 3 }
+], 30);
+assert.equal(paced.length, 4);
+assert.ok(Math.abs(paced.reduce((sum, value) => sum + value, 0) - 30) < 0.02);
+assert.ok(paced[1] > paced[0], 'wide environment shot should retain more screen time when director assigns it more weight');
+assert.ok(paced.every(value => value >= 2.2 && value <= 8));
+const fallbackPaced = getDirectorShotDurations([{ role: '门头开场' }, { role: '产品特写' }, { role: '到店引导' }], 30);
+assert.equal(fallbackPaced.length, 3);
+assert.ok(Math.abs(fallbackPaced.reduce((sum, value) => sum + value, 0) - 30) < 0.02);
+console.log('Director shot pacing tests passed.');

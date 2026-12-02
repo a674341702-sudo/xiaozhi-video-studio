@@ -45,7 +45,7 @@ class GpuAiServiceTests(unittest.TestCase):
         model_result = {
             "content": {"narration": "欢迎来到我们的酒店。", "captions": ["舒适客房", "温馨大堂"]},
             "storyboard": [
-                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "motion": "pan_left_to_right", "transition_out": "crossfade", "focus_x": 0.72, "focus_y": 0.35},
+                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "motion": "pan_left_to_right", "transition_out": "crossfade", "focus_x": 0.72, "focus_y": 0.35, "duration_seconds": 7.5},
                 {"asset_index": 0, "role": "房间全景", "caption": "舒适客房"},
             ],
         }
@@ -62,6 +62,7 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(response.json()["storyboard"][0]["transition_out"], "crossfade")
         self.assertEqual(response.json()["storyboard"][0]["focus_x"], 0.72)
         self.assertEqual(response.json()["storyboard"][0]["focus_y"], 0.35)
+        self.assertEqual(response.json()["storyboard"][0]["duration_seconds"], 7.5)
         self.assertEqual(response.json()["storyboard"][1]["focus_x"], 0.66)
         self.assertEqual(response.json()["storyboard"][1]["focus_y"], 0.4)
 
