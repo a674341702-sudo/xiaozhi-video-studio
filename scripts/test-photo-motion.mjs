@@ -32,11 +32,11 @@ assert.deepEqual(negativeDuration.scale.map(frame => frame.time), [3, 3], 'negat
 console.log('Gentle photo motion tests passed.');
 
 const storefront = getPhotoMotionKeyframes(0, 720, 1280, 1, 4, '门店亮相');
-assert.deepEqual(storefront.x.map(k => k.value), [20.16, -20.16]);
+assert.ok(Math.abs(storefront.x[0].value - 20.16) < 1e-9 && Math.abs(storefront.x[1].value + 20.16) < 1e-9);
 assert.deepEqual(storefront.scale.map(k => k.value), [1.075, 1.12]);
 
 const hotelRoom = getPhotoMotionKeyframes(1, 720, 1280, 2, 5, '房间全景');
-assert.deepEqual(hotelRoom.x.map(k => k.value), [-15.84, 15.84]);
+assert.ok(Math.abs(hotelRoom.x[0].value + 15.84) < 1e-9 && Math.abs(hotelRoom.x[1].value - 15.84) < 1e-9);
 assert.deepEqual(hotelRoom.y.map(k => k.value), [10.24, -10.24]);
 assert.deepEqual(hotelRoom.scale.map(k => k.value), [1.045, 1.095]);
 
