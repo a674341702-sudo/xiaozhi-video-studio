@@ -36,7 +36,7 @@ const BASE_CHORDS = [
 function resolveStoryEnergy(beat = {}) {
   const text = [beat.beat, beat.type, beat.role, beat.scene, beat.caption, beat.name]
     .filter(Boolean).join(' ').toLowerCase();
-  if (/cta|结尾|预约|到店|购买|咨询|行动引导/.test(text)) return { energy: 0.78, section: '收束' };
+  if (/cta|结尾|预约|预订|到店|购买|咨询|行动引导/.test(text)) return { energy: 0.78, section: '收束' };
   if (/hook|开场|门头|亮相|吸引|引入/.test(text)) return { energy: 1.12, section: '开场' };
   if (/reveal|产品|菜品|招牌|客房|主打|展示/.test(text)) return { energy: 1.18, section: '亮点' };
   if (/detail|细节|品质|服务|proof|证明|评价/.test(text)) return { energy: 1.04, section: '细节' };
