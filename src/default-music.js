@@ -178,8 +178,9 @@ function scheduleBass(context, destination, chord) {
   oscillator.type = 'sine';
   oscillator.frequency.value = chord.notes[0] / 2;
   envelope.gain.setValueAtTime(0.0001, chord.start);
-  envelope.gain.linearRampToValueAtTime(0.055, chord.start + 0.12);
-  envelope.gain.setValueAtTime(0.055, chord.end - 0.2);
+  const bassLevel = 0.055 * (Number.isFinite(chord.energy) ? chord.energy : 1);
+  envelope.gain.linearRampToValueAtTime(bassLevel, chord.start + 0.12);
+  envelope.gain.setValueAtTime(bassLevel, chord.end - 0.2);
   envelope.gain.linearRampToValueAtTime(0.0001, chord.end);
   oscillator.connect(envelope);
   envelope.connect(destination);
@@ -200,7 +201,7 @@ export async function createDefaultMusicFile({ industry = '', storyBeats = [], d
   const styleKey = resolveMerchantMusicStyle(industry);
   const style = MUSIC_STYLES[styleKey];
   getDefaultMusicChordPlan(industry, storyBeats, duration).forEach(chord => {
-    schedulePad(context, master, chord, style.padLevel);
+    schedulePad(context, master, chord, style.padLevel * (Number.isFinite(chord.energy) ? chord.energy : 1));
     scheduleBass(context, master, chord);
   });
 
