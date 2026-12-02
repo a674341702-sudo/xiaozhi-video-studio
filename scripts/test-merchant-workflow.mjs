@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { auditMerchantTimeline } from '../src/merchant-timeline-audit.js';
 import { readFileSync } from 'node:fs';
 import { validateFile } from '../src/utils.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, isRestrictionRequirement, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, getNarrationContentCoverage, getMerchantCaptionForShot, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from '../src/merchant-workflow-rules.js';
@@ -274,3 +275,44 @@ assert.equal(getMerchantCaptionForShot(['字幕一'], 4, '', '店铺介绍'), '�
 assert.equal(getMerchantCaptionForShot([], 1, '行业镜头建议'), '行业镜头建议');
 assert.equal(getMerchantCaptionForShot(['', '  '], 1, '行业镜头建议'), '行业镜头建议');
 console.log('逐镜字幕不循环重复及行业模板回退测试通过');
+
+const validTimeline = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
+  subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
+  narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
+  totalDuration: 9,
+  musicDuration: 9
+});
+assert.equal(validTimeline.valid, true, 'a fully aligned merchant edit should pass timeline audit');
+const subtitleDrift = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
+  subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4.3, duration: 5 }],
+  totalDuration: 9
+});
+assert.equal(subtitleDrift.valid, false, 'subtitle timing drift must be rejected');
+assert.ok(subtitleDrift.errors.some(error => error.includes('字幕')));
+const brokenMusic = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 9 }],
+  totalDuration: 9,
+  musicDuration: 7.5
+});
+assert.equal(brokenMusic.valid, false, 'music bed must cover the complete edit');
+assert.ok(brokenMusic.errors.some(error => error.includes('背景音乐')));
+const outOfRangeVoice = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }],
+  narrationWindows: [{ start: 3.5, end: 4.8 }],
+  totalDuration: 4
+});
+assert.equal(outOfRangeVoice.valid, false, 'narration must not run past the end of the edit');
+console.log('镜头、字幕、旁白与配乐统一时间轴验收测试通过');
+
+const brandedOutroTimeline = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
+  subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
+  narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
+  storyDuration: 9,
+  totalDuration: 11.8,
+  musicDuration: 11.8
+});
+assert.equal(brandedOutroTimeline.valid, true,
+  'a branded outro may extend the music bed without extending story subtitles or narration');

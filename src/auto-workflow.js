@@ -19,6 +19,7 @@ import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyfram
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes, getNarrationEdgeFadeKeyframes } from './audio-fades.js';
 import { getNarrationAwareMusicKeyframes, getClipLocalNarrationWindows } from './narration-music-ducking.js';
+import { auditMerchantTimeline } from './merchant-timeline-audit.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
@@ -1431,6 +1432,18 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           };
         }
       }
+      const timelineAudit = auditMerchantTimeline({
+        shots,
+        subtitles: subtitleClips,
+        narrationWindows,
+        totalDuration: cursor,
+        storyDuration: narrationDuration,
+        musicDuration: musicTimelineClip?.duration ?? null
+      });
+      if (!timelineAudit.valid) {
+        throw new Error('成片时间轴检查未通过：' + timelineAudit.errors.join('；') + '。已停止导出，避免镜头、字幕或声音错位。');
+      }
+      console.info('[小智时间轴验收] 镜头、字幕、旁白和配乐时间轴一致', timelineAudit);
       onCompositionChanged();
       canvasPreview.setCurrentTime(0);
       saveProfile();
