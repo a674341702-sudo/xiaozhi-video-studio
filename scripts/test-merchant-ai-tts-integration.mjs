@@ -40,7 +40,7 @@ assert.match(workflow, /<option value="xiaozhi_zh_f_soft">/);
 assert.match(workflow, /<option value="xiaozhi_zh_m_deep">/);
 assert.match(workflow, /trackIndex: 5/);
 assert.match(workflow, /voice.volume = audioMix.voice/);
-assert.match(workflow, /voice.keyframes = null/);
+assert.match(workflow, /voice\.keyframes = \{ volume: getNarrationEdgeFadeKeyframes\(voice\.duration, audioMix\.voice\) \}/);
 assert.match(workflow, /voice.loop = false/);
 assert.match(workflow, /voiceTrack.muted \|\| !voiceTrack.visible/);
 assert.match(workflow, /\[小智配音验收\] 已加入时间线/);
