@@ -251,7 +251,7 @@ console.log('视频镜头真实时长边界测试通过');
 
 const restrictionUiSource = readFileSync(new URL('../src/auto-workflow.js', import.meta.url), 'utf8');
 const narrationDeclarationIndex = restrictionUiSource.indexOf('const narrationWindows = [];');
-const narrationPushIndex = restrictionUiSource.indexOf('narrationWindows.push({ start: cursor, end: cursor + sourceDuration });');
+const narrationPushIndex = restrictionUiSource.indexOf('narrationWindows.push({ start: cursor, end: cursor + sourceDuration, shotIndex: shots.length - 1 });');
 assert.ok(narrationDeclarationIndex >= 0 && narrationDeclarationIndex < narrationPushIndex,
   'per-shot narration windows must be initialized before the timeline loop can append to them');
 assert.equal(restrictionUiSource.split('const narrationWindows = [];').length - 1, 1,
