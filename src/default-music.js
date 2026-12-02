@@ -65,9 +65,11 @@ export function getDefaultMusicChordPlan(industry = '', storyBeats = [], duratio
   return Array.from({ length: count }, (_, index) => {
     const start = index * segmentDuration;
     const end = index === count - 1 ? duration : (index + 1) * segmentDuration;
-    const midpoint = (start + end) / 2;
-    const beat = beats.find(item => Number.isFinite(item.start) && item.end > item.start &&
-      midpoint >= item.start && midpoint < item.end);
+    const beat = beats.reduce((best, item) => {
+      if (!Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start) return best;
+      const overlap = Math.max(0, Math.min(end, item.end) - Math.max(start, item.start));
+      return overlap > (best?.overlap || 0) ? { item, overlap } : best;
+    }, null)?.item;
     const resolved = resolveStoryEnergy(beat || {});
     // Slightly soften the final chord so the end card feels intentional.
     const ending = index === count - 1 ? 0.9 : 1;

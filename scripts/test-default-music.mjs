@@ -40,6 +40,11 @@ const storyPlan = getDefaultMusicChordPlan('酒店民宿', [
   { start: 10, duration: 4, role: '预订引导', caption: '欢迎预订' }
 ], 15);
 assert.equal(storyPlan.length, 5, 'a 15-second video should receive a full-length five-section score');
+const briefOpening = getDefaultMusicChordPlan('酒店民宿', [
+  { start: 0.1, duration: 0.2, role: '门头开场', caption: '欢迎光临' }
+], 12);
+assert.equal(briefOpening[0].section, '开场',
+  'short story beats must still influence the overlapping music section even when they do not cover its midpoint');
 assert.equal(storyPlan[0].section, '开场');
 assert.equal(storyPlan[1].section, '铺垫');
 assert.equal(storyPlan[2].section, '细节');
