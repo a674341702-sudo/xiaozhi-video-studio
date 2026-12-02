@@ -308,6 +308,7 @@ assert.equal(outOfRangeVoice.valid, false, 'narration must not run past the end 
 console.log('镜头、字幕、旁白与配乐统一时间轴验收测试通过');
 
 const brandedOutroTimeline = auditMerchantTimeline({
+  visuals: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
   shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
   subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
   narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
