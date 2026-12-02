@@ -903,7 +903,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
             selling_points: getMerchantContentPoints(profile),
             requirements: splitMerchantRequirements(profile.brief || '', 12),
             cta: $('xzw-cta').value.trim() || '欢迎到店了解',
-            tone: profile.style || '自然亲切'
+            tone: profile.style || '自然亲切',
+            reference_video_notes: String(modal.dataset.referenceNotes || '').slice(0, 4000),
+            reference_keyframes_seconds: String(modal.dataset.referenceKeyframes || '').split(',').filter(Boolean).slice(0, 5).map(Number).filter(Number.isFinite),
+            reference_video_duration: Math.min(600, Math.max(0, Number(modal.dataset.referenceDuration) || 0))
           },
           assets: files.map(file => ({
             name: file.name,

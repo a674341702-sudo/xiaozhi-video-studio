@@ -60,6 +60,10 @@ export function initReferenceVideoStudio(workflowModal) {
     plan.textContent = '链接已关联。网页不会自动抓取该平台内容；请打开原视频观察，或上传有权使用的参考视频提取关键画面。';
   });
 
+  const notesInput = $('xzw-reference-notes');
+  notesInput.addEventListener('input', () => {
+    workflowModal.dataset.referenceNotes = notesInput.value.trim().slice(0, 4000);
+  });
   const fileInput = $('xzw-reference-file');
   const player = $('xzw-reference-player');
   const meta = $('xzw-reference-meta');
@@ -87,6 +91,9 @@ export function initReferenceVideoStudio(workflowModal) {
     $('xzw-reference-analyze').disabled = true;
     meta.textContent = '尚未选择参考视频';
     $('xzw-reference-notes').value = '';
+    workflowModal.dataset.referenceNotes = '';
+    workflowModal.dataset.referenceKeyframes = '';
+    workflowModal.dataset.referenceDuration = '';
     plan.textContent = '选择参考视频后，可以提取关键画面并记录镜头节奏。';
   }
 
@@ -150,6 +157,8 @@ export function initReferenceVideoStudio(workflowModal) {
       canvas.width = width;
       canvas.height = Math.min(560, height);
       const points = [0.08, 0.30, 0.52, 0.74, 0.92].map(p => Math.max(0, (duration - 0.1) * p));
+      workflowModal.dataset.referenceKeyframes = points.map(value => value.toFixed(2)).join(',');
+      workflowModal.dataset.referenceDuration = String(duration);
       for (let i = 0; i < points.length; i++) {
         await seekTo(points[i]);
         ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
@@ -180,6 +189,7 @@ export function initReferenceVideoStudio(workflowModal) {
 
   $('xzw-reference-template').addEventListener('click', () => {
     const notes = $('xzw-reference-notes').value.trim();
+    workflowModal.dataset.referenceNotes = notes.slice(0, 4000);
     if (!notes) {
       plan.textContent = '请先写下你观察到的镜头顺序或时间点，再生成仿拍建议。';
       return;

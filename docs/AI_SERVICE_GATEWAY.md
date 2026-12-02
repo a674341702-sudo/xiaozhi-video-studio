@@ -33,7 +33,7 @@ globalThis.XIAOZHI_CONFIG = {
 
 ### 导演计划
 
-请求包含商家资料、素材元数据、目标时长。返回必须包含：
+请求包含商家资料、素材元数据、目标时长，以及可选的 `reference_video_notes`、`reference_keyframes_seconds` 和 `reference_video_duration`。参考视频字段只携带用户主动整理的观察笔记和本机抽取的关键帧时间点，不上传或复制参考视频画面/声音；后续视觉解析服务必须另行获得用户授权后才可接收压缩关键帧。返回必须包含：
 
 - `success: true`
 - `content.narration`：中文旁白
