@@ -14,7 +14,7 @@ import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { estimateImageDepth, isHotelSpatialShot } from './depth-estimator.js';
 import { createDepthLayerCanvases, getHotelDepthParallaxProfile, setDepthParallaxLayers } from './depth-parallax.js';
 import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
-import { getSequenceEdgeOpacity } from './sequence-opacity.js';
+import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
@@ -1015,12 +1015,24 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       const shots = [];
       const visualClips = [];
       const subtitleClips = [];
+      let previousHotelSpatial = false;
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
         const assignment = orderedAssignments[i];
         const file = files[assignment.fileIndex];
         if (!file) throw new Error('素材镜头排序异常，请重新检查素材匹配');
         const assignedShotIndex = assignment.shotIndex;
         const assignedShot = shotPlan[assignedShotIndex] || shotPlan[i];
+        const nextAssignment = orderedAssignments[i + 1];
+        const nextFile = nextAssignment ? files[nextAssignment.fileIndex] : null;
+        const nextShot = nextAssignment
+          ? (shotPlan[nextAssignment.shotIndex] || shotPlan[i + 1])
+          : null;
+        const isStillImageFile = candidate =>
+          Boolean(candidate && (candidate.type?.startsWith('image/') ||
+            /\\.(jpe?g|png|webp|gif|avif)$/i.test(candidate.name || '')));
+        const nextIsHotelSpatial = Boolean(nextFile && isHotelSpatialShot(
+          profile.industry, nextShot?.role || '', isStillImageFile(nextFile) ? 'image' : 'video'
+        ));
         setStatus((file.type?.startsWith('image/') || /\\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
           ? '正在读取照片 ' : '正在读取视频 ') + (i + 1) + '/' + orderedAssignments.length + '：' + file.name + '。手机正在解码素材，请保持页面打开……');
         const clip = await mediaManager.importFile(file, { startTime: cursor });
@@ -1032,8 +1044,14 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         clip.startTime = cursor;
         const shotDuration = getMerchantShotDuration({ plannedDuration: perShot, remainingDuration: targetSeconds - cursor, isVideo: clip.type === 'video', mediaDuration: clip.duration });
         if (!shotDuration) throw new Error('视频“' + file.name + '”的有效时长无法识别，请换一个正常的视频文件');
-        clip.duration = shotDuration;
-        clip.trimEnd = (clip.trimStart || 0) + shotDuration;
+        const currentIsHotelSpatial = isHotelSpatialShot(
+          profile.industry, assignedShot?.role || '', clip.type
+        );
+        const transitionOut = currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0;
+        const transitionIn = previousHotelSpatial && currentIsHotelSpatial ? 0.22 : 0;
+        const visualDuration = shotDuration + transitionOut;
+        clip.duration = visualDuration;
+        clip.trimEnd = (clip.trimStart || 0) + visualDuration;
         // Fill the whole output frame while preserving the source aspect ratio via centered crop.
         // This avoids small, floating photos and black side bars in vertical merchant videos.
         clip.x = 0;
@@ -1049,9 +1067,12 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           // Start with the safe role-guided camera move. For likely storefront
           // shots, attempt browser-local Chinese OCR and focus the sweep on text boxes.
           let cameraKeyframes = getPhotoMotionKeyframes(
-            i, composition.width, composition.height, clip.startTime, shotDuration,
+            i, composition.width, composition.height, clip.startTime, visualDuration,
             assignedShot?.role || ''
           );
+          if (transitionIn > 0) {
+            cameraKeyframes.opacity = getSpatialCrossfadeOpacity(clip.startTime, transitionIn);
+          }
           if (isSignageShotRole(assignedShot?.role || '')) {
             try {
               setStatus('正在本机识别门头文字（首次会下载 OCR 模型，可能需要一些时间）……');
@@ -1127,6 +1148,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           subtitleClips.push(subtitleClip);
         }
         shots.push({name:file.name,role:assignedShot?.role || '门店展示',caption,start:cursor,duration:shotDuration});
+        previousHotelSpatial = currentIsHotelSpatial;
         cursor += shotDuration;
         onCompositionChanged();
       }
@@ -1134,7 +1156,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       // remain opaque, avoiding a brief black flash between consecutive clips.
       for (const [index, clip] of visualClips.entries()) {
         const opacity = getSequenceEdgeOpacity(index, visualClips.length, clip.startTime, clip.duration, 0.4);
-        if (opacity) clip.keyframes = { ...(clip.keyframes || {}), opacity };
+        const transitionOpacity = clip.keyframes?.opacity;
+        const mergedOpacity = mergeOpacityKeyframes(opacity, transitionOpacity);
+        if (mergedOpacity.length) clip.keyframes = { ...(clip.keyframes || {}), opacity: mergedOpacity };
       }
       for (const [index, clip] of subtitleClips.entries()) {
         const opacity = getSequenceEdgeOpacity(index, subtitleClips.length, clip.startTime, clip.duration, 0.4);
