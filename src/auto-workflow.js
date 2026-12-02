@@ -18,6 +18,7 @@ import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyfram
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getAiServiceBaseUrl } from './ai-service-client.js';
@@ -1211,6 +1212,23 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       }
 
       let usingDefaultMusic = false;
+      let usingRemoteMusic = false;
+      if (!musicFile && getAiServiceUrl('music')) {
+        setStatus('正在检查免费额度并请求原创配乐……');
+        try {
+          musicFile = await generateMerchantMusic({
+            industry: profile.industry,
+            durationSeconds: Math.min(60, targetSeconds),
+            mood: profile.style || '自然、舒缓、适合商家宣传'
+          });
+          assertGenerationCurrent();
+          usingRemoteMusic = Boolean(musicFile);
+        } catch (remoteMusicError) {
+          if (generationVersion !== productionGeneration) throw remoteMusicError;
+          console.warn('[小智商家短视频] 远程原创配乐不可用，回退本机免费配乐：', remoteMusicError);
+          setStatus('远程配乐暂不可用或免费额度不足，正在使用本机原创轻音乐继续制作……');
+        }
+      }
       if (!musicFile) {
         setStatus('正在本机生成原创轻音乐……');
         try {
@@ -1280,7 +1298,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         ? '\n说明：当前素材实际可用时长约 ' + cursor.toFixed(1) + ' 秒，短于目标 ' + targetSeconds + ' 秒。视频素材保持原速，不会为了凑时长而强行慢放或重复画面。'
         : '';
       const voiceDurationNote = voiceFile ? getVoiceCoverageNote(voiceSourceDuration, narrationDuration) : '';
-      setStatus('完成：已编排 ' + shots.length + ' 个镜头' + (musicFile ? (usingDefaultMusic ? '、内置原创轻音乐' : '、背景音乐') : '') + (voiceFile ? '、配音' : '') + '。现在可以播放预览；如需修改，可在时间线上调整字幕和镜头。' + durationNote + (voiceDurationNote ? '\n配音检查：' + voiceDurationNote : '') + (narrationDraftOmittedLines || narrationDraftTruncated ? '\n提醒：配音稿为适配手机合成长度已精简，请核对旁白；完整商家要求仍保留在镜头清单。' : '') + (missingAudio.length ? '\n提醒：' + missingAudio.join('、') + '，导出前可返回上方补充音频。' : ''));
+      setStatus('完成：已编排 ' + shots.length + ' 个镜头' + (musicFile ? (usingDefaultMusic ? '、内置原创轻音乐' : usingRemoteMusic ? '、远程原创配乐' : '、背景音乐') : '') + (voiceFile ? '、配音' : '') + '。现在可以播放预览；如需修改，可在时间线上调整字幕和镜头。' + durationNote + (voiceDurationNote ? '\n配音检查：' + voiceDurationNote : '') + (narrationDraftOmittedLines || narrationDraftTruncated ? '\n提醒：配音稿为适配手机合成长度已精简，请核对旁白；完整商家要求仍保留在镜头清单。' : '') + (missingAudio.length ? '\n提醒：' + missingAudio.join('、') + '，导出前可返回上方补充音频。' : ''));
 
       const restrictions = requirementCards.map(card => card.querySelector('.xzw-requirement-text')?.value.trim() || '').filter(isRestrictionRequirement);
       $('xzw-shots').innerHTML = '<h3 style="font-size:14px;margin:14px 0 6px">镜头清单 · 已落实商家要求</h3>' +
