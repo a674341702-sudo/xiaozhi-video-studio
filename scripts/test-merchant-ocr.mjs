@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isSignageShotRole, getSignageScanKeyframes } from '../src/merchant-ocr.js';
+import { isSignageShotRole, getSignageScanKeyframes, getImageDimensions } from '../src/merchant-ocr.js';
 
 assert.equal(isSignageShotRole('门店亮相'), true);
 assert.equal(isSignageShotRole('房间全景'), false);
@@ -33,5 +33,18 @@ assert.equal(getSignageScanKeyframes({
   items: [{ text: '门头', score: 0.4, poly: [[1,1],[20,1],[20,20],[1,20]] }]
 }), null);
 assert.equal(getSignageScanKeyframes({ items: [], imageWidth: 0, imageHeight: 0, frameWidth: 720, frameHeight: 1280 }), null);
+
+let closed = false;
+const dimensions = await getImageDimensions(
+  { name: 'storefront.jpg' },
+  async file => ({ width: 1600, height: 1200, close() { closed = true; } })
+);
+assert.deepEqual(dimensions, { imageWidth: 1600, imageHeight: 1200 });
+assert.equal(closed, true, 'decoded bitmap should be released after reading dimensions');
+
+await assert.rejects(
+  () => getImageDimensions({ name: 'broken.jpg' }, async () => ({ width: 0, height: 0 })),
+  /无法读取照片尺寸/
+);
 
 console.log('Merchant signage OCR camera-scan tests passed.');
