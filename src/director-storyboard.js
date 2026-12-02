@@ -46,6 +46,10 @@ export function applyDirectorStoryboard({
     if (item.durationSeconds) shotPlan[item.shotIndex].duration_seconds = item.durationSeconds;
   }
 
+  const count = Math.max(0, Math.floor(Number(assetCount) || 0));
+  const indices = normalized.map(item => item.assetIndex);
+  const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
+  const visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
   const directorRoleShots = new Set(normalized.filter(item => item.role).map(item => item.shotIndex));
   const directorFocusShots = new Set(normalized.filter(item => item.focus).map(item => item.shotIndex));
   const directorMotionShots = new Set(normalized.filter(item => item.motion).map(item => item.shotIndex));
@@ -62,7 +66,7 @@ export function applyDirectorStoryboard({
     if (/推进|推近|特写/.test(value)) return 'cinematic_push_in';
     return '';
   };
-  assignments.forEach(assignment => {
+  visualAssignments.forEach(assignment => {
     const fileIndex = Number(assignment?.fileIndex);
     const shotIndex = Number(assignment?.shotIndex);
     const visual = visualByAsset.get(fileIndex);
@@ -80,13 +84,6 @@ export function applyDirectorStoryboard({
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
   if (!normalized.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
-  const count = Math.max(0, Math.floor(Number(assetCount) || 0));
-  const indices = normalized.map(item => item.assetIndex);
-  const completeUniqueMapping = count > 0 &&
-    normalized.length === count &&
-    indices.every(index => Number.isInteger(index) && index >= 0 && index < count) &&
-    new Set(indices).size === count;
-
   if (!completeUniqueMapping) {
     return { shotPlan, orderedAssignments: assignments, applied: true, reordered: false };
   }
