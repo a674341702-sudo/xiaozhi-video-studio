@@ -86,8 +86,8 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   // It simulates a camera move; it cannot reveal unseen parts of a single photo.
   if (isRoomOrEnvironment || size === 'wide') {
     return applyFocus({
-      scale: pair(1.035, 1.075),
-      x: pair(-frameWidth * 0.022, frameWidth * 0.022),
+      scale: pair(size === 'wide' ? 1.035 : 1.045, size === 'wide' ? 1.075 : 1.095),
+      x: pair(-frameWidth * (size === 'wide' ? 0.018 : 0.022), frameWidth * (size === 'wide' ? 0.018 : 0.022)),
       y: pair(frameHeight * 0.008, -frameHeight * 0.008)
     });
   }
