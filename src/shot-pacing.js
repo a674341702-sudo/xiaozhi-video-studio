@@ -8,7 +8,7 @@ export function getDirectorShotDurations(shotPlan = [], targetSeconds = 30) {
   const target = Number(targetSeconds);
   if (!count || !Number.isFinite(target) || target <= 0) return [];
   const min = Math.min(2.2, target / count);
-  const max = Math.max(min, Math.min(8, target - min * (count - 1)));
+  const max = Math.max(min, target - min * (count - 1));
   const weights = shotPlan.map((shot, index) => {
     const requested = Number(shot?.duration_seconds);
     if (Number.isFinite(requested) && requested > 0) return Math.max(0.5, Math.min(12, requested));
