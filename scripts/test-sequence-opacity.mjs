@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from '../src/sequence-opacity.js';
+import { evaluateKeyframes } from '../src/keyframes.js';
 const first = getSequenceEdgeOpacity(0, 3, 0, 4, 0.4);
 assert.deepEqual(first, [
   { time: 0, value: 0, easing: 'easeOut' },
@@ -44,3 +45,10 @@ assert.deepEqual(mergeOpacityKeyframes(
   [{ time: 5, value: 0 }]
 ), [{ time: 5, value: 0, easing: 'linear' }]);
 console.log('Spatial crossfade opacity tests passed.');
+
+const fadeClip = { keyframes: { opacity: spatialFade } };
+assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5), 0);
+assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.11), 0.5);
+assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.22), 1);
+assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.5), 1);
+console.log('Spatial crossfade interpolation tests passed.');
