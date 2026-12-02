@@ -1144,9 +1144,12 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const currentIsHotelSpatial = isHotelSpatialShot(
           profile.industry, assignedShot?.role || '', clip.type
         );
-        const transitionOut = assignedShot?.transition_out === 'crossfade'
+        // The final shot has no incoming successor, so never extend it for an
+        // outgoing dissolve beyond the requested runtime.
+        const hasNextShot = i < orderedAssignments.length - 1;
+        const transitionOut = hasNextShot && assignedShot?.transition_out === 'crossfade'
           ? 0.28
-          : (currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0);
+          : (hasNextShot && currentIsHotelSpatial && nextIsHotelSpatial ? 0.22 : 0);
         const transitionIn = previousTransitionDuration;
         const visualDuration = shotDuration + transitionOut;
         clip.duration = visualDuration;

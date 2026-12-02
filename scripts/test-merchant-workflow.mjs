@@ -249,6 +249,15 @@ assert.equal(getMerchantShotDuration({ plannedDuration: 4, remainingDuration: 10
 console.log('视频镜头真实时长边界测试通过');
 
 const restrictionUiSource = readFileSync(new URL('../src/auto-workflow.js', import.meta.url), 'utf8');
+const narrationDeclarationIndex = restrictionUiSource.indexOf('const narrationWindows = [];');
+const narrationPushIndex = restrictionUiSource.indexOf('narrationWindows.push({ start: cursor, end: cursor + sourceDuration });');
+assert.ok(narrationDeclarationIndex >= 0 && narrationDeclarationIndex < narrationPushIndex,
+  'per-shot narration windows must be initialized before the timeline loop can append to them');
+assert.equal((restrictionUiSource.match(/const narrationWindows = \\[\\];/g) || []).length, 1,
+  'narration windows must have one initialization in the workflow scope');
+assert.match(restrictionUiSource, /const hasNextShot = i < orderedAssignments\.length - 1;[\\s\\S]*?const transitionOut = hasNextShot && assignedShot\?\.transition_out/,
+  'the final shot must not reserve outgoing transition time beyond the target runtime');
+
 assert.ok(restrictionUiSource.includes('系统不会自动审查画面'), '禁止项确认必须明确说明画面由人工核查');
 assert.ok(restrictionUiSource.includes('系统不会自动识别画面是否违规'), '制作预览必须提醒限制项不会自动进行画面审查');
 assert.match(restrictionUiSource, /textarea\.addEventListener\('input', \(\) => \{[\s\S]*?confirmed\.checked = false;[\s\S]*?invalidateProductionPreview\(\);[\s\S]*?\}\);/, 'editing a confirmed merchant requirement must revoke its previous approval');
