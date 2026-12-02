@@ -1091,7 +1091,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
               assertGenerationCurrent();
               const layers = createDepthLayerCanvases(
                 clip.element, depth.data, depth.width, depth.height,
-                { maxDimension: 1024, nearIsHigh: depth.nearIsHigh }
+                { maxDimension: 768, nearIsHigh: depth.nearIsHigh }
               );
               if (!setDepthParallaxLayers(clip, layers, { maxShiftRatio: 0.012 })) {
                 throw new Error('客房景深图层注册失败');
