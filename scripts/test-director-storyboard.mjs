@@ -130,12 +130,15 @@ assert.deepEqual(restaurantGrammar.map(shot => shot.motion), [
   'reveal_right_to_left',
   'cinematic_pull_out',
   'cinematic_push_in',
-  'cinematic_push_in',
+  'tilt_reveal_up',
   'cinematic_pull_out'
-], 'restaurant edits should reveal the storefront, push into food details and pull back for the CTA');
+], 'restaurant edits should vary consecutive detail moves while retaining the CTA pull-back');
 assert.ok(hotelGrammar.every(shot => [
   'push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down',
   'cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left',
   'tilt_reveal_up','tilt_reveal_down'
 ].includes(shot.motion)), 'fallback camera moves must stay within supported renderer vocabulary');
 
+
+const variedDetails = getMerchantShotPlan('餐饮探店', 6);
+assert.notEqual(variedDetails[3].motion, variedDetails[4].motion, 'adjacent detail shots must not repeat the same fallback camera move');
