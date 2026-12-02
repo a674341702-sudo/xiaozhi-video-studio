@@ -84,3 +84,17 @@ clearDepthParallaxLayers(diagonalClip);
 clearDepthParallaxLayers(clip);
 assert.equal(renderDepthParallaxLayers(ctx, clip, 3, draw), false);
 console.log('Depth parallax renderer tests passed.');
+
+assert.deepEqual(
+  getHotelDepthParallaxProfile('房间全景', 0, 'pan_left_to_right'),
+  { direction: 'horizontal', maxShiftRatio: 0.008 }
+);
+assert.deepEqual(
+  getHotelDepthParallaxProfile('房间全景', 0, 'tilt_up'),
+  { direction: 'vertical', maxShiftRatio: 0.008 }
+);
+assert.deepEqual(
+  getHotelDepthParallaxProfile('公共空间', 1, 'pan_right_to_left'),
+  { direction: 'horizontal-reverse', maxShiftRatio: 0.007 }
+);
+console.log('Director-selected hotel depth direction tests passed.');
