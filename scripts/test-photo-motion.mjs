@@ -40,7 +40,7 @@ assert.ok(Math.abs(hotelRoom.x[0].value + 15.84) < 1e-9 && Math.abs(hotelRoom.x[
 assert.deepEqual(hotelRoom.y.map(k => k.value), [10.24, -10.24]);
 assert.deepEqual(hotelRoom.scale.map(k => k.value), [1.045, 1.095]);
 
-const foodDetail = getPhotoMotionKeyframes(2, 720, 1280, 0, 3, '招牌展示');
+const foodDetail = getPhotoMotionKeyframes(2, 720, 1280, 0, 3, '菜品细节');
 assert.deepEqual(foodDetail.scale.map(k => k.value), [1.035, 1.14]);
 
 console.log('Shot-role director motion tests passed.');
