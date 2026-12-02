@@ -55,7 +55,7 @@ def model_settings():
 
 def consume_model_call():
     global _quota_date, _quota_calls
-    limit = max(1, int(os.getenv("MAX_DAILY_MODEL_CALLS", "80")))
+    limit = max(1, int(os.getenv("MAX_DAILY_MODEL_CALLS", "30")))
     today = date.today()
     with _quota_lock:
         if _quota_date != today:
