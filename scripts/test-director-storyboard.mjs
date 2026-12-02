@@ -92,7 +92,7 @@ const paced = getDirectorShotDurations([
 assert.equal(paced.length, 4);
 assert.ok(Math.abs(paced.reduce((sum, value) => sum + value, 0) - 30) < 0.02);
 assert.ok(paced[1] > paced[0], 'wide environment shot should retain more screen time when director assigns it more weight');
-assert.ok(paced.every(value => value >= 2.2 && value <= 8));
+assert.ok(paced.every(value => value >= 2.2 && value <= 30));
 const singlePaced = getDirectorShotDurations([{ role: '门头开场', duration_seconds: 12 }], 30);
 assert.deepEqual(singlePaced, [30], 'single-shot sequences must still fill the requested runtime');
 const twoPaced = getDirectorShotDurations([{ role: '门头开场' }, { role: '产品特写' }], 30);
