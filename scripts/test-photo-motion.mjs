@@ -53,3 +53,12 @@ assert.deepEqual(directedPan.x.map(frame => frame.value), [-24, 24]);
 const directedTilt = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '客房', 'tilt_up');
 assert.deepEqual(directedTilt.y.map(frame => frame.value), [32, -32]);
 console.log('Director-selected camera motion tests passed.');
+
+const focusedPush = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '菜品特写', 'push_in', { x: 0.8, y: 0.25 });
+assert.ok(focusedPush.x[1].value < 0, 'right-side subject should be brought toward frame center');
+assert.ok(focusedPush.y[1].value > 0, 'upper subject should be brought toward frame center');
+const centeredFocus = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '菜品特写', 'push_in', { x: 0.5, y: 0.5 });
+assert.deepEqual(centeredFocus.x.map(frame => frame.value), [0, 0]);
+const invalidFocus = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '菜品特写', 'push_in', { x: 2, y: -1 });
+assert.deepEqual(invalidFocus.x.map(frame => frame.value), [0, 0]);
+console.log('Subject-aware camera focus tests passed.');

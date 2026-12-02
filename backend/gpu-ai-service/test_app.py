@@ -45,7 +45,7 @@ class GpuAiServiceTests(unittest.TestCase):
         model_result = {
             "content": {"narration": "欢迎来到我们的酒店。", "captions": ["舒适客房", "温馨大堂"]},
             "storyboard": [
-                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "motion": "pan_left_to_right", "transition_out": "crossfade"},
+                {"asset_index": 1, "role": "公共空间", "caption": "温馨大堂", "motion": "pan_left_to_right", "transition_out": "crossfade", "focus_x": 0.72, "focus_y": 0.35},
                 {"asset_index": 0, "role": "房间全景", "caption": "舒适客房"},
             ],
         }
@@ -53,13 +53,17 @@ class GpuAiServiceTests(unittest.TestCase):
             response = self.client.post("/v1/production/plan", json={
                 "brief": {"industry": "酒店"},
                 "assets": [{"name": "room.jpg"}, {"name": "lobby.jpg"}],
-                "visual_analysis": [{"asset_index": 0, "role": "房间全景"}],
+                "visual_analysis": [{"asset_index": 0, "role": "房间全景", "focus_x": 0.66, "focus_y": 0.4}],
                 "target_seconds": 30,
             })
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["asset_index"] for item in response.json()["storyboard"]], [1, 0])
         self.assertEqual(response.json()["storyboard"][0]["motion"], "pan_left_to_right")
         self.assertEqual(response.json()["storyboard"][0]["transition_out"], "crossfade")
+        self.assertEqual(response.json()["storyboard"][0]["focus_x"], 0.72)
+        self.assertEqual(response.json()["storyboard"][0]["focus_y"], 0.35)
+        self.assertEqual(response.json()["storyboard"][1]["focus_x"], 0.66)
+        self.assertEqual(response.json()["storyboard"][1]["focus_y"], 0.4)
 
     def test_director_rejects_duplicate_asset_indices(self):
         model_result = {
