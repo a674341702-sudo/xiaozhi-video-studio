@@ -1264,7 +1264,21 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           subtitleClip.startTime = cursor;
           subtitleClips.push(subtitleClip);
         }
-        shots.push({name:file.name,role:assignedShot?.role || '门店展示',caption,start:cursor,duration:shotDuration});
+        shots.push({
+          name:file.name,
+          role:assignedShot?.role || '门店展示',
+          caption,
+          start:cursor,
+          duration:shotDuration,
+          visualScene: assignedShot?.visual_scene || '',
+          visualSubject: assignedShot?.visual_subject || '',
+          visualDescription: assignedShot?.visual_description || '',
+          visualOcrText: assignedShot?.visual_ocr_text || '',
+          storyBeat: assignedShot?.story_beat || '',
+          shotSize: assignedShot?.shot_size || '',
+          cameraMotion: assignedShot?.motion || '',
+          directorTip: assignedShot?.tip || ''
+        });
         const shotVoiceFile = shotVoiceFiles.get(assignedShotIndex);
         if (shotVoiceFile) {
           const voice = await mediaManager.importFile(shotVoiceFile, { startTime: cursor, trackIndex: 5 });
@@ -1467,7 +1481,15 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
       const restrictions = requirementCards.map(card => card.querySelector('.xzw-requirement-text')?.value.trim() || '').filter(isRestrictionRequirement);
       $('xzw-shots').innerHTML = '<h3 style="font-size:14px;margin:14px 0 6px">镜头清单 · 已落实商家要求</h3>' +
-        shots.map((s,i) => '<div class="xzw-shot"><span class="xzw-badge">镜头 '+(i+1)+'</span> '+escapeHtml(s.name)+' · '+s.duration.toFixed(1)+'秒<br><small>'+escapeHtml(s.caption)+'</small></div>').join('') +
+        shots.map((s,i) => {
+          const beatLabels = { hook: '开场钩子', setup: '场景铺垫', reveal: '主体揭示', detail: '细节特写', proof: '卖点证明', cta: '行动引导' };
+          const sizeLabels = { wide: '全景', medium: '中景', close_up: '近景', detail: '细节' };
+          const motionLabels = { push_in: '推进', pull_out: '拉远', pan_left_to_right: '左→右平移', pan_right_to_left: '右→左平移', tilt_up: '上摇', tilt_down: '下摇', cinematic_push_in: '电影感推进', cinematic_pull_out: '电影感拉远', reveal_left_to_right: '左→右揭示', reveal_right_to_left: '右→左揭示', tilt_reveal_up: '向上揭示', tilt_reveal_down: '向下揭示' };
+          const visual = [s.visualScene, s.visualSubject].filter(Boolean).join(' · ');
+          const director = [beatLabels[s.storyBeat] || '', sizeLabels[s.shotSize] || '', motionLabels[s.cameraMotion] || ''].filter(Boolean).join(' / ');
+          const notes = [visual ? 'AI识别：' + visual : '', director ? '导演安排：' + director : '', s.directorTip ? '拍摄意图：' + s.directorTip : '', s.visualOcrText ? '识别文字：' + s.visualOcrText : ''].filter(Boolean);
+          return '<div class="xzw-shot"><span class="xzw-badge">镜头 '+(i+1)+'</span> '+escapeHtml(s.name)+' · '+s.duration.toFixed(1)+'秒<br><small>'+escapeHtml(s.caption)+'</small>'+(notes.length ? '<div class="xzw-note" style="margin-top:5px">'+notes.map(escapeHtml).join('<br>')+'</div>' : '')+'</div>';
+        }).join('') +
         (restrictions.length ? '<div class="xzw-section"><strong>拍摄注意事项（不会作为字幕显示）</strong>' + restrictions.map(item => '<p class="xzw-note">• '+escapeHtml(item)+'</p>').join('') + '</div>' : '') +
         (requirementCards.length ? '<p class="xzw-note">本次检查了 '+requirementCards.length+' 条商家要求。请预览视频，检查字幕是否完整清晰。</p>' : '');
     } catch (error) {
