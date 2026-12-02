@@ -55,3 +55,21 @@ export function getNarrationAwareMusicKeyframes(duration, baseVolume = 0.12, voi
       easing: index === 0 ? 'easeOut' : index === all.length - 1 ? 'easeIn' : 'easeInOut'
     }));
 }
+
+/** Convert global narration windows into the time range of one video clip. */
+export function getClipLocalNarrationWindows(clipStart, clipDuration, voiceWindows = []) {
+  const start = Number(clipStart);
+  const duration = Number(clipDuration);
+  if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0) return [];
+  const end = start + duration;
+  return Array.from(voiceWindows || []).map(window => {
+    const voiceStart = Number(window?.start);
+    const voiceEnd = Number(window?.end);
+    if (!Number.isFinite(voiceStart) || !Number.isFinite(voiceEnd) || voiceEnd <= voiceStart) return null;
+    const overlapStart = Math.max(start, voiceStart);
+    const overlapEnd = Math.min(end, voiceEnd);
+    return overlapEnd > overlapStart
+      ? { start: overlapStart - start, end: overlapEnd - start }
+      : null;
+  }).filter(Boolean);
+}

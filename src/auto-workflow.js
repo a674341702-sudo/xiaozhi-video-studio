@@ -18,7 +18,7 @@ import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from
 import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
-import { getNarrationAwareMusicKeyframes } from './narration-music-ducking.js';
+import { getNarrationAwareMusicKeyframes, getClipLocalNarrationWindows } from './narration-music-ducking.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
@@ -1109,6 +1109,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       let cursor = 0;
       const shots = [];
       const visualClips = [];
+      const videoAudioClips = [];
       const subtitleClips = [];
       let previousTransitionDuration = 0;
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
@@ -1160,6 +1161,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         if (clip.type === 'video') {
           // Keep camera audio off by default so narration and licensed music remain clear.
           clip.volume = audioMix.video;
+          videoAudioClips.push(clip);
         }
         if (clip.type === 'image') {
           // Start with the safe role-guided camera move. For likely storefront
@@ -1415,6 +1417,16 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         musicTimelineClip.keyframes = {
           volume: getNarrationAwareMusicKeyframes(musicTimelineClip.duration, audioMix.music, narrationWindows)
         };
+      }
+      if (narrationWindows.length && audioMix.video > 0) {
+        for (const clip of videoAudioClips) {
+          const localVoiceWindows = getClipLocalNarrationWindows(clip.startTime, clip.duration, narrationWindows);
+          if (!localVoiceWindows.length) continue;
+          clip.keyframes = {
+            ...(clip.keyframes || {}),
+            volume: getNarrationAwareMusicKeyframes(clip.duration, audioMix.video, localVoiceWindows)
+          };
+        }
       }
       onCompositionChanged();
       canvasPreview.setCurrentTime(0);
