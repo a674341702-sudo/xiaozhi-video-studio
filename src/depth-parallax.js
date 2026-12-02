@@ -65,7 +65,6 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
       histogram[value]++;
     }
     count = depthValues.length;
-    while (min < 0) min = 0;
     min = 0;
     max = 255;
     while (min < 255 && histogram[min] === 0) min++;
@@ -89,7 +88,7 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
 
   const range = max - min;
   if (!(range > 1e-8)) {
-    return { valid: false, count: values.length, farMax: 0, nearMin: 1, nearIsHigh };
+    return { valid: false, count, farMax: 0, nearMin: 1, nearIsHigh };
   }
 
   const normalize = value => (value - min) / range;
@@ -97,7 +96,7 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
   const second = normalize(high);
   return {
     valid: true,
-    count: values.length,
+    count,
     farMax: nearIsHigh ? first : 1 - second,
     nearMin: nearIsHigh ? second : 1 - first,
     nearIsHigh
