@@ -129,6 +129,53 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["segments"]), 2)
 
+    def test_wan_i2v_is_disabled_by_default(self):
+        with patch.dict(os.environ, {"WAN_I2V_ENABLED": "false"}, clear=False):
+            caps = self.client.get("/v1/capabilities").json()
+            self.assertFalse(caps["image_to_video"])
+            response = self.client.post("/v1/video/generate", data={
+                "prompt": "镜头缓慢推进，展示真实客房空间",
+                "orientation": "portrait",
+            }, files={"image": ("room.jpg", b"fake-image", "image/jpeg")})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("i2v_not_configured", response.text)
+
+    def test_wan_i2v_uses_local_model_and_returns_mp4(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            repo_dir = root / "Wan2.2"
+            repo_dir.mkdir()
+            (repo_dir / "generate.py").write_text("# test runner")
+            checkpoint_dir = root / "Wan2.2-TI2V-5B"
+            checkpoint_dir.mkdir()
+            (checkpoint_dir / "config.json").write_text("{}")
+
+            def fake_run(command, **kwargs):
+                output_path = Path(command[command.index("--save_file") + 1])
+                output_path.write_bytes(b"fake-mp4" * 300)
+                class Result:
+                    returncode = 0
+                    stdout = ""
+                    stderr = ""
+                return Result()
+
+            with patch.dict(os.environ, {
+                "WAN_I2V_ENABLED": "true",
+                "WAN_REPO_DIR": str(repo_dir),
+                "WAN_CHECKPOINT_DIR": str(checkpoint_dir),
+            }), patch.object(service, "check_wan_gpu", return_value=24), patch.object(service.subprocess, "run", side_effect=fake_run):
+                response = self.client.post("/v1/video/generate", data={
+                    "prompt": "镜头缓慢推进，展示真实客房空间",
+                    "orientation": "portrait",
+                }, files={"image": ("room.jpg", b"fake-image", "image/jpeg")})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "video/mp4")
+        self.assertEqual(response.headers["x-sn-video-engine"], "wan2.2-ti2v-5b")
+
     def test_music_is_explicitly_not_configured(self):
         response = self.client.post("/v1/music/generate")
         self.assertEqual(response.status_code, 501)

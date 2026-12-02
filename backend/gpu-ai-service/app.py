@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import os
@@ -10,6 +11,7 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -19,6 +21,8 @@ MAX_IMAGE_BYTES = 40 * 1024 * 1024
 MAX_TOTAL_BYTES = 120 * 1024 * 1024
 MAX_REFERENCE_FRAMES = 5
 MAX_REFERENCE_FRAME_BYTES = 1024 * 1024
+MAX_I2V_IMAGE_BYTES = 20 * 1024 * 1024
+_wan_job_lock = threading.Lock()
 
 app = FastAPI(title="SN Free-first AI Service", version=APP_VERSION)
 origins = [item.strip() for item in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if item.strip()]
@@ -54,6 +58,99 @@ def model_settings():
         "model": os.getenv("MODEL_NAME", "Qwen2.5-VL-3B-Instruct"),
         "api_key": os.getenv("MODEL_API_KEY", "").strip(),
     }
+
+
+def wan_i2v_settings():
+    """Return local Wan settings only when explicitly enabled and weights are present."""
+    if os.getenv("WAN_I2V_ENABLED", "false").lower() != "true":
+        return None
+    repo_dir = Path(os.getenv("WAN_REPO_DIR", "")).expanduser()
+    checkpoint_dir = Path(os.getenv("WAN_CHECKPOINT_DIR", "")).expanduser()
+    if not repo_dir.is_dir() or not (repo_dir / "generate.py").is_file():
+        raise HTTPException(status_code=503, detail="Wan 2.2 代码目录未配置或缺少 generate.py")
+    if not checkpoint_dir.is_dir() or not any(checkpoint_dir.iterdir()):
+        raise HTTPException(status_code=503, detail="Wan 2.2 TI2V-5B 模型权重目录未配置")
+    return {"repo_dir": str(repo_dir.resolve()), "checkpoint_dir": str(checkpoint_dir.resolve())}
+
+
+def check_wan_gpu():
+    try:
+        import torch
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="当前环境未安装 PyTorch/CUDA，Wan 图片转视频不可用") from exc
+    if not torch.cuda.is_available():
+        raise HTTPException(status_code=503, detail="未检测到可用 CUDA GPU，Wan 图片转视频不可用")
+    memory_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+    minimum_gb = float(os.getenv("WAN_MIN_VRAM_GB", "23"))
+    if memory_gb < minimum_gb:
+        raise HTTPException(status_code=503, detail=f"当前 GPU 显存约 {memory_gb:.1f}GB，低于 Wan 2.2 5B 配置要求")
+    return memory_gb
+
+
+async def run_wan_i2v(image_bytes, content_type, prompt, orientation):
+    settings = wan_i2v_settings()
+    if not settings:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "i2v_not_configured", "message": "Wan 2.2 本地图片转视频尚未启用；不会调用收费云服务"},
+        )
+    check_wan_gpu()
+    if not _wan_job_lock.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="当前已有视频生成任务，请等待完成后再试")
+    try:
+        with tempfile.TemporaryDirectory(prefix="sn-wan-i2v-") as temp_dir:
+            root = Path(temp_dir)
+            suffix = ".png" if content_type == "image/png" else ".webp" if content_type == "image/webp" else ".jpg"
+            input_path = root / ("input" + suffix)
+            output_path = root / "generated.mp4"
+            input_path.write_bytes(image_bytes)
+            size = "704*1280" if orientation == "portrait" else "1280*704"
+            command = [
+                os.getenv("PYTHON_EXECUTABLE", "python"),
+                str(Path(settings["repo_dir"]) / "generate.py"),
+                "--task", "ti2v-5B",
+                "--size", size,
+                "--frame_num", "121",
+                "--ckpt_dir", settings["checkpoint_dir"],
+                "--offload_model", "True",
+                "--convert_model_dtype",
+                "--t5_cpu",
+                "--image", str(input_path),
+                "--prompt", prompt,
+                "--save_file", str(output_path),
+            ]
+            child_env = os.environ.copy()
+            child_env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+            try:
+                result = await asyncio.to_thread(
+                    subprocess.run,
+                    command,
+                    cwd=settings["repo_dir"],
+                    capture_output=True,
+                    text=True,
+                    timeout=int(os.getenv("WAN_GENERATION_TIMEOUT_SECONDS", "1200")),
+                    check=False,
+                    env=child_env,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise HTTPException(status_code=504, detail="Wan 2.2 生成超时；请降低并发或稍后重试") from exc
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "Wan 2.2 推理失败")[-1800:]
+                raise HTTPException(status_code=502, detail="Wan 2.2 推理失败：" + detail)
+            if not output_path.is_file() or output_path.stat().st_size < 1024:
+                raise HTTPException(status_code=502, detail="Wan 2.2 没有生成有效 MP4 文件")
+            video_bytes = output_path.read_bytes()
+            return Response(
+                content=video_bytes,
+                media_type="video/mp4",
+                headers={
+                    "Content-Disposition": 'attachment; filename="sn-ai-shot.mp4"',
+                    "Cache-Control": "no-store",
+                    "X-SN-Video-Engine": "wan2.2-ti2v-5b",
+                },
+            )
+    finally:
+        _wan_job_lock.release()
 
 
 def consume_model_call():
@@ -217,6 +314,8 @@ async def capabilities():
         "director": configured,
         "media_analysis": configured,
         "video_analysis": configured,
+        "image_to_video": wan_i2v_settings() is not None,
+        "image_to_video_engine": "wan2.2-ti2v-5b" if wan_i2v_settings() is not None else None,
         "music_generation": False,
         "billing_mode": "local_model_only",
         "remote_fallback": False,
@@ -419,6 +518,26 @@ async def analyze_video(
             "notes": str(item.get("notes", ""))[:200],
         })
     return {"success": True, "segments": clean_segments}
+
+
+@app.post("/v1/video/generate")
+async def generate_image_to_video(
+    image: UploadFile = File(...),
+    prompt: str = Form(...),
+    orientation: str = Form("portrait"),
+):
+    content_type = (image.content_type or "").lower()
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=415, detail="图片转视频只支持 JPG、PNG 或 WebP 图片")
+    image_bytes = await image.read(MAX_I2V_IMAGE_BYTES + 1)
+    if not image_bytes or len(image_bytes) > MAX_I2V_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="输入图片为空或超过20MB")
+    clean_prompt = prompt.strip()
+    if len(clean_prompt) < 8 or len(clean_prompt) > 2000:
+        raise HTTPException(status_code=400, detail="动态镜头提示词长度必须为8到2000个字符")
+    if orientation not in {"portrait", "landscape"}:
+        raise HTTPException(status_code=400, detail="orientation 只支持 portrait 或 landscape")
+    return await run_wan_i2v(image_bytes, content_type, clean_prompt, orientation)
 
 
 @app.post("/v1/music/generate")
