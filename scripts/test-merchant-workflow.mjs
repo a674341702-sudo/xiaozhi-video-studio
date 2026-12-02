@@ -305,3 +305,14 @@ const outOfRangeVoice = auditMerchantTimeline({
 });
 assert.equal(outOfRangeVoice.valid, false, 'narration must not run past the end of the edit');
 console.log('镜头、字幕、旁白与配乐统一时间轴验收测试通过');
+
+const brandedOutroTimeline = auditMerchantTimeline({
+  shots: [{ start: 0, duration: 4 }, { start: 4, duration: 5 }],
+  subtitles: [{ startTime: 0, duration: 4 }, { startTime: 4, duration: 5 }],
+  narrationWindows: [{ start: 0.2, end: 3.1 }, { start: 4.2, end: 8.4 }],
+  storyDuration: 9,
+  totalDuration: 11.8,
+  musicDuration: 11.8
+});
+assert.equal(brandedOutroTimeline.valid, true,
+  'a branded outro may extend the music bed without extending story subtitles or narration');
