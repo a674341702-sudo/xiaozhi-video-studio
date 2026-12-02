@@ -3,7 +3,7 @@ import { applyDirectorStoryboard } from '../src/director-storyboard.js';
 
 const fallbackShotPlan = [
   { role: '门店亮相', caption: '欢迎光临', tip: '展示门头' },
-  { role: '产品展示', caption: '特色产品', tip: '展示产品' },
+  { role: '产品展示', caption: '特色产品', tip: '展示产品', shot_size: 'medium' },
   { role: '环境展示', caption: '舒适环境', tip: '展示环境' }
 ];
 const fallbackAssignments = [
@@ -109,11 +109,11 @@ console.log('Director shot pacing tests passed.');
 import { getMerchantShotPlan } from '../src/merchant-templates.js';
 const hotelGrammar = getMerchantShotPlan('酒店民宿', 6);
 assert.deepEqual(hotelGrammar.map(shot => shot.shot_size), [
-  'wide', 'wide', 'detail', 'wide', 'medium', 'wide'
+  'wide', 'wide', 'detail', 'wide', 'close_up', 'wide'
 ], 'hotel edits should establish room scale and reserve close detail for facilities');
 const restaurantGrammar = getMerchantShotPlan('餐饮探店', 6);
 assert.deepEqual(restaurantGrammar.map(shot => shot.shot_size), [
-  'wide', 'detail', 'wide', 'detail', 'close_up', 'wide'
+  'wide', 'close_up', 'wide', 'detail', 'close_up', 'wide'
 ], 'restaurant edits should alternate storefront, food detail, environment and closing context');
 assert.ok(hotelGrammar.every(shot => ['wide', 'medium', 'close_up', 'detail'].includes(shot.shot_size)));
 console.log('Director shot-size grammar tests passed.');
