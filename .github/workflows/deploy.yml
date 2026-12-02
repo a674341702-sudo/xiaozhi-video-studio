@@ -57,6 +57,8 @@ jobs:
             exit 1
           fi
           echo "Depth model and local WASM runtime prepared."
+      - name: Smoke-test downloaded Q8 model on CPU
+        run: node scripts/smoke-depth-model.mjs
       - run: npm run build
         env:
           BASE_PATH: /xiaozhi-video-studio/
