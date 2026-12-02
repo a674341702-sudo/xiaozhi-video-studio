@@ -18,11 +18,11 @@ By default, the service accepts only a loopback model endpoint:
 ```bash
 MODEL_BASE_URL=http://127.0.0.1:8001/v1
 MODEL_NAME=Qwen2.5-VL-3B-Instruct
-MAX_DAILY_MODEL_CALLS=80
+MAX_DAILY_MODEL_CALLS=30
 CORS_ALLOWED_ORIGINS=https://a674341702-sudo.github.io
 ```
 
-Start an OpenAI-compatible local inference server (for example vLLM) on the same GPU host, then start this API:
+Start an OpenAI-compatible local inference server on the same GPU host. Example command for a compatible vLLM installation (confirm CUDA/vLLM compatibility with the actual A10 image first):\n\n```bash\nvllm serve Qwen/Qwen2.5-VL-3B-Instruct --host 127.0.0.1 --port 8001 --served-model-name Qwen2.5-VL-3B-Instruct --max-model-len 8192 --gpu-memory-utilization 0.82\n```\n\nThen start this API:
 
 ```bash
 pip install -r requirements.txt
@@ -51,4 +51,4 @@ pip install -r requirements.txt
 python -m unittest -v test_app.py
 ```
 
-This service code is not deployed yet. The frontend must not be pointed at it until the GPU model server and HTTPS endpoint are running and verified.
+Important: an AI API having no per-call provider fee does not make the GPU instance itself free. Verify the remaining Aliyun free quota before starting an instance, monitor resource usage, and stop the instance when not in use.\n\nThis service code is not deployed yet. The frontend must not be pointed at it until the GPU model server and HTTPS endpoint are running and verified.
