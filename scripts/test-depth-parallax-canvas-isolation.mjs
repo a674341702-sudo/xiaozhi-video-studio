@@ -78,17 +78,16 @@ const preview = {
 CanvasPreview.prototype._renderImageClip.call(preview, main, clip, 1);
 
 const mainDraws = main.log.filter(item => item.type === 'drawImage');
-assert.equal(mainDraws.length, 1, 'main composition should receive one isolated surface');
-assert.equal(mainDraws[0].element, surface);
-assert.deepEqual(mainDraws[0].transform, { args: [1, 0, 0, 1, 0, 0] });
+assert.equal(mainDraws.length, 2, 'main composition should receive blurred fill and one isolated surface');
+assert.equal(mainDraws[0].element, photo, 'blurred fill must be drawn below depth layers');
+assert.equal(mainDraws[1].element, surface);
+assert.deepEqual(mainDraws[1].transform, { args: [1, 0, 0, 1, 0, 0] });
 assert.equal(main.globalAlpha, 1, 'main canvas state must be restored');
 
 const layerDraws = layer.log.filter(item => item.type === 'drawImage');
-assert.equal(layerDraws.length, 4, 'isolated surface contains blurred background and three depth layers');
-assert.equal(layerDraws[0].element, photo);
-assert.equal(layerDraws[0].composite, 'source-over');
-assert.deepEqual(layerDraws.slice(1).map(item => item.element), [layers.far, layers.middle, layers.near]);
-assert.ok(layerDraws.slice(1).every(item => item.composite === 'lighter'));
+assert.equal(layerDraws.length, 3, 'isolated surface contains only the three depth layers');
+assert.deepEqual(layerDraws.map(item => item.element), [layers.far, layers.middle, layers.near]);
+assert.ok(layerDraws.every(item => item.composite === 'lighter'));
 assert.equal(layer.globalCompositeOperation, 'source-over');
 
 clearDepthParallaxLayers(clip);
