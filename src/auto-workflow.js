@@ -19,6 +19,7 @@ import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
+import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getAiServiceBaseUrl } from './ai-service-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
@@ -937,9 +938,21 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     }
     const script = $('xzw-narration').value.trim().split(/[。！？!?；;\n]+/).map(s=>s.trim()).filter(Boolean);
     const customCaptions = $('xzw-captions').value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean);
-    const shotPlan = getMerchantShotPlan(profile.industry, files.length);
+    const fallbackShotPlan = getMerchantShotPlan(profile.industry, files.length);
     const mediaAssignments = getMediaAssignments();
-    const orderedAssignments = orderMerchantMediaAssignments(mediaAssignments);
+    const directorPlan = applyDirectorStoryboard({
+      storyboard: remoteProductionPlan?.storyboard,
+      fallbackShotPlan,
+      fallbackAssignments: orderMerchantMediaAssignments(mediaAssignments),
+      assetCount: files.length
+    });
+    const shotPlan = directorPlan.shotPlan;
+    const orderedAssignments = directorPlan.orderedAssignments;
+    if (directorPlan.reordered) {
+      setStatus('导演分镜已接管素材顺序和镜头角色，正在按导演方案编排成片……');
+    } else if (directorPlan.applied) {
+      setStatus('已采用导演提供的镜头角色和字幕建议，素材顺序保留原有安排……');
+    }
     const captions = customCaptions.length ? customCaptions : shotPlan.map(item => item.caption);
     const requirementCards = Array.from($('xzw-requirements').querySelectorAll('.xzw-requirement'));
     const requirementsByShot = new Map();

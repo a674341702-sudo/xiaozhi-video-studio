@@ -1,0 +1,56 @@
+/**
+ * Safely apply a remote director storyboard to the local merchant timeline.
+ * Asset ordering is accepted only when every uploaded asset is referenced once.
+ * Partial or malformed plans enrich shot roles/captions but never drop media.
+ */
+export function applyDirectorStoryboard({
+  storyboard,
+  fallbackShotPlan = [],
+  fallbackAssignments = [],
+  assetCount = 0
+} = {}) {
+  const shotPlan = Array.from(fallbackShotPlan, shot => ({ ...shot }));
+  const assignments = Array.from(fallbackAssignments, item => ({ ...item }));
+  if (!Array.isArray(storyboard) || !storyboard.length || !shotPlan.length) {
+    return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
+  }
+
+  const normalized = storyboard.slice(0, shotPlan.length).map((shot, shotIndex) => {
+    const assetIndex = Number(shot?.asset_index ?? shot?.assetIndex);
+    return {
+      shotIndex,
+      assetIndex: Number.isInteger(assetIndex) ? assetIndex : -1,
+      role: typeof shot?.role === 'string' ? shot.role.trim().slice(0, 80) : '',
+      caption: typeof shot?.caption === 'string' ? shot.caption.trim().slice(0, 120) : '',
+      tip: typeof shot?.tip === 'string' ? shot.tip.trim().slice(0, 180) : ''
+    };
+  });
+
+  for (const item of normalized) {
+    if (!shotPlan[item.shotIndex]) continue;
+    if (item.role) shotPlan[item.shotIndex].role = item.role;
+    if (item.caption) shotPlan[item.shotIndex].caption = item.caption;
+    if (item.tip) shotPlan[item.shotIndex].tip = item.tip;
+  }
+
+  const count = Math.max(0, Math.floor(Number(assetCount) || 0));
+  const indices = normalized.map(item => item.assetIndex);
+  const completeUniqueMapping = count > 0 &&
+    normalized.length === count &&
+    indices.every(index => Number.isInteger(index) && index >= 0 && index < count) &&
+    new Set(indices).size === count;
+
+  if (!completeUniqueMapping) {
+    return { shotPlan, orderedAssignments: assignments, applied: true, reordered: false };
+  }
+
+  return {
+    shotPlan,
+    orderedAssignments: normalized.map(item => ({
+      fileIndex: item.assetIndex,
+      shotIndex: item.shotIndex
+    })),
+    applied: true,
+    reordered: true
+  };
+}
