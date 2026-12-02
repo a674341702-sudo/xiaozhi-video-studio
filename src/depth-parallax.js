@@ -1,10 +1,9 @@
 /**
  * DOM-free depth-map helpers for the experimental 2.5D photo renderer.
  *
- * This module does not estimate depth and is not wired into production rendering.
- * It only prepares stable layer bands and camera-relative offsets once a verified
- * depth estimator supplies a depth map. A single photo still cannot reveal
- * occluded or unseen parts of a room.
+ * It prepares stable depth masks and camera-relative offsets for the shared
+ * preview/offline renderer. The separate depth-estimator module supplies maps.
+ * A single photo still cannot reveal occluded or unseen parts of a room.
  */
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
