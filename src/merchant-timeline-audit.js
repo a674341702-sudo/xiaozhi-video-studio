@@ -7,6 +7,7 @@ export function auditMerchantTimeline({
   subtitles = [],
   narrationWindows = [],
   totalDuration,
+  storyDuration = totalDuration,
   musicDuration = null,
   tolerance = 0.06
 } = {}) {
@@ -26,7 +27,7 @@ export function auditMerchantTimeline({
     }
     cursor = shot.start + shot.duration;
   }
-  if (Number.isFinite(totalDuration) && Math.abs(cursor - totalDuration) > tolerance) {
+  if (Number.isFinite(storyDuration) && Math.abs(cursor - storyDuration) > tolerance) {
     errors.push('镜头总时长与成片总时长不一致');
   }
   if (subtitles.length && subtitles.length !== shots.length) {
@@ -45,7 +46,7 @@ export function auditMerchantTimeline({
     const window = narrationWindows[index];
     if (!Number.isFinite(window?.start) || !Number.isFinite(window?.end) ||
         window.end <= window.start || window.start < -tolerance ||
-        window.end > totalDuration + tolerance) {
+        window.end > storyDuration + tolerance) {
       errors.push('第 ' + (index + 1) + ' 段旁白超出成片时间范围');
     }
   }

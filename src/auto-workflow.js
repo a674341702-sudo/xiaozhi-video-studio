@@ -1437,6 +1437,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         subtitles: subtitleClips,
         narrationWindows,
         totalDuration: cursor,
+        storyDuration: narrationDuration,
         musicDuration: musicTimelineClip?.duration ?? null
       });
       if (!timelineAudit.valid) {
