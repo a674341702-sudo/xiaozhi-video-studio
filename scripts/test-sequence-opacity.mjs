@@ -48,7 +48,7 @@ console.log('Spatial crossfade opacity tests passed.');
 
 const fadeClip = { keyframes: { opacity: spatialFade } };
 assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5), 0);
-assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.11), 0.5);
+assert.ok(Math.abs(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.11) - 0.5) < 1e-10);
 assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.22), 1);
 assert.equal(evaluateKeyframes(fadeClip.keyframes, 'opacity', 5.5), 1);
 console.log('Spatial crossfade interpolation tests passed.');
