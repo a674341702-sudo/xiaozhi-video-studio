@@ -96,25 +96,54 @@ function getFallbackCameraMotion(role, shotSize, beatIndex) {
   return beatIndex % 2 === 0 ? 'cinematic_push_in' : 'reveal_right_to_left';
 }
 
+function varyRepeatedFallbackMotion(motion, role, shotSize, beatIndex, previousMotion) {
+  if (!motion || motion !== previousMotion) return motion;
+  const label = String(role || '');
+  // Keep the final pull-back as a deliberate visual landing for the CTA.
+  if (/结尾|引导|优惠|到店|行动|预订|预约/.test(label) || beatIndex === 5) return motion;
+  // Consecutive close details should not feel like the same digital zoom.
+  if (/细节|菜品|产品|设施|制作|操作|材质/.test(label) || shotSize === 'detail' || shotSize === 'close_up') {
+    return beatIndex % 2 === 0 ? 'tilt_reveal_up' : 'reveal_left_to_right';
+  }
+  // For repeated wide/environment moves, change the axis rather than reversing
+  // the same zoom; this creates a clearer change of viewpoint between photos.
+  if (/房间|客房|空间|环境|公共区域|大厅|全景|交通|周边|位置/.test(label) || shotSize === 'wide') {
+    return beatIndex % 2 === 0 ? 'tilt_reveal_down' : 'cinematic_push_in';
+  }
+  return beatIndex % 2 === 0 ? 'tilt_reveal_up' : 'cinematic_pull_out';
+}
+
 export function getMerchantShotPlan(industry, count = 6) {
   const source = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
-  return Array.from({ length: Math.max(1, count) }, (_, index) => {
+  const plan = Array.from({ length: Math.max(1, count) }, (_, index) => {
     const item = source[index % source.length];
     const beatIndex = index % FALLBACK_STORY_BEATS.length;
+    const shotSize = item.shot_size || (/门头|外观|全景|空间|环境|房间/.test(item.role) ? 'wide' :
+      /细节|特写|菜品|产品|设施/.test(item.role) ? 'detail' : FALLBACK_SHOT_SIZES[beatIndex]);
     return {
       ...item,
       role: item.role + (index >= source.length ? '（补充镜头）' : ''),
       // Even without a remote director service, fallback shots follow a
       // recognizable hook → reveal → setup → detail → proof → CTA rhythm.
       story_beat: item.story_beat || FALLBACK_STORY_BEATS[beatIndex],
-      // Give consecutive photos distinct, story-led camera moves instead of
-      // repeating the same role-based Ken Burns animation on every shot.
-      // Build visual contrast into the edit: establish the space, reveal a subject,
-      // then alternate context and detail before returning to a clear closing frame.
-      shot_size: item.shot_size || (/门头|外观|全景|空间|环境|房间/.test(item.role) ? 'wide' :
-        /细节|特写|菜品|产品|设施/.test(item.role) ? 'detail' : FALLBACK_SHOT_SIZES[beatIndex]),
-      motion: item.motion || getFallbackCameraMotion(item.role, item.shot_size || FALLBACK_SHOT_SIZES[beatIndex], beatIndex),
+      shot_size: shotSize,
+      motion: item.motion || getFallbackCameraMotion(item.role, shotSize, beatIndex),
       transition_out: item.transition_out || FALLBACK_TRANSITIONS[beatIndex]
+    };
+  });
+  // Only adjust locally generated fallback moves. Explicit template/director
+  // motions remain untouched, and the CTA pull-back remains a purposeful ending.
+  return plan.map((shot, index) => {
+    const previous = plan[index - 1];
+    if (shot.motion !== previous?.motion || shot.motion !== getFallbackCameraMotion(
+      shot.role.replace('（补充镜头）', ''), shot.shot_size, index % FALLBACK_STORY_BEATS.length
+    ) || shot.motion === 'cinematic_pull_out' && (index % FALLBACK_STORY_BEATS.length) === 5) return shot;
+    return {
+      ...shot,
+      motion: varyRepeatedFallbackMotion(
+        shot.motion, shot.role, shot.shot_size,
+        index % FALLBACK_STORY_BEATS.length, previous.motion
+      )
     };
   });
 }
