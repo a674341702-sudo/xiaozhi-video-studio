@@ -991,7 +991,28 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const textTrack = composition.tracks.find(t => t.type === 'text');
     let musicFile = $('xzw-music').files?.[0];
     let voiceFile = $('xzw-voice').files?.[0] || pendingVoiceFile;
-    if (!voiceFile && isRemoteTtsConfigured()) {
+    const shotVoiceFiles = new Map();
+    const joinedShotNarration = shotPlan.map(shot => String(shot.narration || '').trim()).filter(Boolean).join('');
+    const narrationMatchesDirector = joinedShotNarration.replace(/\s+/g, '') === $('xzw-narration').value.trim().replace(/\s+/g, '');
+    const hasDirectorShotNarration = !voiceFile && isRemoteTtsConfigured() && shotPlan.length > 0 &&
+      shotPlan.every(shot => typeof shot.narration === 'string' && shot.narration.trim()) && narrationMatchesDirector;
+    if (hasDirectorShotNarration) {
+      const ttsGenerationVersion = productionGeneration;
+      $('xzw-generate').disabled = true;
+      try {
+        for (let index = 0; index < shotPlan.length; index++) {
+          const line = shotPlan[index].narration.trim();
+          setStatus('正在生成第 ' + (index + 1) + '/' + shotPlan.length + ' 段镜头同步旁白……');
+          const audioBlob = await synthesizeMerchantVoice({ text: line, voice: $('xzw-ai-voice')?.value || 'xiaozhi_zh_f_warm' });
+          if (ttsGenerationVersion !== productionGeneration) throw new Error('商家资料已变化，已取消过期分段配音任务');
+          shotVoiceFiles.set(index, createMerchantVoiceFile(audioBlob));
+        }
+      } catch (error) {
+        $('xzw-generate').disabled = false;
+        setStatus('镜头同步配音生成失败，当前时间线未清空：' + (error?.message || '未知错误') + '。请检查配音服务后重试。');
+        return;
+      }
+    } else if (!voiceFile && isRemoteTtsConfigured()) {
       const ttsGenerationVersion = productionGeneration;
       $('xzw-generate').disabled = true;
       setStatus('正在调用项目统一中文 AI 人声服务，请稍候……模型在服务器运行，手机无需下载。');
@@ -1009,7 +1030,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         return;
       }
     }
-    const audioFiles = [musicFile, voiceFile].filter(Boolean);
+    const audioFiles = [musicFile, voiceFile, ...shotVoiceFiles.values()].filter(Boolean);
     const audioBytes = audioFiles.reduce((total, file) => total + file.size, 0);
     const maxAudioFileBytes = 40 * 1024 * 1024;
     if (audioFiles.some(file => !file.size || file.size > maxAudioFileBytes) || audioBytes > 60 * 1024 * 1024) {
@@ -1022,7 +1043,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       return Number.isFinite(value) ? Math.min(150, Math.max(0, value)) / 100 : fallback;
     };
     const audioMix = getMerchantAudioMix({
-      hasVoice: Boolean(voiceFile),
+      hasVoice: Boolean(voiceFile || shotVoiceFiles.size),
       keepOriginalAudio: $('xzw-original-audio').checked,
       musicVolume: readVolumePercent('xzw-music-volume', null),
       voiceVolume: readVolumePercent('xzw-voice-volume', 1),
@@ -1191,6 +1212,30 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           subtitleClips.push(subtitleClip);
         }
         shots.push({name:file.name,role:assignedShot?.role || '门店展示',caption,start:cursor,duration:shotDuration});
+        const shotVoiceFile = shotVoiceFiles.get(assignedShotIndex);
+        if (shotVoiceFile) {
+          const voice = await mediaManager.importFile(shotVoiceFile, { startTime: cursor, trackIndex: 5 });
+          assertGenerationCurrent();
+          const voiceTrack = voice ? composition.getTrack(voice.trackId) : null;
+          if (!voice || voice.type !== 'audio' || !voice.file || !voiceTrack || voiceTrack.type !== 'audio' ||
+              voiceTrack.muted || !voiceTrack.visible || !Number.isFinite(voice.duration) || voice.duration <= 0.1) {
+            throw new Error('第 ' + (i + 1) + ' 段镜头同步配音未能正确进入音频轨道，已停止生成。');
+          }
+          const sourceDuration = voice.duration;
+          if (sourceDuration > shotDuration + 0.35) {
+            throw new Error('第 ' + (i + 1) + ' 段旁白需要 ' + sourceDuration.toFixed(1) + ' 秒，超过当前镜头 ' + shotDuration.toFixed(1) + ' 秒；为避免把一句话硬切断，请缩短这段口播或给该镜头增加时长后重试。');
+          }
+          voice.startTime = cursor;
+          voice.trimStart = 0;
+          voice.loop = false;
+          voice.volume = audioMix.voice;
+          voice.duration = sourceDuration;
+          voice.trimEnd = voice.duration;
+          voice.keyframes = null;
+          console.info('[小智镜头配音] 已按镜头对齐', {
+            shotIndex: assignedShotIndex, start: cursor, sourceDuration, duration: voice.duration
+          });
+        }
         previousTransitionDuration = transitionOut;
         cursor += shotDuration;
         onCompositionChanged();
@@ -1317,13 +1362,13 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       canvasPreview.setCurrentTime(0);
       saveProfile();
       const missingAudio = [];
-      if (!voiceFile) missingAudio.push(isRemoteTtsConfigured() ? '尚未生成配音' : 'AI 人声服务尚未连接（部署后自动生成）');
+      if (!voiceFile && !shotVoiceFiles.size) missingAudio.push(isRemoteTtsConfigured() ? '尚未生成配音' : 'AI 人声服务尚未连接（部署后自动生成）');
       if (!musicFile) missingAudio.push('尚未添加背景音乐');
       const durationNote = cursor < targetSeconds - 0.5
         ? '\n说明：当前素材实际可用时长约 ' + cursor.toFixed(1) + ' 秒，短于目标 ' + targetSeconds + ' 秒。视频素材保持原速，不会为了凑时长而强行慢放或重复画面。'
         : '';
-      const voiceDurationNote = voiceFile ? getVoiceCoverageNote(voiceSourceDuration, narrationDuration) : '';
-      setStatus('完成：已编排 ' + shots.length + ' 个镜头' + (musicFile ? (usingDefaultMusic ? '、内置原创轻音乐' : usingRemoteMusic ? '、远程原创配乐' : '、背景音乐') : '') + (voiceFile ? '、配音' : '') + '。现在可以播放预览；如需修改，可在时间线上调整字幕和镜头。' + durationNote + (voiceDurationNote ? '\n配音检查：' + voiceDurationNote : '') + (narrationDraftOmittedLines || narrationDraftTruncated ? '\n提醒：配音稿为适配手机合成长度已精简，请核对旁白；完整商家要求仍保留在镜头清单。' : '') + (missingAudio.length ? '\n提醒：' + missingAudio.join('、') + '，导出前可返回上方补充音频。' : ''));
+      const voiceDurationNote = voiceFile ? getVoiceCoverageNote(voiceSourceDuration, narrationDuration) : shotVoiceFiles.size ? '已按每个镜头分别生成旁白并放入对应时间点。' : '';
+      setStatus('完成：已编排 ' + shots.length + ' 个镜头' + (musicFile ? (usingDefaultMusic ? '、内置原创轻音乐' : usingRemoteMusic ? '、远程原创配乐' : '、背景音乐') : '') + ((voiceFile || shotVoiceFiles.size) ? '、配音' : '') + '。现在可以播放预览；如需修改，可在时间线上调整字幕和镜头。' + durationNote + (voiceDurationNote ? '\n配音检查：' + voiceDurationNote : '') + (narrationDraftOmittedLines || narrationDraftTruncated ? '\n提醒：配音稿为适配手机合成长度已精简，请核对旁白；完整商家要求仍保留在镜头清单。' : '') + (missingAudio.length ? '\n提醒：' + missingAudio.join('、') + '，导出前可返回上方补充音频。' : ''));
 
       const restrictions = requirementCards.map(card => card.querySelector('.xzw-requirement-text')?.value.trim() || '').filter(isRestrictionRequirement);
       $('xzw-shots').innerHTML = '<h3 style="font-size:14px;margin:14px 0 6px">镜头清单 · 已落实商家要求</h3>' +

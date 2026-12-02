@@ -51,7 +51,11 @@ assert.match(workflow, /let voiceFile = \$\('xzw-voice'\)\.files\?\.\[0\] \|\| p
 assert.match(workflow, /voiceFile = createMerchantVoiceFile\(audioBlob\)/);
 assert.match(workflow, /pendingVoiceFile = voiceFile/);
 assert.match(workflow, /createDefaultMusicFile\(\{ industry: profile\.industry \}\)/);
-assert.match(workflow, /if \(!voiceFile\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
+assert.match(workflow, /if \(!voiceFile && !shotVoiceFiles\.size\) missingAudio\.push\(isRemoteTtsConfigured\(\)/);
+assert.match(workflow, /hasDirectorShotNarration/);
+assert.match(workflow, /shotVoiceFiles\.get\(assignedShotIndex\)/);
+assert.match(workflow, /为避免把一句话硬切断/);
+assert.match(workflow, /joinedShotNarration/);
 assert.match(client, /response\.headers\.get\('content-type'\)/);
 assert.match(client, /hasId3Header/);
 assert.match(client, /MAX_TTS_AUDIO_BYTES/);
