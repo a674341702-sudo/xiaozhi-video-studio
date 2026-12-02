@@ -24,8 +24,7 @@ export function applyDirectorStoryboard({
       caption: typeof shot?.caption === 'string' ? shot.caption.trim().slice(0, 120) : '',
       tip: typeof shot?.tip === 'string' ? shot.tip.trim().slice(0, 180) : '',
       motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down'].includes(shot?.motion) ? shot.motion : '',
-      transitionOut: shot?.transition_out === 'crossfade' ? 'crossfade' : 'cut',
-      focus: Number.isFinite(Number(shot?.focus_x)) && Number.isFinite(Number(shot?.focus_y)) && Number(shot.focus_x) >= 0 && Number(shot.focus_x) <= 1 && Number(shot.focus_y) >= 0 && Number(shot.focus_y) <= 1 ? { x: Number(shot.focus_x), y: Number(shot.focus_y) } : null
+      transitionOut: shot?.transition_out === 'crossfade' ? 'crossfade' : 'cut'
     };
   });
 
@@ -36,7 +35,6 @@ export function applyDirectorStoryboard({
     if (item.tip) shotPlan[item.shotIndex].tip = item.tip;
     if (item.motion) shotPlan[item.shotIndex].motion = item.motion;
     shotPlan[item.shotIndex].transition_out = item.transitionOut;
-    if (item.focus) shotPlan[item.shotIndex].focus = item.focus;
   }
 
   const count = Math.max(0, Math.floor(Number(assetCount) || 0));

@@ -178,7 +178,7 @@ async def analyze_video_asset(video_bytes):
         "你正在分析商家上传的视频素材。根据按时间顺序给出的关键帧，输出严格 JSON："
         "scene（整体场景）、role（适合宣传片的镜头角色）、subject（主体）、description（只写可见事实）、"
         "ocr_text（能确认的画面文字）、motion_hint（仅能从关键帧推断时写可能的运镜，否则写静态/未知）、"
-        "confidence（0到1）。不得编造画面外信息。视频时长：" + str(round(duration, 2)) + "秒。"
+        "focus_x、focus_y（主体中心归一化坐标0到1，左上为0,0；若无法判断填0.5,0.5）、confidence（0到1）。不得编造画面外信息。视频时长：" + str(round(duration, 2)) + "秒。"
     }]
     for frame in frames:
         content.append({"type": "text", "text": "视频时间点：" + str(round(frame["timestamp"], 2)) + "秒"})

@@ -53,7 +53,7 @@ class GpuAiServiceTests(unittest.TestCase):
             response = self.client.post("/v1/production/plan", json={
                 "brief": {"industry": "酒店"},
                 "assets": [{"name": "room.jpg"}, {"name": "lobby.jpg"}],
-                "visual_analysis": [{"asset_index": 0, "role": "房间全景"}],
+                "visual_analysis": [{"asset_index": 0, "role": "房间全景", "focus_x": 0.66, "focus_y": 0.4}],
                 "target_seconds": 30,
             })
         self.assertEqual(response.status_code, 200)
@@ -62,6 +62,8 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertEqual(response.json()["storyboard"][0]["transition_out"], "crossfade")
         self.assertEqual(response.json()["storyboard"][0]["focus_x"], 0.72)
         self.assertEqual(response.json()["storyboard"][0]["focus_y"], 0.35)
+        self.assertEqual(response.json()["storyboard"][1]["focus_x"], 0.66)
+        self.assertEqual(response.json()["storyboard"][1]["focus_y"], 0.4)
 
     def test_director_rejects_duplicate_asset_indices(self):
         model_result = {

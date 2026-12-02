@@ -4,7 +4,7 @@
  * This is a deterministic 2D camera-motion fallback, not AI depth reconstruction.
  * A later depth-map renderer can consume the same shot role and timeline interval.
  */
-export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '', motion = '', focus = null) {
+export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '', motion = '') {
   const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const shotIndex = Math.abs(Math.trunc(finite(index))) % 4;
   const frameWidth = Math.max(0, finite(width));
@@ -17,15 +17,6 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
     { time: start, value: cleanZero(from), easing: 'easeInOut' },
     { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
   ];
-  const applyFocus = keyframes => {
-    const focusX = Number(focus?.x);
-    const focusY = Number(focus?.y);
-    if (!Number.isFinite(focusX) || !Number.isFinite(focusY) || focusX < 0 || focusX > 1 || focusY < 0 || focusY > 1) return keyframes;
-    const offsetX = Math.max(-frameWidth * 0.04, Math.min(frameWidth * 0.04, (0.5 - focusX) * frameWidth * 0.12));
-    const offsetY = Math.max(-frameHeight * 0.04, Math.min(frameHeight * 0.04, (0.5 - focusY) * frameHeight * 0.12));
-    const shift = (frames, offset) => frames.map((frame, pointIndex) => ({ ...frame, value: cleanZero(frame.value + offset * (pointIndex === 0 ? 0.35 : 1)) }));
-    return { ...keyframes, x: shift(keyframes.x, offsetX), y: shift(keyframes.y, offsetY) };
-  };
 
   const requestedMotion = String(motion || '').trim();
   const motionProfiles = {
@@ -38,11 +29,11 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   };
   const profile = motionProfiles[requestedMotion];
   if (profile) {
-    return applyFocus({
+    return {
       scale: pair(...profile.scale),
       x: pair(profile.x[0] * frameWidth, profile.x[1] * frameWidth),
       y: pair(profile.y[0] * frameHeight, profile.y[1] * frameHeight)
-    });
+    };
   }
 
   const shotRole = String(role || '');
@@ -53,30 +44,30 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   // Storefront: a controlled left-to-right sign scan with a modest push-in.
   // This does not split/animate individual Chinese glyphs; OCR masking is a later stage.
   if (isSignOrStorefront) {
-    return applyFocus({
+    return {
       scale: pair(1.075, 1.12),
       x: pair(frameWidth * 0.028, -frameWidth * 0.028),
       y: pair(0, 0)
-    });
+    };
   }
 
   // Room/environment: slow lateral sweep plus a slight vertical parallax cue.
   // It simulates a camera move; it cannot reveal unseen parts of a single photo.
   if (isRoomOrEnvironment) {
-    return applyFocus({
+    return {
       scale: pair(1.045, 1.095),
       x: pair(-frameWidth * 0.022, frameWidth * 0.022),
       y: pair(frameHeight * 0.008, -frameHeight * 0.008)
-    });
+    };
   }
 
   // Product/food/feature detail: deliberate close-up rather than a generic pan.
   if (isDetail) {
-    return applyFocus({
+    return {
       scale: pair(1.035, 1.14),
       x: pair(frameWidth * 0.006, -frameWidth * 0.006),
       y: pair(frameHeight * 0.004, -frameHeight * 0.004)
-    });
+    };
   }
 
   // Backward-compatible gentle Ken Burns fallback for unclassified shots.
@@ -91,9 +82,9 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   const toX = -fromX;
   const fromY = horizontal ? 0 : (reverse ? -panY : panY);
   const toY = -fromY;
-  return applyFocus({
+  return {
     scale: pair(startScale, endScale),
     x: pair(fromX, toX),
     y: pair(fromY, toY)
-  });
+  };
 }
