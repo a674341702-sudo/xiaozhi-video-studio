@@ -12,7 +12,7 @@ import { getSubtitleSafeLayout } from './text-layout.js';
 import { getSubtitleFontSize } from './subtitle-sizing.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { estimateImageDepth, isHotelSpatialShot } from './depth-estimator.js';
-import { createDepthLayerCanvases, setDepthParallaxLayers } from './depth-parallax.js';
+import { createDepthLayerCanvases, getHotelDepthParallaxProfile, setDepthParallaxLayers } from './depth-parallax.js';
 import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
 import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
@@ -1093,7 +1093,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
                 clip.element, depth.data, depth.width, depth.height,
                 { maxDimension: 768, nearIsHigh: depth.nearIsHigh }
               );
-              if (!setDepthParallaxLayers(clip, layers, { maxShiftRatio: 0.012 })) {
+              const cameraProfile = getHotelDepthParallaxProfile(assignedShot?.role || '', i);
+              if (!setDepthParallaxLayers(clip, layers, cameraProfile)) {
                 throw new Error('客房景深图层注册失败');
               }
               setStatus('客房空间层次识别完成，正在安排前景、中景和背景的差速镜头……');
