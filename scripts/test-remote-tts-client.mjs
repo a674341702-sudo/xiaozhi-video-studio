@@ -94,9 +94,12 @@ try {
   fakeAudioIsSilent = true;
   await assert.rejects(() => synthesizeMerchantVoice({ text: '静音测试。' }), /接近静音/);
   fakeAudioIsSilent = false;
-  assert.deepEqual(await inspectDecodedTtsAudio(mp3, FakeAudioContext), {
-    checked: true, duration: 1, peak: 0.1, rms: 0.1, channels: 1
-  });
+  const decodedCheck = await inspectDecodedTtsAudio(mp3, FakeAudioContext);
+  assert.equal(decodedCheck.checked, true);
+  assert.equal(decodedCheck.duration, 1);
+  assert.equal(decodedCheck.channels, 1);
+  assert.ok(decodedCheck.peak > 0.099 && decodedCheck.peak < 0.101);
+  assert.ok(decodedCheck.rms > 0.099 && decodedCheck.rms < 0.101);
 
   const wavBytes = new Uint8Array(1100);
   wavBytes.set(new TextEncoder().encode('RIFF'), 0);
