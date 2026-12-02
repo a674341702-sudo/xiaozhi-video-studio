@@ -4,7 +4,7 @@
  * This is a deterministic 2D camera-motion fallback, not AI depth reconstruction.
  * A later depth-map renderer can consume the same shot role and timeline interval.
  */
-export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '') {
+export function getPhotoMotionKeyframes(index, width, height, startTime, duration, role = '', motion = '') {
   const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const shotIndex = Math.abs(Math.trunc(finite(index))) % 4;
   const frameWidth = Math.max(0, finite(width));
@@ -17,6 +17,24 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
     { time: start, value: cleanZero(from), easing: 'easeInOut' },
     { time: endTime, value: cleanZero(to), easing: 'easeInOut' }
   ];
+
+  const requestedMotion = String(motion || '').trim();
+  const motionProfiles = {
+    push_in: { scale: [1.045, 1.13], x: [0, 0], y: [0, 0] },
+    pull_out: { scale: [1.13, 1.045], x: [0, 0], y: [0, 0] },
+    pan_left_to_right: { scale: [1.08, 1.08], x: [-0.024, 0.024], y: [0, 0] },
+    pan_right_to_left: { scale: [1.08, 1.08], x: [0.024, -0.024], y: [0, 0] },
+    tilt_up: { scale: [1.075, 1.075], x: [0, 0], y: [0.02, -0.02] },
+    tilt_down: { scale: [1.075, 1.075], x: [0, 0], y: [-0.02, 0.02] }
+  };
+  const profile = motionProfiles[requestedMotion];
+  if (profile) {
+    return {
+      scale: pair(...profile.scale),
+      x: pair(profile.x[0] * frameWidth, profile.x[1] * frameWidth),
+      y: pair(profile.y[0] * frameHeight, profile.y[1] * frameHeight)
+    };
+  }
 
   const shotRole = String(role || '');
   const isSignOrStorefront = /门头|店招|招牌文字|招牌字|外观位置|门店亮相|开场吸引|氛围开场/.test(shotRole);

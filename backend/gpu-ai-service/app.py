@@ -230,7 +230,7 @@ async def production_plan(request: ProductionRequest):
     prompt = (
         "你是中国本地商家的短视频导演。只使用用户提供的商家事实和素材分析，不得虚构价格、地址、服务或设施。"
         "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。"
-        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip。"
+        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip、motion；motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一。"
         "镜头顺序要形成真实宣传故事：门头/外观开场、空间/环境、产品/服务细节、信任与到店引导；"
         "只能根据 visual_analysis 决定场景角色，不确定时使用中性角色，不得编造照片里没有的内容。"
         "narration 用自然口语中文，长度适合目标时长；caption 短而清楚。"
@@ -267,6 +267,7 @@ async def production_plan(request: ProductionRequest):
             "role": str(shot.get("role", "门店展示"))[:80],
             "caption": str(shot.get("caption", ""))[:120],
             "tip": str(shot.get("tip", ""))[:180],
+            "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down"} else "",
         })
     if len(seen) != len(assets):
         raise HTTPException(status_code=502, detail="导演分镜没有覆盖全部素材")

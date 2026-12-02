@@ -14,7 +14,7 @@ const fallbackAssignments = [
 
 const directed = applyDirectorStoryboard({
   storyboard: [
-    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房' },
+    { asset_index: 2, role: '房间全景', caption: '宽敞舒适的客房', motion: 'pan_left_to_right' },
     { asset_index: 0, role: '外观位置', caption: '酒店外观' },
     { asset_index: 1, role: '设施细节', caption: '精致卫浴细节' }
   ],
@@ -30,6 +30,7 @@ assert.deepEqual(directed.orderedAssignments, [
   { fileIndex: 1, shotIndex: 2 }
 ]);
 assert.equal(directed.shotPlan[0].role, '房间全景');
+assert.equal(directed.shotPlan[0].motion, 'pan_left_to_right');
 assert.equal(directed.shotPlan[2].caption, '精致卫浴细节');
 assert.equal(fallbackShotPlan[0].role, '门店亮相', 'input plan must not be mutated');
 
@@ -46,7 +47,7 @@ assert.equal(partial.shotPlan[0].role, '房间全景');
 
 const duplicate = applyDirectorStoryboard({
   storyboard: [
-    { asset_index: 0, role: '门头' },
+    { asset_index: 0, role: '门头', motion: 'fly_through' },
     { asset_index: 0, role: '客房' },
     { asset_index: 2, role: '设施' }
   ],
@@ -55,6 +56,7 @@ const duplicate = applyDirectorStoryboard({
   assetCount: 3
 });
 assert.equal(duplicate.reordered, false);
+assert.equal(duplicate.shotPlan[0].motion || '', '');
 assert.deepEqual(duplicate.orderedAssignments, fallbackAssignments);
 
 const invalid = applyDirectorStoryboard({
