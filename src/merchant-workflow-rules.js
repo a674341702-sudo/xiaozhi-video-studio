@@ -270,6 +270,25 @@ export function suggestMerchantShotIndex(fileName, planRoles = []) {
     [/地址|定位|地图|交通|电话/, /到店引导|预约引导|购买引导|预订引导/]
   ];
   const roles = Array.from(planRoles || []).map(role => typeof role === 'string' ? role : String(role?.role || ''));
+  // Hotel-specific filename hints are more precise than the generic "environment"
+  // rule. They are suggestions only: camera-roll filenames without clues remain
+  // in upload order, and merchants can always override the selected shot.
+  const hotelHints = [
+    [/卫浴|浴室|卫生间|洗手间|淋浴|浴缸|马桶|洗手台|盥洗/, /设施细节/],
+    [/大堂|大厅|前厅|休息区|公共区域|泳池|游泳池|健身房|会议室|餐厅|咖啡厅|早餐厅/, /公共空间/],
+    [/前台|接待台|接待处|预订处/, /预订引导/],
+    [/周边|道路|交通|停车场|地铁|公交|导航|地图/, /周边交通/],
+    [/门头|外观|楼栋|入口|酒店招牌|民宿招牌/, /外观位置/],
+    [/卧室|客房|房间|套房|床铺|床景|窗景|阳台|房型/, /房间全景/]
+  ];
+  const isHotelPlan = roles.some(role => /外观位置|房间全景|设施细节|公共空间|周边交通|预订引导/.test(role));
+  if (isHotelPlan) {
+    for (const [filePattern, rolePattern] of hotelHints) {
+      if (!filePattern.test(name)) continue;
+      const index = roles.findIndex(role => rolePattern.test(role));
+      if (index >= 0) return index;
+    }
+  }
   for (const [filePattern, rolePattern] of rules) {
     if (!filePattern.test(name)) continue;
     const index = roles.findIndex(role => rolePattern.test(role));
