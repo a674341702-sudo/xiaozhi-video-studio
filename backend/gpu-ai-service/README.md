@@ -1,13 +1,13 @@
 # SN Free-first GPU AI Service
 
-This is the backend API expected by the SN frontend. It is designed to run beside a self-hosted OpenAI-compatible model server on an Aliyun GPU instance. It does not call a paid AI provider or automatically fall back to one.
+The Docker image installs `ffmpeg`/`ffprobe` for temporary video keyframe extraction. Uploaded video files and extracted frames live only in a temporary directory and are deleted after analysis. The current video understanding is sparse keyframe sampling, not full-frame or real-time motion tracking.\n\nThis is the backend API expected by the SN frontend. It is designed to run beside a self-hosted OpenAI-compatible model server on an Aliyun GPU instance. It does not call a paid AI provider or automatically fall back to one.
 
 ## Routes
 
 - `GET /health`
 - `GET /v1/capabilities`
 - `POST /v1/production/plan` — director narration, captions and one-to-one storyboard.
-- `POST /v1/media/analyze` — multipart merchant photos/videos; image files are analyzed by the local vision model.
+- `POST /v1/media/analyze` — multipart merchant photos and videos; photos are analyzed directly, videos are sampled at three time points using local `ffmpeg`/`ffprobe`, then analyzed by the local vision model.
 - `POST /v1/video/analyze` — up to five compressed reference-video keyframes.
 - `POST /v1/music/generate` — explicitly returns 501 until a commercially licensed music provider is configured. The frontend then uses its local original-music fallback.
 
