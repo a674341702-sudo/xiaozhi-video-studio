@@ -19,7 +19,7 @@ export function getPhotoMotionKeyframes(index, width, height, startTime, duratio
   ];
 
   const shotRole = String(role || '');
-  const isSignOrStorefront = /门头|招牌|外观位置|门店亮相|开场吸引|氛围开场/.test(shotRole);
+  const isSignOrStorefront = /门头|店招|招牌文字|招牌字|外观位置|门店亮相|开场吸引|氛围开场/.test(shotRole);
   const isRoomOrEnvironment = /房间|客房|空间|环境|公共区域|大厅/.test(shotRole);
   const isDetail = /细节|菜品|产品|设施|制作|操作/.test(shotRole);
 
