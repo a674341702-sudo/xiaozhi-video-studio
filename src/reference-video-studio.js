@@ -1,3 +1,5 @@
+import { analyzeReferenceVideoKeyframes } from './vision/reference-video-client.js';
+
 /**
  * Reference-video study mode.
  * Uses a user-provided reference clip to create a visual shot guide.
@@ -94,6 +96,7 @@ export function initReferenceVideoStudio(workflowModal) {
     workflowModal.dataset.referenceNotes = '';
     workflowModal.dataset.referenceKeyframes = '';
     workflowModal.dataset.referenceDuration = '';
+    workflowModal.dataset.referenceAnalysis = '';
     plan.textContent = '选择参考视频后，可以提取关键画面并记录镜头节奏。';
   }
 
@@ -103,6 +106,7 @@ export function initReferenceVideoStudio(workflowModal) {
     workflowModal.dataset.referenceNotes = '';
     workflowModal.dataset.referenceKeyframes = '';
     workflowModal.dataset.referenceDuration = '';
+    workflowModal.dataset.referenceAnalysis = '';
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     const file = fileInput.files?.[0];
     if (!file) return;
@@ -161,6 +165,8 @@ export function initReferenceVideoStudio(workflowModal) {
       canvas.width = width;
       canvas.height = Math.min(560, height);
       const points = [0.08, 0.30, 0.52, 0.74, 0.92].map(p => Math.max(0, (duration - 0.1) * p));
+      const analysisFrames = [];
+      const analysisTimes = [];
       workflowModal.dataset.referenceKeyframes = points.map(value => value.toFixed(2)).join(',');
       workflowModal.dataset.referenceDuration = String(duration);
       for (let i = 0; i < points.length; i++) {
@@ -168,6 +174,8 @@ export function initReferenceVideoStudio(workflowModal) {
         ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
         if (!blob) continue;
+        analysisFrames.push(blob);
+        analysisTimes.push(points[i]);
         const url = URL.createObjectURL(blob);
         frameUrls.push(url);
         const card = document.createElement('div');
@@ -182,8 +190,28 @@ export function initReferenceVideoStudio(workflowModal) {
         card.append(img, label);
         frames.append(card);
       }
-      plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面。请观察每个时间点的景别、主体、运镜和字幕，再填写下面的镜头结构。画面样本只用于当前页面分析。';
       player.pause();
+      plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面，正在尝试 AI 分析镜头结构……';
+      try {
+        const analysis = await analyzeReferenceVideoKeyframes(analysisFrames, analysisTimes, duration);
+        if (analysis?.length) {
+          workflowModal.dataset.referenceAnalysis = JSON.stringify(analysis);
+          const summary = analysis.map(segment =>
+            segment.start_seconds.toFixed(1) + '–' + segment.end_seconds.toFixed(1) + '秒｜' +
+            [segment.scene, segment.shot_size, segment.camera_motion, segment.caption_rhythm].filter(Boolean).join('；') +
+            (segment.notes ? '。' + segment.notes : '')
+          );
+          const generatedNotes = 'AI参考视频镜头分析（仅提取抽象拍摄方法，不复用原视频素材）：\\n' + summary.join('\\n');
+          $('xzw-reference-notes').value = generatedNotes;
+          workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
+          plan.textContent = 'AI 分析完成：识别出 ' + analysis.length + ' 个镜头节奏段落。已填入镜头结构，可继续编辑后生成仿拍建议。\\n\\n' + summary.join('\\n');
+        } else {
+          plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面。AI 分析服务尚未配置；你仍可手动记录镜头结构。';
+        }
+      } catch (analysisError) {
+        console.warn('[小智参考视频] AI分析暂不可用，保留关键帧供手动观察：', analysisError);
+        plan.textContent = '关键画面已提取，但 AI 分析暂不可用：' + (analysisError?.message || '服务未就绪') + '。可继续手动填写镜头结构。';
+      }
     } catch (error) {
       plan.textContent = '提取失败：' + (error?.message || '未知错误') + '。可以播放参考视频，手动记录镜头节奏。';
     } finally {
