@@ -54,8 +54,8 @@ export function getDepthLayerBands(depthValues, { nearIsHigh = true } = {}) {
   return {
     valid: true,
     count: values.length,
-    farMax: nearIsHigh ? first : 1 - first,
-    nearMin: nearIsHigh ? second : 1 - second,
+    farMax: nearIsHigh ? first : 1 - second,
+    nearMin: nearIsHigh ? second : 1 - first,
     nearIsHigh
   };
 }
@@ -79,4 +79,64 @@ export function getDepthParallaxOffsets(progress, maxShift, direction = 'horizon
     middle: make(1),
     near: make(1.8)
   };
+}
+
+
+function smoothstep(edge0, edge1, value) {
+  if (edge0 === edge1) return value < edge0 ? 0 : 1;
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Build three soft alpha masks from a normalized depth map.
+ * Every pixel's layer alphas sum to 255 (within integer rounding), so the
+ * stationary composite has no segmentation holes. Camera translation can
+ * still expose unseen background; callers must use a conservative shift and
+ * background fill rather than pretending the photo contains hidden geometry.
+ */
+export function createDepthLayerMasks(depthValues, { nearIsHigh = true, feather = 0.08 } = {}) {
+  if (!depthValues || typeof depthValues.length !== 'number' || depthValues.length < 3) {
+    return { valid: false, count: 0, far: new Uint8ClampedArray(0), middle: new Uint8ClampedArray(0), near: new Uint8ClampedArray(0) };
+  }
+
+  const bands = getDepthLayerBands(depthValues, { nearIsHigh });
+  const count = depthValues.length;
+  const far = new Uint8ClampedArray(count);
+  const middle = new Uint8ClampedArray(count);
+  const near = new Uint8ClampedArray(count);
+  if (!bands.valid) return { valid: false, count, far, middle, near };
+
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const value = Number(depthValues[i]);
+    if (Number.isFinite(value)) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  const range = max - min;
+  if (!(range > 1e-8)) return { valid: false, count, far, middle, near };
+
+  const softness = clamp(Number(feather) || 0, 0, 0.25);
+  for (let i = 0; i < count; i++) {
+    const value = Number(depthValues[i]);
+    if (!Number.isFinite(value)) {
+      far[i] = 0; middle[i] = 255; near[i] = 0;
+      continue;
+    }
+
+    const normalized = (value - min) / range;
+    const oriented = nearIsHigh ? normalized : 1 - normalized;
+    const farWeight = 1 - smoothstep(bands.farMax - softness, bands.farMax + softness, oriented);
+    const nearWeight = smoothstep(bands.nearMin - softness, bands.nearMin + softness, oriented);
+    let middleWeight = Math.max(0, 1 - farWeight - nearWeight);
+    const total = farWeight + middleWeight + nearWeight || 1;
+    far[i] = Math.round((farWeight / total) * 255);
+    middle[i] = Math.round((middleWeight / total) * 255);
+    near[i] = Math.round((nearWeight / total) * 255);
+  }
+
+  return { valid: true, count, far, middle, near, bands };
 }
