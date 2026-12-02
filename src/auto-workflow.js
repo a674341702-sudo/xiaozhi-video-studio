@@ -18,6 +18,7 @@ import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from
 import { getSequenceEdgeOpacity, getSpatialCrossfadeOpacity, mergeOpacityKeyframes } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
 import { getAudioFadeKeyframes } from './audio-fades.js';
+import { getNarrationAwareMusicKeyframes } from './narration-music-ducking.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
@@ -1267,6 +1268,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           voice.loop = false;
           voice.volume = audioMix.voice;
           voice.duration = sourceDuration;
+          narrationWindows.push({ start: cursor, end: cursor + sourceDuration });
           voice.trimEnd = voice.duration;
           voice.keyframes = null;
           console.info('[小智镜头配音] 已按镜头对齐', {
@@ -1349,6 +1351,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           console.warn('[小智商家短视频] 内置配乐生成失败，将保留无配乐成片能力', musicError);
         }
       }
+      const narrationWindows = [];
+      let musicTimelineClip = null;
       if (musicFile) {
         const music = await mediaManager.importFile(musicFile, { startTime: 0, trackIndex: 4 });
         assertGenerationCurrent();
@@ -1361,6 +1365,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         music.duration = cursor;
         music.trimEnd = (music.trimStart || 0) + music.duration;
         music.keyframes = { volume: getAudioFadeKeyframes(music.duration, audioMix.music, 1.2, 1.2) };
+        musicTimelineClip = music;
       }
       let voiceSourceDuration = null;
       if (voiceFile) {
@@ -1381,6 +1386,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         voice.volume = audioMix.voice;
         voiceSourceDuration = voice.duration;
         voice.duration = getVoiceClipDuration(voice.duration, narrationDuration);
+        narrationWindows.push({ start: 0, end: voice.duration });
         if (!Number.isFinite(voice.duration) || voice.duration <= 0.1) {
           throw new Error('中文配音时长异常或旁白时间线为空，已停止生成。');
         }
@@ -1394,6 +1400,11 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
           duration: Number(voice.duration.toFixed(2)),
           volume: voice.volume
         });
+      }
+      if (musicTimelineClip && narrationWindows.length) {
+        musicTimelineClip.keyframes = {
+          volume: getNarrationAwareMusicKeyframes(musicTimelineClip.duration, audioMix.music, narrationWindows)
+        };
       }
       onCompositionChanged();
       canvasPreview.setCurrentTime(0);
