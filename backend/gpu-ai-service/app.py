@@ -230,7 +230,8 @@ async def production_plan(request: ProductionRequest):
     prompt = (
         "你是中国本地商家的短视频导演。只使用用户提供的商家事实和素材分析，不得虚构价格、地址、服务或设施。"
         "请输出严格 JSON 对象，字段为 content:{narration:string,captions:string[]} 和 storyboard:数组。"
-        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip、motion、transition_out。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。"
+        "storyboard 必须每个上传素材恰好出现一次，asset_index 从0开始且不重复；每项包含 asset_index、role、caption、tip、motion、transition_out、focus_x、focus_y。motion 只能是 push_in、pull_out、pan_left_to_right、pan_right_to_left、tilt_up、tilt_down 之一；transition_out 只能是 cut 或 crossfade。focus_x/focus_y是主体中心归一化坐标0到1，应优先沿用对应素材 visual_analysis 的焦点。"
+        "镜头运动必须围绕主体构图：招牌保持文字在安全区域，菜品/商品以主体为中心缓慢推进，客房空间优先横向扫视并保留空间层次；不要让主体被推到画面边缘。相邻镜头景别有变化，运动方向尽量顺接。
         "剪辑要有专业节奏：多数镜头使用干净利落的 cut；只有空间氛围、场景转换或需要柔和衔接时才使用短 crossfade，不能每张图都溶解。相邻镜头的运动方向尽量形成视觉呼应，避免连续重复同一种推拉。"
         "镜头顺序要形成真实宣传故事：门头/外观开场、空间/环境、产品/服务细节、信任与到店引导；"
         "只能根据 visual_analysis 决定场景角色，不确定时使用中性角色，不得编造照片里没有的内容。"
@@ -254,6 +255,7 @@ async def production_plan(request: ProductionRequest):
         raise HTTPException(status_code=502, detail="导演模型没有返回完整旁白和字幕")
     if not isinstance(storyboard, list) or len(storyboard) != len(assets):
         raise HTTPException(status_code=502, detail="导演分镜数量与上传素材不一致")
+    analysis_by_index = {item.get("asset_index"): item for item in request.visual_analysis if isinstance(item, dict) and isinstance(item.get("asset_index"), int)}
     normalized = []
     seen = set()
     for shot in storyboard:
@@ -263,6 +265,13 @@ async def production_plan(request: ProductionRequest):
         if not isinstance(index, int) or index < 0 or index >= len(assets) or index in seen:
             raise HTTPException(status_code=502, detail="导演分镜素材编号重复或越界")
         seen.add(index)
+        analysis = analysis_by_index.get(index, {})
+        def focus_coordinate(value, fallback):
+            try:
+                number = float(value)
+                return max(0.0, min(1.0, number))
+            except (TypeError, ValueError):
+                return fallback
         normalized.append({
             "asset_index": index,
             "role": str(shot.get("role", "门店展示"))[:80],
@@ -270,6 +279,8 @@ async def production_plan(request: ProductionRequest):
             "tip": str(shot.get("tip", ""))[:180],
             "motion": shot.get("motion") if shot.get("motion") in {"push_in", "pull_out", "pan_left_to_right", "pan_right_to_left", "tilt_up", "tilt_down"} else "",
             "transition_out": shot.get("transition_out") if shot.get("transition_out") in {"cut", "crossfade"} else "cut",
+            "focus_x": focus_coordinate(shot.get("focus_x"), focus_coordinate(analysis.get("focus_x"), 0.5)),
+            "focus_y": focus_coordinate(shot.get("focus_y"), focus_coordinate(analysis.get("focus_y"), 0.5)),
         })
     if len(seen) != len(assets):
         raise HTTPException(status_code=502, detail="导演分镜没有覆盖全部素材")
@@ -311,6 +322,8 @@ async def analyze_media(files: list[UploadFile] = File(...)):
                 "description": str(item.get("description", ""))[:300],
                 "ocr_text": str(item.get("ocr_text", ""))[:500],
                 "motion_hint": str(item.get("motion_hint", ""))[:80],
+                "focus_x": max(0.0, min(1.0, float(item.get("focus_x", 0.5)))) if isinstance(item.get("focus_x", 0.5), (int, float)) else 0.5,
+                "focus_y": max(0.0, min(1.0, float(item.get("focus_y", 0.5)))) if isinstance(item.get("focus_y", 0.5), (int, float)) else 0.5,
                 "confidence": confidence,
                 "duration_seconds": round(video_duration, 2),
                 "sampled_keyframes": frame_count,
@@ -319,7 +332,7 @@ async def analyze_media(files: list[UploadFile] = File(...)):
         if not content_type.startswith("image/"):
             raise HTTPException(status_code=415, detail="素材只支持图片或常见视频格式")
         user_content = [
-            {"type": "text", "text": "观察这张商家素材照片。只描述可见事实。输出 JSON：scene, role, subject, description, ocr_text, motion_hint, confidence(0到1)。若不确定，降低 confidence，不要猜测。"},
+            {"type": "text", "text": "观察这张商家素材照片。只描述可见事实。输出 JSON：scene, role, subject, description, ocr_text, motion_hint, focus_x, focus_y, confidence(0到1)。focus_x/focus_y是最重要可见主体中心点的归一化坐标（0到1，左上为0,0）；无明确主体时填0.5,0.5。若不确定，降低 confidence，不要猜测。"},
             {"type": "image_url", "image_url": {"url": image_data_url(data, content_type)}},
         ]
         raw = await call_model([
@@ -341,6 +354,8 @@ async def analyze_media(files: list[UploadFile] = File(...)):
             "description": str(item.get("description", ""))[:300],
             "ocr_text": str(item.get("ocr_text", ""))[:500],
             "motion_hint": str(item.get("motion_hint", ""))[:80],
+            "focus_x": max(0.0, min(1.0, float(item.get("focus_x", 0.5)))) if isinstance(item.get("focus_x", 0.5), (int, float)) else 0.5,
+            "focus_y": max(0.0, min(1.0, float(item.get("focus_y", 0.5)))) if isinstance(item.get("focus_y", 0.5), (int, float)) else 0.5,
             "confidence": confidence,
         })
     return {"success": True, "assets": output}
