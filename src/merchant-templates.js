@@ -61,10 +61,30 @@ export const MERCHANT_SHOT_TEMPLATES = {
   ]
 };
 
+const FALLBACK_STORY_BEATS = ['hook', 'reveal', 'setup', 'detail', 'proof', 'cta'];
+const FALLBACK_CAMERA_MOTIONS = [
+  'cinematic_push_in',
+  'reveal_left_to_right',
+  'cinematic_pull_out',
+  'tilt_reveal_up',
+  'cinematic_push_in',
+  'cinematic_pull_out'
+];
+
 export function getMerchantShotPlan(industry, count = 6) {
   const source = MERCHANT_SHOT_TEMPLATES[industry] || MERCHANT_SHOT_TEMPLATES['其他门店'];
   return Array.from({ length: Math.max(1, count) }, (_, index) => {
     const item = source[index % source.length];
-    return { ...item, role: item.role + (index >= source.length ? '（补充镜头）' : '') };
+    const beatIndex = index % FALLBACK_STORY_BEATS.length;
+    return {
+      ...item,
+      role: item.role + (index >= source.length ? '（补充镜头）' : ''),
+      // Even without a remote director service, fallback shots follow a
+      // recognizable hook → reveal → setup → detail → proof → CTA rhythm.
+      story_beat: item.story_beat || FALLBACK_STORY_BEATS[beatIndex],
+      // Give consecutive photos distinct, story-led camera moves instead of
+      // repeating the same role-based Ken Burns animation on every shot.
+      motion: item.motion || FALLBACK_CAMERA_MOTIONS[beatIndex]
+    };
   });
 }
