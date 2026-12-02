@@ -54,7 +54,7 @@ export function initReferenceVideoStudio(workflowModal) {
     link.textContent = '打开原视频页面 ↗';
     $('xzw-reference-source-notes').textContent = detail.notes ? '补充说明：' + detail.notes : '打开原视频后，可手动记录镜头结构；也可上传你有权分析的视频文件提取关键画面。';
     const notes = $('xzw-reference-notes');
-    const context = ['参考平台：' + (detail.platform || ''), '分享链接：' + safeUrl.href, detail.notes ? '用户观察：' + detail.notes : '待补充：开头钩子、镜头顺序、字幕节奏、结尾引导'].filter(Boolean).join('\\n');
+    const context = ['参考平台：' + (detail.platform || ''), '分享链接：' + safeUrl.href, detail.notes ? '用户观察：' + detail.notes : '待补充：开头钩子、镜头顺序、字幕节奏、结尾引导'].filter(Boolean).join('\n');
     if (!notes.value.trim() || notes.dataset.fromShareLink === 'true') {
       notes.value = context;
       notes.dataset.fromShareLink = 'true';
@@ -201,10 +201,10 @@ export function initReferenceVideoStudio(workflowModal) {
             [segment.scene, segment.shot_size, segment.camera_motion, segment.caption_rhythm].filter(Boolean).join('；') +
             (segment.notes ? '。' + segment.notes : '')
           );
-          const generatedNotes = 'AI参考视频镜头分析（仅提取抽象拍摄方法，不复用原视频素材）：\\n' + summary.join('\\n');
+          const generatedNotes = 'AI参考视频镜头分析（仅提取抽象拍摄方法，不复用原视频素材）：\n' + summary.join('\n');
           $('xzw-reference-notes').value = generatedNotes;
           workflowModal.dataset.referenceNotes = generatedNotes.slice(0, 4000);
-          plan.textContent = 'AI 分析完成：识别出 ' + analysis.length + ' 个镜头节奏段落。已填入镜头结构，可继续编辑后生成仿拍建议。\\n\\n' + summary.join('\\n');
+          plan.textContent = 'AI 分析完成：识别出 ' + analysis.length + ' 个镜头节奏段落。已填入镜头结构，可继续编辑后生成仿拍建议。\n\n' + summary.join('\n');
         } else {
           plan.textContent = '已提取 ' + frameUrls.length + ' 张样本画面。AI 分析服务尚未配置；你仍可手动记录镜头结构。';
         }
