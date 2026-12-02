@@ -1,7 +1,10 @@
 import base64
 import json
 import os
+import subprocess
+import tempfile
 import threading
+from pathlib import Path
 from datetime import date
 from urllib.parse import urlparse
 
@@ -129,6 +132,64 @@ def image_data_url(content, content_type):
     return "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
 
 
+def extract_video_keyframes(video_bytes):
+    """Extract up to three small frames in a temporary directory; never persist uploads."""
+    with tempfile.TemporaryDirectory(prefix="sn-video-") as temp_dir:
+        root = Path(temp_dir)
+        source = root / "source-video"
+        source.write_bytes(video_bytes)
+        try:
+            probe = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", str(source)],
+                capture_output=True, text=True, timeout=8, check=True,
+            )
+            duration = float(probe.stdout.strip())
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=503, detail="视频分析组件尚未安装 ffmpeg/ffprobe") from exc
+        except (subprocess.SubprocessError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="无法读取视频时长或视频编码不受支持") from exc
+        if duration <= 0 or duration > 600:
+            raise HTTPException(status_code=422, detail="视频时长必须大于0且不超过10分钟")
+        frames = []
+        for index, ratio in enumerate((0.15, 0.5, 0.85)):
+            timestamp = min(max(0.0, duration - 0.08), duration * ratio)
+            output = root / ("frame-" + str(index) + ".jpg")
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", str(timestamp),
+                     "-i", str(source), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2",
+                     "-q:v", "6", "-y", str(output)],
+                    capture_output=True, timeout=10, check=True,
+                )
+            except (FileNotFoundError, subprocess.SubprocessError) as exc:
+                raise HTTPException(status_code=422, detail="提取视频关键帧失败，请尝试 MP4（H.264）格式") from exc
+            if not output.exists() or output.stat().st_size < 256:
+                continue
+            frames.append({"timestamp": timestamp, "data": output.read_bytes()})
+        if not frames:
+            raise HTTPException(status_code=422, detail="视频没有可读取的画面")
+        return duration, frames
+
+
+async def analyze_video_asset(video_bytes):
+    duration, frames = extract_video_keyframes(video_bytes)
+    content = [{"type": "text", "text":
+        "你正在分析商家上传的视频素材。根据按时间顺序给出的关键帧，输出严格 JSON："
+        "scene（整体场景）、role（适合宣传片的镜头角色）、subject（主体）、description（只写可见事实）、"
+        "ocr_text（能确认的画面文字）、motion_hint（仅能从关键帧推断时写可能的运镜，否则写静态/未知）、"
+        "confidence（0到1）。不得编造画面外信息。视频时长：" + str(round(duration, 2)) + "秒。"
+    }]
+    for frame in frames:
+        content.append({"type": "text", "text": "视频时间点：" + str(round(frame["timestamp"], 2)) + "秒"})
+        content.append({"type": "image_url", "image_url": {"url": image_data_url(frame["data"], "image/jpeg")}})
+    raw = await call_model([
+        {"role": "system", "content": "你是谨慎的商家视频理解助手。只描述抽样关键帧能支持的结论，不把少量帧误称为完整视频理解。"},
+        {"role": "user", "content": content},
+    ], max_tokens=650)
+    return parse_model_json(raw), duration, len(frames)
+
+
 class ProductionRequest(BaseModel):
     brief: dict = Field(default_factory=dict)
     assets: list[dict] = Field(min_length=1, max_length=MAX_MEDIA_FILES)
@@ -231,19 +292,29 @@ async def analyze_media(files: list[UploadFile] = File(...)):
         if total > MAX_TOTAL_BYTES:
             raise HTTPException(status_code=413, detail="本次素材总大小超过120MB")
         content_type = upload.content_type or ""
-        if not content_type.startswith("image/"):
+        if content_type.startswith("video/") or upload.filename.lower().endswith((".mp4", ".mov", ".webm", ".m4v")):
+            item, video_duration, frame_count = await analyze_video_asset(data)
+            confidence = item.get("confidence")
+            try:
+                confidence = max(0.0, min(1.0, float(confidence)))
+            except (TypeError, ValueError):
+                confidence = None
             output.append({
                 "asset_index": index,
                 "media_type": "video",
-                "scene": "视频素材",
-                "role": "视频素材待分析",
-                "subject": "",
-                "description": "视频文件已保留；请使用参考视频关键帧分析能力识别镜头结构",
-                "ocr_text": "",
-                "motion_hint": "",
-                "confidence": None,
+                "scene": str(item.get("scene", ""))[:80],
+                "role": str(item.get("role", "视频镜头"))[:80],
+                "subject": str(item.get("subject", ""))[:120],
+                "description": str(item.get("description", ""))[:300],
+                "ocr_text": str(item.get("ocr_text", ""))[:500],
+                "motion_hint": str(item.get("motion_hint", ""))[:80],
+                "confidence": confidence,
+                "duration_seconds": round(video_duration, 2),
+                "sampled_keyframes": frame_count,
             })
             continue
+        if not content_type.startswith("image/"):
+            raise HTTPException(status_code=415, detail="素材只支持图片或常见视频格式")
         user_content = [
             {"type": "text", "text": "观察这张商家素材照片。只描述可见事实。输出 JSON：scene, role, subject, description, ocr_text, motion_hint, confidence(0到1)。若不确定，降低 confidence，不要猜测。"},
             {"type": "image_url", "image_url": {"url": image_data_url(data, content_type)}},

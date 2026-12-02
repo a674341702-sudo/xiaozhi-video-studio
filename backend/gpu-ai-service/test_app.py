@@ -16,7 +16,7 @@ class GpuAiServiceTests(unittest.TestCase):
             "MODEL_BASE_URL": "http://127.0.0.1:8001/v1",
             "MODEL_NAME": "test-model",
             "ALLOW_REMOTE_MODEL_ENDPOINT": "false",
-            "MAX_DAILY_MODEL_CALLS": "80",
+            "MAX_DAILY_MODEL_CALLS": "30",
         })
         self.env.start()
 
@@ -73,7 +73,7 @@ class GpuAiServiceTests(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 502)
 
-    def test_media_analysis_handles_image_and_preserves_video_slot(self):
+    def test_media_analysis_handles_image_and_video_keyframes(self):
         model_result = {
             "scene": "客房",
             "role": "房间全景",
@@ -83,7 +83,12 @@ class GpuAiServiceTests(unittest.TestCase):
             "motion_hint": "缓慢横移",
             "confidence": 0.92,
         }
-        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))):
+        with patch.object(service, "call_model", new=AsyncMock(return_value=json.dumps(model_result, ensure_ascii=False))), \
+             patch.object(service, "extract_video_keyframes", return_value=(8.5, [
+                 {"timestamp": 1.2, "data": b"frame-one" * 300},
+                 {"timestamp": 4.2, "data": b"frame-two" * 300},
+                 {"timestamp": 7.2, "data": b"frame-three" * 300},
+             ])):
             response = self.client.post("/v1/media/analyze", files=[
                 ("files", ("room.jpg", b"image-bytes" * 300, "image/jpeg")),
                 ("files", ("clip.mp4", b"video-bytes" * 300, "video/mp4")),
@@ -92,7 +97,9 @@ class GpuAiServiceTests(unittest.TestCase):
         assets = response.json()["assets"]
         self.assertEqual(len(assets), 2)
         self.assertEqual(assets[0]["role"], "房间全景")
-        self.assertEqual(assets[1]["role"], "视频素材待分析")
+        self.assertEqual(assets[1]["role"], "房间全景")
+        self.assertEqual(assets[1]["sampled_keyframes"], 3)
+        self.assertEqual(assets[1]["duration_seconds"], 8.5)
 
     def test_reference_video_returns_abstract_segments(self):
         model_result = {

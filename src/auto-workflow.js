@@ -21,7 +21,7 @@ import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
-import { getAiServiceBaseUrl, getDedicatedAiServiceUrl } from './ai-service-client.js';
+import { getDedicatedAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
@@ -907,7 +907,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         setStatus('素材理解服务暂不可用，正在使用本地规则继续制作：' + (analysisError?.message || '未知错误'));
       }
     }
-    if (getAiServiceBaseUrl()) {
+    if (getDedicatedAiServiceUrl('director')) {
       setStatus('正在生成统一制作计划：整理商家文案、素材镜头和行业配乐……');
       try {
         remoteProductionPlan = await generateMerchantProductionPlan({

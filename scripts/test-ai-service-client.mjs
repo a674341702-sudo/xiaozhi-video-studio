@@ -11,6 +11,8 @@ import {
 assert.equal(getAiServiceBaseUrl({ aiEndpoint: 'https://ai.example.com/' }), 'https://ai.example.com');
 assert.equal(getAiServiceBaseUrl({ ttsEndpoint: 'https://legacy.example.com' }), 'https://legacy.example.com');
 assert.equal(getAiServiceBaseUrl({}), '');
+assert.equal(getAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/production/plan');
+assert.equal(getDedicatedAiServiceUrl('director', { directorEndpoint: 'https://director-only.example.com' }), 'https://director-only.example.com/v1/production/plan');
 globalThis.XIAOZHI_CONFIG = { aiEndpoint: 'https://ai.example.com/' };
 assert.equal(getRemoteTtsEndpoint(), 'https://ai.example.com');
 globalThis.XIAOZHI_CONFIG = { ttsEndpoint: 'https://legacy.example.com/' };
