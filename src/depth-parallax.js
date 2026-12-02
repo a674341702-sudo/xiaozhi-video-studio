@@ -221,10 +221,14 @@ const preparedDepthLayers = new WeakMap();
 export function setDepthParallaxLayers(clip, layers, options = {}) {
   if (!clip || typeof clip !== 'object' || !layers ||
       !layers.far || !layers.middle || !layers.near) return false;
+  const supportedDirections = new Set([
+    'horizontal', 'horizontal-reverse', 'vertical', 'vertical-reverse',
+    'diagonal', 'diagonal-reverse'
+  ]);
   preparedDepthLayers.set(clip, {
     layers,
     maxShiftRatio: clamp(Number(options.maxShiftRatio) || 0.012, 0, 0.025),
-    direction: options.direction === 'vertical' ? 'vertical' : 'horizontal'
+    direction: supportedDirections.has(options.direction) ? options.direction : 'horizontal'
   });
   return true;
 }
