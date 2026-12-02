@@ -4,11 +4,23 @@ import {
   isRemoteTtsConfigured,
   checkRemoteTtsHealth,
   getRemoteTtsVoiceCatalog,
-  synthesizeMerchantVoice
+  synthesizeMerchantVoice,
+  inspectDecodedTtsAudio
 } from '../src/tts/remote-tts-client.js';
 
 const originalConfig = globalThis.XIAOZHI_CONFIG;
 const originalFetch = globalThis.fetch;
+const originalAudioContext = globalThis.AudioContext;
+let fakeAudioIsSilent = false;
+class FakeAudioContext {
+  async decodeAudioData() {
+    const samples = new Float32Array(4800);
+    if (!fakeAudioIsSilent) samples.fill(0.1);
+    return { duration: 1, numberOfChannels: 1, getChannelData: () => samples };
+  }
+  async close() {}
+}
+
 try {
   globalThis.XIAOZHI_CONFIG = { ttsEndpoint: '' };
   assert.equal(getRemoteTtsEndpoint(), '');
@@ -63,21 +75,30 @@ try {
     assert.equal(url, 'https://tts.example.test/v1/tts');
     assert.equal(options.method, 'POST');
     assert.equal(options.headers.Accept, 'audio/mpeg');
-    assert.deepEqual(JSON.parse(options.body), {
-      text: '欢迎来到小智视频。',
-      voice: 'xiaozhi_zh_f_warm',
-      rate: '+0%',
-      pitch: '+0Hz'
-    });
+    const request = JSON.parse(options.body);
+    assert.ok(['欢迎来到小智视频。', '静音测试。'].includes(request.text));
+    assert.equal(request.voice, 'xiaozhi_zh_f_warm');
+    assert.equal(request.rate, '+0%');
+    assert.equal(request.pitch, '+0Hz');
     return {
       ok: true,
       headers: { get: name => name === 'content-type' ? 'audio/mpeg' : null },
       blob: async () => mp3
     };
   };
+  globalThis.AudioContext = FakeAudioContext;
   const generated = await synthesizeMerchantVoice({ text: '欢迎来到小智视频。' });
   assert.equal(generated.type, 'audio/mpeg');
   assert.equal(generated.size, 1100);
+  fakeAudioIsSilent = true;
+  await assert.rejects(() => synthesizeMerchantVoice({ text: '静音测试。' }), /接近静音/);
+  fakeAudioIsSilent = false;
+  const decodedCheck = await inspectDecodedTtsAudio(mp3, FakeAudioContext);
+  assert.equal(decodedCheck.checked, true);
+  assert.equal(decodedCheck.duration, 1);
+  assert.equal(decodedCheck.channels, 1);
+  assert.ok(decodedCheck.peak > 0.099 && decodedCheck.peak < 0.101);
+  assert.ok(decodedCheck.rms > 0.099 && decodedCheck.rms < 0.101);
 
   const wavBytes = new Uint8Array(1100);
   wavBytes.set(new TextEncoder().encode('RIFF'), 0);
@@ -98,6 +119,8 @@ try {
   assert.throws(() => getRemoteTtsEndpoint(), /HTTPS/);
 } finally {
   globalThis.fetch = originalFetch;
+  if (originalAudioContext === undefined) delete globalThis.AudioContext;
+  else globalThis.AudioContext = originalAudioContext;
   if (originalConfig === undefined) delete globalThis.XIAOZHI_CONFIG;
   else globalThis.XIAOZHI_CONFIG = originalConfig;
 }
