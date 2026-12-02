@@ -21,6 +21,8 @@ import { getAudioFadeKeyframes } from './audio-fades.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
+import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getDedicatedAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
@@ -155,6 +157,8 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         <div class="xzw-actions"><button class="xzw-secondary" id="xzw-make-script" type="button">✦ 生成宣传文案</button><button class="xzw-secondary" id="xzw-copy-script" type="button">复制配音稿</button></div>
         <p class="xzw-note">配音稿可点击“复制配音稿”保存。统一中文人声服务部署并配置后，系统会自动生成旁白；也可选用手机录音作为备用。</p>
         <label class="xzw-field"><span>画面字幕（每行一句；可单独修改）</span><textarea id="xzw-captions" placeholder="点击生成宣传文案后会自动填入，可按镜头逐句修改。"></textarea></label>
+        <label class="xzw-check"><input id="xzw-ai-motion" type="checkbox"><span>尝试生成 1 个 Wan 2.2 真实动态镜头（仅服务端明确开启时；其余镜头自动保留电影运镜）</span></label>
+        <p class="xzw-note">此选项默认关闭。只有勾选且服务端报告 Wan 2.2 可用时才会提交生成；不会调用第三方付费接口。真实 GPU 是否免费取决于实际云资源，未确认免费前不要开启 GPU 实例。</p>
         <div class="xzw-grid">
           <label class="xzw-field"><span>视频画幅</span><select id="xzw-ratio"><option value="9:16">9:16 竖屏（抖音）</option><option value="4:5">4:5（小红书）</option><option value="1:1">1:1 方形</option><option value="16:9">16:9 横屏</option></select></label>
           <label class="xzw-field"><span>字幕样式</span><select id="xzw-subtitle"><option value="bold">醒目粗体</option><option value="clean">简洁高级</option></select></label>
@@ -1059,6 +1063,39 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     $('xzw-shots').innerHTML = '';
     setStatus('正在准备画布并导入素材，请不要关闭页面……');
     try {
+      const generatedHeroFiles = new Map();
+      if ($('xzw-ai-motion')?.checked) {
+        const hero = selectImageToVideoHeroShot({ files, orderedAssignments, shotPlan });
+        if (hero) {
+          setStatus('正在检查服务端 Wan 2.2 是否已启用（此步骤不会启动 GPU）……');
+          try {
+            const capabilities = await getImageToVideoCapabilities();
+            assertGenerationCurrent();
+            if (capabilities.available) {
+              const prompt = buildImageToVideoPrompt({ shot: hero.shot, industry: profile.industry, shop: profile.shop });
+              setStatus('导演已选中重点镜头，正在尝试生成 1 段真实动态视频；生成时间取决于 GPU……');
+              const generated = await generateImageToVideoClip({
+                image: hero.file,
+                prompt,
+                orientation: ratio === '16:9' ? 'landscape' : 'portrait',
+                enabled: true,
+                capabilities
+              });
+              assertGenerationCurrent();
+              generatedHeroFiles.set(hero.fileIndex, generated);
+              setStatus('Wan 2.2 动态镜头生成成功，正在与其他镜头、字幕和音轨合成……');
+            } else {
+              setStatus('服务端尚未报告 Wan 2.2 已启用，本次自动使用原照片电影运镜继续，不会启动 GPU。');
+            }
+          } catch (i2vError) {
+            if (productionRequestVersion !== productionGeneration) throw i2vError;
+            console.warn('[小智 Wan 2.2] 动态镜头不可用，回退原照片运镜：', i2vError);
+            setStatus('Wan 2.2 动态镜头暂不可用，已保留原照片电影运镜：' + (i2vError?.message || '服务暂不可用'));
+          }
+        } else {
+          setStatus('当前分镜没有适合生成动态视频的静态照片，已保留原有镜头方案。');
+        }
+      }
       // The user confirmed replacing the current timeline. Release its temporary
       // object URLs before clearing clips so repeated workflows do not leak memory.
       if (releaseMediaUrls) releaseMediaUrls();
@@ -1075,7 +1112,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       let previousTransitionDuration = 0;
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
         const assignment = orderedAssignments[i];
-        const file = files[assignment.fileIndex];
+        const file = generatedHeroFiles.get(assignment.fileIndex) || files[assignment.fileIndex];
         if (!file) throw new Error('素材镜头排序异常，请重新检查素材匹配');
         const assignedShotIndex = assignment.shotIndex;
         const assignedShot = shotPlan[assignedShotIndex] || shotPlan[i];
