@@ -23,7 +23,8 @@ export function applyDirectorStoryboard({
       role: typeof shot?.role === 'string' ? shot.role.trim().slice(0, 80) : '',
       caption: typeof shot?.caption === 'string' ? shot.caption.trim().slice(0, 120) : '',
       tip: typeof shot?.tip === 'string' ? shot.tip.trim().slice(0, 180) : '',
-      motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down'].includes(shot?.motion) ? shot.motion : ''
+      motion: ['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down'].includes(shot?.motion) ? shot.motion : '',
+      transitionOut: shot?.transition_out === 'crossfade' ? 'crossfade' : 'cut'
     };
   });
 
@@ -33,6 +34,7 @@ export function applyDirectorStoryboard({
     if (item.caption) shotPlan[item.shotIndex].caption = item.caption;
     if (item.tip) shotPlan[item.shotIndex].tip = item.tip;
     if (item.motion) shotPlan[item.shotIndex].motion = item.motion;
+    shotPlan[item.shotIndex].transition_out = item.transitionOut;
   }
 
   const count = Math.max(0, Math.floor(Number(assetCount) || 0));
