@@ -44,3 +44,12 @@ const foodDetail = getPhotoMotionKeyframes(2, 720, 1280, 0, 3, '菜品细节');
 assert.deepEqual(foodDetail.scale.map(k => k.value), [1.035, 1.14]);
 
 console.log('Shot-role director motion tests passed.');
+
+const directedPush = getPhotoMotionKeyframes(0, 1000, 1600, 2, 4, '菜品特写', 'push_in');
+assert.deepEqual(directedPush.scale.map(frame => frame.value), [1.045, 1.13]);
+assert.deepEqual(directedPush.x.map(frame => frame.value), [0, 0]);
+const directedPan = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '空间展示', 'pan_left_to_right');
+assert.deepEqual(directedPan.x.map(frame => frame.value), [-24, 24]);
+const directedTilt = getPhotoMotionKeyframes(0, 1000, 1600, 0, 3, '客房', 'tilt_up');
+assert.deepEqual(directedTilt.y.map(frame => frame.value), [32, -32]);
+console.log('Director-selected camera motion tests passed.');
