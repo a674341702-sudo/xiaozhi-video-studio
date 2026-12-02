@@ -31,7 +31,18 @@ export function getAiServiceBaseUrl(config = globalThis.XIAOZHI_CONFIG) {
 export function getAiServiceUrl(service, config) {
   const path = SERVICE_PATHS[service];
   if (!path) throw new Error('未知的 AI 服务能力：' + String(service));
-  const base = getAiServiceBaseUrl(config);
+  const settings = config || globalThis.XIAOZHI_CONFIG || {};
+  const serviceEndpoint = ({
+    director: settings.directorEndpoint,
+    mediaAnalysis: settings.mediaAnalysisEndpoint,
+    videoAnalysis: settings.videoAnalysisEndpoint,
+    voices: settings.ttsEndpoint,
+    tts: settings.ttsEndpoint,
+    music: settings.musicEndpoint
+  })[service];
+  const base = serviceEndpoint
+    ? getAiServiceBaseUrl({ aiEndpoint: serviceEndpoint })
+    : getAiServiceBaseUrl(settings);
   return base ? base + path : '';
 }
 
