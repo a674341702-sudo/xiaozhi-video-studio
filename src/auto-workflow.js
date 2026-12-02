@@ -11,6 +11,8 @@ import { extractMerchantDocumentText } from './merchant-document.js';
 import { getSubtitleSafeLayout } from './text-layout.js';
 import { getSubtitleFontSize } from './subtitle-sizing.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { estimateImageDepth, isHotelSpatialShot } from './depth-estimator.js';
+import { createDepthLayerCanvases, setDepthParallaxLayers } from './depth-parallax.js';
 import { isSignageShotRole, recognizeSignageText, getSignageScanKeyframes } from './merchant-ocr.js';
 import { getSequenceEdgeOpacity } from './sequence-opacity.js';
 import { buildMerchantOutroText } from './merchant-outro.js';
@@ -1072,6 +1074,32 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
             } catch (ocrError) {
               console.warn('[小智门头 OCR] 识别不可用，回退普通镜头：', ocrError);
               setStatus('门头文字识别暂不可用，已自动回退普通镜头，不影响继续制作。');
+            }
+          }
+          // Hotel room/environment stills get a real monocular depth estimate.
+          // The model is lazy-loaded once; any failure leaves the proven 2D move intact.
+          if (isHotelSpatialShot(profile.industry, assignedShot?.role || '', clip.type)) {
+            try {
+              setStatus('正在分析客房空间景深（首次会下载约27MB模型，请保持页面打开）……');
+              const depth = await estimateImageDepth(clip.element, {
+                onProgress: progress => {
+                  if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
+                    setStatus('正在准备客房景深模型：' + Math.round(progress.progress) + '%……');
+                  }
+                }
+              });
+              assertGenerationCurrent();
+              const layers = createDepthLayerCanvases(
+                clip.element, depth.data, depth.width, depth.height,
+                { maxDimension: 1024, nearIsHigh: depth.nearIsHigh }
+              );
+              if (!setDepthParallaxLayers(clip, layers, { maxShiftRatio: 0.012 })) {
+                throw new Error('客房景深图层注册失败');
+              }
+              setStatus('客房空间层次识别完成，正在安排前景、中景和背景的差速镜头……');
+            } catch (depthError) {
+              console.warn('[小智客房景深] 模型不可用，回退普通运镜：', depthError);
+              setStatus('客房景深暂不可用，已自动使用普通镜头继续制作。');
             }
           }
           clip.keyframes = cameraKeyframes;
