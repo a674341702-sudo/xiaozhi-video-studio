@@ -1,10 +1,10 @@
-import { getRemoteTtsEndpoint } from './tts/remote-tts-client.js';
+import { getAiServiceUrl } from './ai-service-client.js';
 
 export async function generateMerchantProductionPlan({ brief, assets, targetSeconds = 30, signal } = {}) {
-  const endpoint = getRemoteTtsEndpoint();
+  const endpoint = getAiServiceUrl('director');
   if (!endpoint) return null;
   if (!Array.isArray(assets) || !assets.length) throw new Error('制作计划缺少照片或视频素材');
-  const response = await fetch(endpoint + '/v1/production/plan', {
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
     body: JSON.stringify({

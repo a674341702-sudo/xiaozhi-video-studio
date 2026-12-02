@@ -1,3 +1,5 @@
+import { getAiServiceBaseUrl } from '../ai-service-client.js';
+
 const MAX_TTS_AUDIO_BYTES = 40 * 1024 * 1024;
 const FALLBACK_CHINESE_VOICES = new Set(['xiaozhi_zh_f_warm','xiaozhi_zh_f_clear','xiaozhi_zh_f_soft','xiaozhi_zh_m_steady','xiaozhi_zh_m_bright','xiaozhi_zh_m_deep']);
 let remoteChineseVoiceIds = new Set(FALLBACK_CHINESE_VOICES);

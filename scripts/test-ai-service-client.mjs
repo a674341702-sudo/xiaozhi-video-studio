@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {
+  getAiServiceBaseUrl,
+  getAiServiceUrl,
+  getAiServiceContract,
+  requestAiServiceJson
+} from '../src/ai-service-client.js';
+
+assert.equal(getAiServiceBaseUrl({ aiEndpoint: 'https://ai.example.com/' }), 'https://ai.example.com');
+assert.equal(getAiServiceBaseUrl({ ttsEndpoint: 'https://legacy.example.com' }), 'https://legacy.example.com');
+assert.equal(getAiServiceBaseUrl({}), '');
+assert.equal(getAiServiceUrl('director', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/production/plan');
+assert.equal(getAiServiceUrl('mediaAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/media/analyze');
+assert.equal(getAiServiceUrl('videoAnalysis', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/video/analyze');
+assert.equal(getAiServiceUrl('music', { aiEndpoint: 'https://ai.example.com' }), 'https://ai.example.com/v1/music/generate');
+assert.deepEqual(getAiServiceContract(), ['health','capabilities','director','mediaAnalysis','videoAnalysis','voices','tts','music']);
+assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'http://ai.example.com' }), /HTTPS/);
+assert.throws(() => getAiServiceBaseUrl({ aiEndpoint: 'https://user:pass@ai.example.com' }), /不能包含账号/);
+assert.throws(() => getAiServiceUrl('not-a-service', { aiEndpoint: 'https://ai.example.com' }), /未知的 AI 服务/);
+
+let captured;
+const payload = await requestAiServiceJson('director', {
+  body: { brief: { shop: '测试门店' }, assets: [] },
+  fetchImpl: async (url, options) => {
+    captured = { url, options };
+    return { ok: true, status: 200, json: async () => ({ success: true, content: {}, storyboard: [] }) };
+  }
+});
+assert.equal(payload.success, true);
+assert.equal(captured.url, 'https://ai.example.com/v1/production/plan');
+assert.equal(captured.options.credentials, 'omit');
+assert.equal(captured.options.cache, 'no-store');
+assert.equal(captured.options.headers.Accept, 'application/json');
+assert.deepEqual(JSON.parse(captured.options.body), { brief: { shop: '测试门店' }, assets: [] });
+
+await assert.rejects(() => requestAiServiceJson('director', {
+  fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({ detail: '额度暂不可用' }) })
+}), /额度暂不可用/);
+await assert.rejects(() => requestAiServiceJson('director', {
+  fetchImpl: async () => ({ ok: true, status: 200, json: async () => 'not-an-object' })
+}), /数据格式不正确/);
+
+console.log('AI service client tests passed');

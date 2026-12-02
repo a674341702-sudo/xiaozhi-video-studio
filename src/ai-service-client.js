@@ -1,0 +1,72 @@
+const SERVICE_PATHS = Object.freeze({
+  health: '/health',
+  capabilities: '/v1/capabilities',
+  director: '/v1/production/plan',
+  mediaAnalysis: '/v1/media/analyze',
+  videoAnalysis: '/v1/video/analyze',
+  voices: '/v1/voices',
+  tts: '/v1/tts',
+  music: '/v1/music/generate'
+});
+
+export function getAiServiceBaseUrl(config = globalThis.XIAOZHI_CONFIG) {
+  const configured = config?.aiEndpoint || config?.ttsEndpoint;
+  if (typeof configured !== 'string' || !configured.trim()) return '';
+  const endpoint = configured.trim().replace(/\\/+$/, '');
+  let parsed;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    throw new Error('统一 AI 服务地址配置不正确');
+  }
+  if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    throw new Error('统一 AI 服务必须使用 HTTPS');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('统一 AI 服务地址不能包含账号、密码、查询参数或片段');
+  }
+  return endpoint;
+}
+
+export function getAiServiceUrl(service, config) {
+  const path = SERVICE_PATHS[service];
+  if (!path) throw new Error('未知的 AI 服务能力：' + String(service));
+  const base = getAiServiceBaseUrl(config);
+  return base ? base + path : '';
+}
+
+export function getAiServiceContract() {
+  return Object.freeze(Object.keys(SERVICE_PATHS));
+}
+
+export async function requestAiServiceJson(service, {
+  method = 'POST',
+  body,
+  signal,
+  fetchImpl = globalThis.fetch
+} = {}) {
+  const url = getAiServiceUrl(service);
+  if (!url) throw new Error('统一 AI 服务尚未配置');
+  if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
+  const response = await fetchImpl(url, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+    cache: 'no-store',
+    credentials: 'omit'
+  });
+  let payload = null;
+  try { payload = await response.json(); } catch {}
+  if (!response.ok) {
+    const detail = payload?.detail || payload?.message || payload?.error;
+    throw new Error(detail || ('AI 服务请求失败（HTTP ' + response.status + '）'));
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('AI 服务返回的数据格式不正确');
+  }
+  return payload;
+}
