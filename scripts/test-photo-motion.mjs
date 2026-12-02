@@ -72,3 +72,19 @@ const wideShot = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '门店环境', ''
 const detailShot = getPhotoMotionKeyframes(0, 1000, 1600, 0, 5, '产品', '', null, 'detail');
 assert.ok(wideShot.scale[1].value < detailShot.scale[1].value, 'wide shots should move more gently than detail shots');
 console.log('Cinematic multi-phase camera motion tests passed.');
+
+import { getMerchantShotPlan } from '../src/merchant-templates.js';
+
+const fallbackStory = getMerchantShotPlan('酒店民宿', 6);
+assert.deepEqual(fallbackStory.map(shot => shot.story_beat), [
+  'hook', 'reveal', 'setup', 'detail', 'proof', 'cta'
+]);
+assert.deepEqual(fallbackStory.map(shot => shot.motion), [
+  'cinematic_push_in', 'reveal_left_to_right', 'cinematic_pull_out',
+  'tilt_reveal_up', 'cinematic_push_in', 'cinematic_pull_out'
+]);
+assert.equal(new Set(fallbackStory.map(shot => shot.motion)).size, 4,
+  'fallback storyboard should vary camera movement across consecutive shots');
+const shortFallbackStory = getMerchantShotPlan('餐饮探店', 3);
+assert.deepEqual(shortFallbackStory.map(shot => shot.story_beat), ['hook', 'reveal', 'setup']);
+console.log('Fallback merchant story beats and camera movement tests passed.');
