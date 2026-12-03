@@ -1,7 +1,10 @@
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 
-const DEFAULT_DIRECTOR_ENDPOINT = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com/sn-agent-ai';
+const DEFAULT_DIRECTOR_ENDPOINTS = [
+  'https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com/sn-agent-ai',
+  'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai'
+];
 
 function imageFrame(file, maxDimension = 960) {
   return new Promise((resolve, reject) => {
@@ -44,7 +47,7 @@ export async function requestMerchantDirectorPlan({
   signal,
   getAccessToken = getCloudBaseAccessToken
 } = {}) {
-  const endpoint = String(config.directorEndpoint || DEFAULT_DIRECTOR_ENDPOINT).trim();
+  const endpoints = config.directorEndpoint ? [String(config.directorEndpoint).trim()] : DEFAULT_DIRECTOR_ENDPOINTS;
   if (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function') {
     return { configured: false, reason: 'CloudBase 登录配置尚未就绪' };
   }
@@ -55,26 +58,40 @@ export async function requestMerchantDirectorPlan({
   if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
   const media = [];
   for (const file of selected) media.push(await imageFrame(file));
-  const response = await fetchImpl(endpoint, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + accessToken
-    },
-    body: JSON.stringify({
-      shop: String(brief).slice(0, 80),
-      industry: String(industry).slice(0, 40),
-      selling: String(brief).slice(0, 500),
-      requirements: String(brief).slice(0, 1500),
-      duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
-      media
-    }),
-    signal,
-    cache: 'no-store',
-    credentials: 'omit'
+  const requestBody = JSON.stringify({
+    shop: String(brief).slice(0, 80),
+    industry: String(industry).slice(0, 40),
+    selling: String(brief).slice(0, 500),
+    requirements: String(brief).slice(0, 1500),
+    duration: [30, 45, 60].includes(Number(duration)) ? Number(duration) : 30,
+    media
   });
-  const payload = await response.json().catch(() => null);
+  let response = null;
+  let payload = null;
+  let lastError = null;
+  for (const endpoint of endpoints) {
+    try {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + accessToken
+        },
+        body: requestBody,
+        signal,
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+      payload = await response.json().catch(() => null);
+      if (response.status === 404) continue;
+      break;
+    } catch (error) {
+      lastError = error;
+      response = null;
+    }
+  }
+  if (!response) throw lastError || new Error('云端导演接口暂时无法连接');
   if (!response.ok || !payload?.success || !Array.isArray(payload.storyboard || payload.shots)) {
     throw new Error(payload?.message || payload?.error || ('云端导演请求失败（HTTP ' + response.status + '）'));
   }
