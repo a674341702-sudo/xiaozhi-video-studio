@@ -192,7 +192,7 @@ async def run_wan_i2v(image_bytes, content_type, prompt, orientation):
 
 
 def consume_model_call(provider="local"):
-    global _quota_date, _quota_calls
+    global _quota_date, _quota_calls, _pai_quota_calls
     today = date.today()
     with _quota_lock:
         if _quota_date != today:
