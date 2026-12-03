@@ -114,40 +114,70 @@ async function ensureAnonymousSession(app) {
   let session = current?.data?.session || null;
   let signedUser = null;
   if (!session?.access_token) {
-    let signed;
-    try {
-      signed = await auth.signInAnonymously();
-    } catch (error) {
-      const detail = error?.message || String(error);
-      const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
-      throw new Error(detail.includes('not enabled') || detail.includes('未开启')
-        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
-        : 'CloudBase 匿名登录失败：' + detail +
-          (initialSessionError ? '（初始会话检查提示：' + initialSessionError + '）' : '') + diagnosis);
-    }
-    if (signed?.error) {
-      const detail = signed.error.message || '匿名登录失败';
-      const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
-      throw new Error(detail.includes('not enabled') || detail.includes('未开启')
-        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
-        : 'CloudBase 匿名登录失败：' + detail + diagnosis);
-    }
-
-    // CloudBase signInAnonymously may return the user first while persisting
-    // the session separately. Read the session again before touching Storage.
-    signedUser = signed?.data?.user || signed?.user || null;
-    session = signed?.data?.session || null;
-    if (!session?.access_token) {
-      let refreshed;
+    if (typeof auth.setSession === 'function') {
+      const storageKey = 'sn-cloudbase-device-id-v1';
+      let deviceId = '';
+      try { deviceId = globalThis.localStorage?.getItem(storageKey) || ''; } catch {}
+      if (!/^[a-f0-9]{32,128}$/i.test(deviceId)) {
+        const bytes = new Uint8Array(16);
+        globalThis.crypto.getRandomValues(bytes);
+        deviceId = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+        try { globalThis.localStorage?.setItem(storageKey, deviceId); } catch {}
+      }
+      const proxyUrl = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/';
+      let payload;
       try {
-        refreshed = await auth.getSession();
+        const response = await fetch(proxyUrl, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+          body: JSON.stringify({ action: 'auth-anonymous', deviceId })
+        });
+        payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.access_token || !payload.refresh_token) {
+          throw new Error(payload.message || payload.code || ('HTTP ' + response.status));
+        }
       } catch (error) {
-        throw new Error('匿名登录后读取 CloudBase 会话失败：' + (error?.message || String(error)));
+        const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
+        throw new Error('CloudBase 匿名登录代理失败：' + (error?.message || String(error)) + diagnosis);
       }
-      if (refreshed?.error) {
-        throw new Error('匿名登录后读取 CloudBase 会话失败：' + (refreshed.error.message || '未知认证错误'));
+      const restored = await auth.setSession({
+        access_token: payload.access_token,
+        refresh_token: payload.refresh_token
+      });
+      if (restored?.error) {
+        throw new Error('CloudBase 匿名会话写入失败：' + (restored.error.message || '未知认证错误'));
       }
-      session = refreshed?.data?.session || null;
+      session = restored?.data?.session || null;
+      signedUser = restored?.data?.user || null;
+    } else {
+      let signed;
+      try {
+        signed = await auth.signInAnonymously();
+      } catch (error) {
+        const detail = error?.message || String(error);
+        const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
+        throw new Error(detail.includes('not enabled') || detail.includes('未开启')
+          ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
+          : 'CloudBase 匿名登录失败：' + detail +
+            (initialSessionError ? '（初始会话检查提示：' + initialSessionError + '）' : '') + diagnosis);
+      }
+      if (signed?.error) {
+        const detail = signed.error.message || '匿名登录失败';
+        const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
+        throw new Error(detail.includes('not enabled') || detail.includes('未开启')
+          ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
+          : 'CloudBase 匿名登录失败：' + detail + diagnosis);
+      }
+      signedUser = signed?.data?.user || signed?.user || null;
+      session = signed?.data?.session || null;
+      if (!session?.access_token) {
+        let refreshed;
+        try { refreshed = await auth.getSession(); }
+        catch (error) { throw new Error('匿名登录后读取 CloudBase 会话失败：' + (error?.message || String(error))); }
+        if (refreshed?.error) throw new Error('匿名登录后读取 CloudBase 会话失败：' + (refreshed.error.message || '未知认证错误'));
+        session = refreshed?.data?.session || null;
+      }
     }
   }
 
