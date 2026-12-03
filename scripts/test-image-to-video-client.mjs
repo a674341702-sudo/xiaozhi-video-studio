@@ -16,7 +16,7 @@ const capability = await getImageToVideoCapabilities({
     }) };
   }
 });
-assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b' });
+assert.deepEqual(capability, { configured: true, available: true, engine: 'wan2.2-ti2v-5b', reason: null, vramGb: null });
 
 const unavailable = await getImageToVideoCapabilities({
   config: { aiEndpoint: 'https://sn.example.com' },
@@ -25,6 +25,7 @@ const unavailable = await getImageToVideoCapabilities({
   }) })
 });
 assert.equal(unavailable.available, false);
+assert.equal(unavailable.reason, null);
 
 const source = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
 source.name = 'shop.jpg';
