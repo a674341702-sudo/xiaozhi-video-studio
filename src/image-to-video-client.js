@@ -36,7 +36,10 @@ export async function getImageToVideoCapabilities({
     configured: true,
     available: payload?.success === true && payload?.image_to_video === true &&
       payload?.image_to_video_engine === 'wan2.2-ti2v-5b',
-    engine: typeof payload?.image_to_video_engine === 'string' ? payload.image_to_video_engine : null
+    engine: typeof payload?.image_to_video_engine === 'string' ? payload.image_to_video_engine : null,
+    reason: typeof payload?.image_to_video_reason === 'string' ? payload.image_to_video_reason : null,
+    vramGb: Number.isFinite(Number(payload?.image_to_video_vram_gb))
+      ? Number(payload.image_to_video_vram_gb) : null
   };
 }
 
