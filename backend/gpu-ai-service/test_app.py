@@ -17,6 +17,10 @@ class GpuAiServiceTests(unittest.TestCase):
             "MODEL_NAME": "test-model",
             "ALLOW_REMOTE_MODEL_ENDPOINT": "false",
             "MAX_DAILY_MODEL_CALLS": "30",
+            "PAI_TOKEN_ENABLED": "false",
+            "PAI_TOKEN_ALLOW_PAID_CALLS": "false",
+            "PAI_TOKEN_MAX_DAILY_CALLS": "0",
+            "PAI_TOKEN_API_KEY": "",
         })
         self.env.start()
 
@@ -32,6 +36,54 @@ class GpuAiServiceTests(unittest.TestCase):
         self.assertTrue(caps["video_analysis"])
         self.assertFalse(caps["music_generation"])
         self.assertFalse(caps["remote_fallback"])
+
+    def test_pai_token_is_disabled_by_default_and_never_calls_provider(self):
+        with patch.dict(os.environ, {
+            "PAI_TOKEN_ENABLED": "true",
+            "PAI_TOKEN_ALLOW_PAID_CALLS": "false",
+            "PAI_TOKEN_MAX_DAILY_CALLS": "0",
+            "PAI_TOKEN_API_KEY": "test-secret",
+        }):
+            self.assertIsNone(service.model_settings())
+            health = self.client.get("/health").json()
+            self.assertFalse(health["model_configured"])
+            self.assertEqual(health["billing_mode"], "pai_token_disabled")
+            with self.assertRaises(HTTPException) as raised:
+                service.consume_model_call("pai-token")
+        self.assertEqual(raised.exception.status_code, 403)
+        self.assertEqual(raised.exception.detail["code"], "paid_model_calls_disabled")
+
+    def test_pai_token_qwen37_settings_require_explicit_opt_in_and_keep_key_server_side(self):
+        with patch.dict(os.environ, {
+            "PAI_TOKEN_ENABLED": "true",
+            "PAI_TOKEN_ALLOW_PAID_CALLS": "true",
+            "PAI_TOKEN_MAX_DAILY_CALLS": "2",
+            "PAI_TOKEN_BASE_URL": "https://cn-beijing.pai-token.aliyuncs.com/v1",
+            "PAI_TOKEN_MODEL": "qwen3.7-flash",
+            "PAI_TOKEN_API_KEY": "server-only-test-key",
+        }):
+            settings = service.model_settings()
+            self.assertEqual(settings["provider"], "pai-token")
+            self.assertEqual(settings["model"], "qwen3.7-flash")
+            self.assertEqual(settings["base_url"], "https://cn-beijing.pai-token.aliyuncs.com/v1")
+            self.assertEqual(settings["api_key"], "server-only-test-key")
+            caps = self.client.get("/v1/capabilities").json()
+            self.assertEqual(caps["model_provider"], "pai-token")
+            self.assertEqual(caps["model_name"], "qwen3.7-flash")
+            self.assertEqual(caps["billing_mode"], "pai_token_metered_opt_in")
+            self.assertTrue(caps["paid_remote_calls_enabled"])
+
+    def test_pai_token_rejects_non_official_endpoint(self):
+        with patch.dict(os.environ, {
+            "PAI_TOKEN_ENABLED": "true",
+            "PAI_TOKEN_ALLOW_PAID_CALLS": "true",
+            "PAI_TOKEN_MAX_DAILY_CALLS": "1",
+            "PAI_TOKEN_BASE_URL": "https://attacker.example/v1",
+            "PAI_TOKEN_API_KEY": "server-only-test-key",
+        }):
+            with self.assertRaises(HTTPException) as raised:
+                service.model_settings()
+        self.assertEqual(raised.exception.status_code, 503)
 
     def test_remote_model_endpoint_rejected_by_default(self):
         with patch.dict(os.environ, {
