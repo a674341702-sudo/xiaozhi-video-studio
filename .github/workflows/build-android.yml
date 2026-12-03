@@ -30,6 +30,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install
+      - name: Ensure TypeScript for Capacitor config
+        run: npm install --no-save typescript
       - name: Build web application
         run: npm run build
       - name: Setup Java
