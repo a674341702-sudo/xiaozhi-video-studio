@@ -120,6 +120,63 @@ function bindHomeDashboard() {
   const shotList = document.getElementById('sn-director-shotlist');
   const summary = document.getElementById('sn-director-summary');
   let selectedAssets = [];
+  const copyPresets = {
+    food: [
+      { title: '招牌菜品 · 食欲开场', brief: '请为餐饮门店制作一条短视频宣传片。以我上传素材中最有吸引力的真实菜品作为开场，依次展示菜品细节、制作过程（仅在有相关素材时）、用餐环境，最后自然引导顾客到店或咨询。文案要有画面感和食欲，不编造菜名、食材、价格、优惠或口味评价。' },
+      { title: '门店环境 · 到店体验', brief: '请为这家餐饮门店制作一条真实、有氛围的宣传视频。先展示门店环境，再呈现真实菜品和用餐场景，突出舒适、干净、有特色的实际体验，最后引导顾客到店。只根据我提供的素材和信息创作，不虚构服务、评价或优惠。' },
+      { title: '新品上新 · 特色推荐', brief: '请围绕我提供的新品或特色菜素材，制作一条节奏明快的推荐短视频。用细节特写吸引注意，再展示整体呈现和真实用餐场景，结尾引导顾客了解或到店。没有提供的价格、折扣、食材和产品信息不要自行补充。' }
+    ],
+    hotel: [
+      { title: '客房展示 · 沉浸入住', brief: '请为酒店或民宿制作一条有空间沉浸感的宣传片。先展示房间整体，再展示床品、卫浴、窗景和实际设施，最后用真实环境画面收尾并引导咨询。根据素材安排镜头，不虚构房型、设施、价格或评价。' },
+      { title: '窗景氛围 · 慢享时光', brief: '请制作一条突出酒店或民宿氛围的短视频。以真实窗景或空间画面开场，慢慢呈现房间细节、光线和公共区域，营造放松、舒适的入住想象。只展示素材中确实存在的景观和设施，不夸大描述。' },
+      { title: '周末出行 · 住宿推荐', brief: '请为酒店或民宿制作一条面向出行人群的住宿推荐视频。围绕真实客房、公共空间和周边素材组织内容，清楚呈现实际体验与特色，结尾引导用户咨询。未提供的交通距离、配套、价格和优惠不要编造。' }
+    ],
+    beauty: [
+      { title: '环境展示 · 专业体验', brief: '请为美业门店制作一条高级、真实的体验宣传片。先展示门店环境，再呈现实际服务流程、空间细节和项目场景，突出真实体验。不要编造资质、服务项目、顾客评价或效果承诺。' },
+      { title: '服务过程 · 细节呈现', brief: '请根据我上传的真实素材，制作一条展示美业服务过程的短视频。用清晰、有节奏的镜头呈现环境、操作细节和服务过程，保持专业可信，不展示素材中没有的步骤，不承诺未经证实的效果。' },
+      { title: '项目介绍 · 到店咨询', brief: '请围绕门店实际提供的项目制作一条介绍视频。先用环境或服务画面吸引注意，再呈现项目相关细节，最后引导顾客到店了解或咨询。项目名称、资质、价格和效果只使用我明确提供的信息。' }
+    ],
+    retail: [
+      { title: '产品卖点 · 质感展示', brief: '请为我提供的商品制作一条突出质感的宣传视频。先展示产品整体，再通过近景呈现外观、材质和真实细节，结合实际使用场景说明特点。不要编造功能、材质、价格或质量认证。' },
+      { title: '使用场景 · 生活方式', brief: '请围绕商品真实的使用场景制作一条短视频。通过连贯镜头展示产品外观、使用过程和实际细节，让观众直观理解它适合怎样的场景。只呈现素材和资料能够证明的内容，不夸大功效。' },
+      { title: '新品推荐 · 简洁种草', brief: '请为这款商品制作一条简洁、有吸引力的新品推荐视频。用醒目的产品画面开场，依次展示外观细节、真实特点和使用场景，结尾引导用户了解商品。没有提供的价格、折扣、库存和性能信息不要自行编造。' }
+    ]
+  };
+  let activeCopyCategory = 'food';
+  const copySuggestions = document.getElementById('sn-copy-suggestions');
+  const renderCopySuggestions = () => {
+    if (!copySuggestions) return;
+    copySuggestions.replaceChildren();
+    (copyPresets[activeCopyCategory] || []).forEach((preset, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.copySuggestion = String(index);
+      button.textContent = preset.title;
+      copySuggestions.append(button);
+    });
+  };
+  renderCopySuggestions();
+  document.addEventListener('click', event => {
+    const categoryButton = event.target.closest('[data-copy-category]');
+    if (categoryButton) {
+      activeCopyCategory = categoryButton.dataset.copyCategory;
+      document.querySelectorAll('[data-copy-category]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button === categoryButton));
+      });
+      renderCopySuggestions();
+      return;
+    }
+    const suggestionButton = event.target.closest('[data-copy-suggestion]');
+    if (suggestionButton && promptInput) {
+      const preset = copyPresets[activeCopyCategory]?.[Number(suggestionButton.dataset.copySuggestion)];
+      if (!preset) return;
+      promptInput.value = preset.brief;
+      promptInput.dispatchEvent(new Event('input', { bubbles: true }));
+      promptInput.focus();
+      promptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('推荐文案已填入，可以按实际情况修改。', 'success');
+    }
+  });
 
   const openSNWorkspace = (focusPrompt = false) => {
     if (!workspace) {
