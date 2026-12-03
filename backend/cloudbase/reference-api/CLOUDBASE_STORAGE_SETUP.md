@@ -6,7 +6,7 @@
 
 进入 CloudBase 环境 → 云存储。确认页面显示的是传统云存储，还是 PG / PostgreSQL 云存储。两种模式的 SDK API 不同，不能混用。
 
-同时进入「身份认证 → 登录方式」，开启「匿名登录」。SN 的浏览器上传只使用匿名登录，不需要商家输入账号密码，也不会把服务端 API Key 放进网页。
+同时进入「身份认证 → 登录方式」，开启「匿名登录」。SN 的浏览器上传只使用显式匿名登录，不需要商家输入账号密码。PG 模式的 Publishable Key 直连 anon 和显式匿名登录是两种独立鉴权方式；本项目需要真实匿名用户 sub 来匹配 `authenticated` 的私有对象策略，因此 SDK 初始化时不传 Publishable Key，再调用 `auth.signInAnonymously()`。服务端 API Key 绝不放进网页。
 
 正式网页来源为 `https://a674341702-sudo.github.io`。CloudBase HTTP 云函数的 `CORS_ALLOWED_ORIGINS` 已配置为该来源；这只控制 HTTP 云函数响应的 CORS，不代表 PG Storage 网关也已放行该来源。
 
@@ -35,6 +35,12 @@ CloudBase 官方 PG 存储示例也支持用 `<uid>/<filename>` 路径配合 `au
 ## 如果环境是传统云存储模式
 
 确认云存储已开通且默认存储资源存在。传统模式使用 `app.uploadFile()` 和 `app.getTempFileURL()`，不需要创建 PG bucket。
+
+## 当前客户端鉴权约定
+
+- 初始化参数显式指定 `region: 'ap-shanghai'`。
+- 不在 `client.init()` 中传 `accessKey`，避免把 Publishable Key 直连 anon 与显式匿名登录混成一条认证链。
+- 使用 `auth.signInAnonymously()` 获取真实用户 `sub`，再用该用户身份上传私有 Bucket。
 
 ## 代码状态
 
