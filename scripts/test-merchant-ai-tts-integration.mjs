@@ -55,7 +55,7 @@ assert.match(workflow, /if \(!voiceFile && !shotVoiceFiles\.size\) missingAudio\
 assert.match(workflow, /hasDirectorShotNarration/);
 assert.match(workflow, /shotVoiceFiles\.get\(assignedShotIndex\)/);
 assert.match(workflow, /为避免把一句话硬切断/);
-assert.match(workflow, /joinedShotNarration/);
+assert.match(workflow, /narrationMatchesShotPlan/);
 assert.match(client, /response\.headers\.get\('content-type'\)/);
 assert.match(client, /hasId3Header/);
 assert.match(client, /MAX_TTS_AUDIO_BYTES/);
