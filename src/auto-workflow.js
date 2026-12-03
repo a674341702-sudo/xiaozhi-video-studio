@@ -1245,7 +1245,9 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const fade = Math.min(0.45, shotDuration / 4);
         visualClips.push(clip);
 
-        const baseCaption = getMerchantCaptionForShot(captions, assignedShotIndex, assignedShot?.caption || shotPlan[i]?.caption, profile.shop || '到店体验，发现更多精彩');
+        const baseCaption = captionsManuallyEdited
+          ? getMerchantCaptionForShot(customCaptions, assignedShotIndex, assignedShot?.caption || shotPlan[i]?.caption, profile.shop || '到店体验，发现更多精彩')
+          : (assignedShot?.director_caption || getMerchantCaptionForShot(captions, assignedShotIndex, assignedShot?.caption || shotPlan[i]?.caption, profile.shop || '到店体验，发现更多精彩'));
         const assignedRequirements = requirementsByShot.get(assignedShotIndex) || [];
         // Requirement text may already be present in the generated caption list.
         // Add only missing items so merchant instructions never appear twice.
