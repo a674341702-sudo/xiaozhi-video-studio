@@ -30,6 +30,7 @@ assert.deepEqual(directed.orderedAssignments, [
   { fileIndex: 1, shotIndex: 2 }
 ]);
 assert.equal(directed.shotPlan[0].role, '房间全景');
+assert.equal(directed.shotPlan[0].director_caption, '宽敞舒适的客房', 'director-authored captions must remain distinguishable from generic fallback captions');
 assert.equal(directed.shotPlan[0].motion, 'reveal_left_to_right');
 assert.equal(directed.shotPlan[0].shot_size, 'wide');
 assert.equal(directed.shotPlan[1].shot_size, 'medium', 'missing director shot size must preserve the existing fallback size');
