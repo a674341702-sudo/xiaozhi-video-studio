@@ -17,43 +17,21 @@
 
 PG 存储必须先有 bucket。当前前端客户端约定 bucket 名为 `sn-media`，对象路径为 `匿名用户ID/时间戳-随机串.扩展名`。
 
-在 CloudBase 的 PostgreSQL SQL 控制台执行一次以下 SQL，创建私有 bucket 和仅允许用户访问自己目录的策略：
+当前用户环境已完成以下控制台配置，不要重复创建，也不要再执行旧版示例 SQL：
 
-```sql
-INSERT INTO storage.buckets
-  (id, name, public, file_size_limit, allowed_mime_types)
-VALUES
-  ('sn-media', 'SN 商家素材', false, 20971520,
-   ARRAY['image/jpeg', 'image/png', 'image/webp'])
-ON CONFLICT (id) DO NOTHING;
+- 私有 Bucket：`sn-media`
+- 单文件大小上限：20 MB
+- MIME 白名单在控制台留空（控制台不接受手动输入的 MIME 格式）；前端客户端仍只允许 JPG、PNG、WebP。
+- `storage.objects` 已有 INSERT 策略 `sn_media_insert_own`，角色为 `authenticated`，条件为 `bucket_id = 'sn-media'` 且 `owner_id = auth.jwt()->>'sub'`。
+- `storage.objects` 已有 SELECT 策略 `sn_media_select_own`，角色为 `authenticated`，条件同样限定当前用户的 `owner_id`。
+- 匿名登录已启用；匿名登录会取得真实用户 sub，CloudBase 会在对象元数据中自动填充 owner_id。
 
-CREATE POLICY sn_media_bucket_select
-ON storage.buckets
-FOR SELECT TO anon, authenticated
-USING (id = 'sn-media');
-
-CREATE POLICY sn_media_objects_insert_own
-ON storage.objects
-FOR INSERT TO anon, authenticated
-WITH CHECK (
-  bucket_id = 'sn-media'
-  AND (storage.foldername(name))[1] = auth.uid()
-);
-
-CREATE POLICY sn_media_objects_select_own
-ON storage.objects
-FOR SELECT TO anon, authenticated
-USING (
-  bucket_id = 'sn-media'
-  AND (storage.foldername(name))[1] = auth.uid()
-);
-```
+CloudBase 官方 PG 存储示例也支持用 `<uid>/<filename>` 路径配合 `auth.uid()` 做用户隔离；当前控制台生成的 owner_id 策略与此目标一致。前端只访问已知的 `sn-media` Bucket，不枚举 Bucket，因此暂不要求开放 `storage.buckets` 的 SELECT 策略。
 
 说明：
-- bucket 为私有，不开放所有人的永久公开读取。
+- Bucket 保持私有，不开放永久公开读取。
 - 上传后生成 1 小时签名 HTTPS 链接，供 HappyHorse 在任务执行时读取首帧。
-- 当前限制单张图片最大 20 MB，仅接受 JPG、PNG、WebP。
-- 若策略已存在，不要重复创建；先检查策略列表。
+- 若要调整策略，先检查当前策略列表，不要重复创建。
 
 ## 如果环境是传统云存储模式
 
