@@ -279,3 +279,28 @@ test('anonymous auth proxy rejects unapproved origins and malformed device ids',
     else process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
   }
 });
+
+test('anonymous auth proxy accepts a query-based simple POST', async () => {
+  const previousFetch = global.fetch;
+  const previousOrigins = process.env.CORS_ALLOWED_ORIGINS;
+  process.env.CORS_ALLOWED_ORIGINS = 'https://a674341702-sudo.github.io';
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ access_token: 'query-access', refresh_token: 'query-refresh' })
+  });
+  try {
+    const response = await main({
+      httpMethod: 'POST',
+      path: '/?action=auth-anonymous&device_id=0123456789abcdef0123456789abcdef',
+      headers: { origin: 'https://a674341702-sudo.github.io' },
+      body: ''
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(bodyOf(response).access_token, 'query-access');
+  } finally {
+    global.fetch = previousFetch;
+    if (previousOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+    else process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
+  }
+});
