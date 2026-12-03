@@ -146,15 +146,38 @@ async function ensureAnonymousSession(app) {
         const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
         throw new Error('CloudBase 匿名登录代理失败：' + (error?.message || String(error)) + diagnosis);
       }
-      const restored = await auth.setSession({
-        access_token: payload.access_token,
-        refresh_token: payload.refresh_token
-      });
+      let restored;
+      try {
+        restored = await auth.setSession({
+          access_token: payload.access_token,
+          refresh_token: payload.refresh_token
+        });
+      } catch (error) {
+        throw new Error('CloudBase 匿名会话写入请求失败：' + (error?.message || String(error)));
+      }
       if (restored?.error) {
         throw new Error('CloudBase 匿名会话写入失败：' + (restored.error.message || '未知认证错误'));
       }
       session = restored?.data?.session || null;
       signedUser = restored?.data?.user || null;
+
+      // setSession returning without an error is not enough: confirm that the
+      // SDK actually persisted a usable session before attempting Storage.
+      let persisted;
+      try {
+        persisted = await auth.getSession();
+      } catch (error) {
+        throw new Error('CloudBase 匿名会话写入后读取验证失败：' + (error?.message || String(error)));
+      }
+      if (persisted?.error) {
+        throw new Error('CloudBase 匿名会话读取验证失败：' + (persisted.error.message || '未知认证错误'));
+      }
+      const persistedSession = persisted?.data?.session || null;
+      if (!persistedSession?.access_token) {
+        throw new Error('CloudBase 匿名会话未能持久化：写入后读取不到 access_token');
+      }
+      session = persistedSession;
+      signedUser = persisted?.data?.user || signedUser;
     } else {
       let signed;
       try {
