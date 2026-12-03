@@ -35,7 +35,12 @@ export function applyDirectorStoryboard({
   for (const item of normalized) {
     if (!shotPlan[item.shotIndex]) continue;
     if (item.role) shotPlan[item.shotIndex].role = item.role;
-    if (item.caption) shotPlan[item.shotIndex].caption = item.caption;
+    if (item.caption) {
+      shotPlan[item.shotIndex].caption = item.caption;
+      // Keep an explicit marker so the timeline can distinguish a director-authored
+      // caption from the generic industry fallback caption.
+      shotPlan[item.shotIndex].director_caption = item.caption;
+    }
     if (item.narration) shotPlan[item.shotIndex].narration = item.narration;
     if (item.shot_size) shotPlan[item.shotIndex].shot_size = item.shot_size;
     shotPlan[item.shotIndex].story_beat = item.story_beat;
