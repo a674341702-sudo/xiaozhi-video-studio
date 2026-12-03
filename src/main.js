@@ -75,6 +75,7 @@ const btnPaste = document.getElementById('btn-paste');
 const btnDuplicate = document.getElementById('btn-duplicate');
 const btnDelete = document.getElementById('btn-delete');
 const btnExport = document.getElementById('btn-export');
+btnExport?.addEventListener('click', () => handleExport());
 const btnExportAudioDiagnostic = document.getElementById('btn-export-audio-diagnostic');
 let audioDiagnosticRequested = false;
 btnExportAudioDiagnostic?.addEventListener('click', () => {
@@ -324,6 +325,45 @@ function bindHomeDashboard() {
     if (resultPanel) {
       resultPanel.hidden=false;
       resultPanel.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    const createVideoButton = document.getElementById('sn-director-create-video');
+    if (createVideoButton) createVideoButton.hidden = selectedAssets.length === 0;
+  });
+
+  document.getElementById('sn-director-create-video')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (!selectedAssets.length) {
+      showToast('请先添加照片或视频素材，再生成视频。', 'warning');
+      return;
+    }
+    if (!mediaManager || !composition) {
+      showToast('视频制作引擎尚未准备好，请刷新页面后重试。', 'error', 7000);
+      return;
+    }
+    button.disabled = true;
+    button.textContent = '正在整理素材并导入时间线…';
+    try {
+      let cursor = Math.max(0, Number(composition.duration) || 0);
+      let imported = 0;
+      for (const file of selectedAssets.slice(0, 10)) {
+        const clip = await mediaManager.importFile(file, { startTime: cursor });
+        if (clip) {
+          imported += 1;
+          cursor += Math.max(0.5, Number(clip.duration) || 5);
+        }
+      }
+      if (!imported) throw new Error('没有素材成功导入，请检查照片或视频格式后重试。');
+      onCompositionChanged();
+      workspace.hidden = true;
+      document.body.classList.remove('sn-director-open', 'home-mode');
+      showToast('素材已进入制作时间线，开始生成基础成片。', 'success', 5000);
+      await handleExport();
+    } catch (error) {
+      console.error('SN director video creation failed:', error);
+      showToast('生成视频失败：' + (error?.message || '素材导入失败'), 'error', 9000);
+    } finally {
+      button.disabled = false;
+      button.textContent = '▶ 使用这些素材生成视频';
     }
   });
 
