@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from '../src/image-to-video-director.js';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from '../src/image-to-video-director.js';
 
 const files = [
   new File(['a'], 'storefront.jpg', { type: 'image/jpeg' }),
@@ -28,3 +28,13 @@ assert.match(prompt, /不生成虚构文字/);
 assert.match(prompt, /保持原照片/);
 assert.equal(selectImageToVideoHeroShot({ files: [], orderedAssignments: [], shotPlan: [] }), null);
 console.log('Image-to-video director tests passed');
+
+const original = new File(['original'], 'room.jpg', { type: 'image/jpeg' });
+const generated = new File(['generated'], 'room-motion.mp4', { type: 'video/mp4' });
+const generatedFiles = new Map([[1, generated]]);
+assert.equal(resolveAssignedMerchantFile({ files: [files[0], original], generatedFiles, assignment: { fileIndex: 1, shotIndex: 1 } }), generated);
+assert.equal(resolveAssignedMerchantFile({ files: [files[0], original], generatedFiles, assignment: { fileIndex: 0, shotIndex: 0 } }), files[0]);
+assert.equal(resolveAssignedMerchantFile({ files, assignment: { fileIndex: -1 } }), null);
+assert.equal(isStillImageFile(new File(['x'], 'photo.jpg', { type: '' })), true);
+assert.equal(isStillImageFile(generated), false);
+console.log('Generated-media timeline assignment tests passed.');
