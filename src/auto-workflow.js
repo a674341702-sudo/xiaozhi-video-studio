@@ -31,6 +31,7 @@ import { getDedicatedAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
 import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
+import { narrationMatchesShotPlan } from './narration-alignment.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
 
 export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onCompositionChanged, releaseMediaUrls, onExport }) {
@@ -1008,8 +1009,10 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     let musicFile = $('xzw-music').files?.[0];
     let voiceFile = $('xzw-voice').files?.[0] || pendingVoiceFile;
     const shotVoiceFiles = new Map();
-    const joinedShotNarration = shotPlan.map(shot => String(shot.narration || '').trim()).filter(Boolean).join('');
-    const narrationMatchesDirector = joinedShotNarration.replace(/\s+/g, '') === $('xzw-narration').value.trim().replace(/\s+/g, '');
+    const narrationMatchesDirector = narrationMatchesShotPlan(
+      shotPlan.map(shot => shot.narration),
+      $('xzw-narration').value
+    );
     const hasDirectorShotNarration = !voiceFile && isRemoteTtsConfigured() && shotPlan.length > 0 &&
       shotPlan.every(shot => typeof shot.narration === 'string' && shot.narration.trim()) && narrationMatchesDirector;
     if (hasDirectorShotNarration) {
