@@ -11,6 +11,9 @@ const [workflow, client, indexHtml, config, music, voiceProfilesText, exportWork
   readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8')
 ]);
 
+assert.match(voiceProfilesText, /@app.get\("\/v1\/voices"\)/);
+assert.match(voiceProfilesText, /def list_voices\(\):/);
+assert.match(voiceProfilesText, /status\.get\("voice_catalog", \[\]\)/);
 assert.match(voiceProfilesText, /EDGE_VOICES = \{/);
 assert.match(voiceProfilesText, /zh-CN-XiaoxiaoNeural/);
 assert.match(voiceProfilesText, /zh-CN-XiaoyiNeural/);
