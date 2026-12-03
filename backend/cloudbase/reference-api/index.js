@@ -19,11 +19,15 @@ const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 16 * 1024;
 const { createHappyHorseTask, getHappyHorseTask } = require('./happyhorse');
 
+function getAllowedOrigins() {
+  return [...new Set([
+    'https://a674341702-sudo.github.io',
+    ...(process.env.CORS_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)
+  ])];
+}
+
 function json(statusCode, payload, origin = '') {
-  const allowedOrigin = (process.env.CORS_ALLOWED_ORIGINS || 'https://a674341702-sudo.github.io')
-    .split(',')
-    .map(value => value.trim())
-    .filter(Boolean);
+  const allowedOrigin = getAllowedOrigins();
   const headers = {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -168,8 +172,7 @@ exports.main = async function main(event = {}) {
   }
 
   if (body.action === 'auth-anonymous') {
-    const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || 'https://a674341702-sudo.github.io')
-      .split(',').map(value => value.trim()).filter(Boolean);
+    const allowedOrigins = getAllowedOrigins();
     if (!origin || !allowedOrigins.includes(origin)) {
       return json(403, { success: false, code: 'ORIGIN_NOT_ALLOWED', message: '请求来源未获授权' }, origin);
     }
