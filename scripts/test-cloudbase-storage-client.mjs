@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   uploadImageToCloudBase,
+  getCloudBaseAccessToken,
   resetCloudBaseStorageClientForTests,
   cloudBaseStorageConfig
 } from '../src/cloudbase-storage-client.js';
@@ -128,6 +129,15 @@ test('CloudBase upload recovers when an empty first session read throws credenti
   assert.equal(result.ownerId, 'anon-user');
   assert.equal(result.imageUrl, 'https://storage.example.com/recovered.jpg');
   assert.deepEqual(calls, ['getSession', 'signInAnonymously', 'getSession']);
+});
+
+test('CloudBase director bridge reuses the verified anonymous access token without exposing provider credentials', async () => {
+  resetCloudBaseStorageClientForTests();
+  const sdk = fakeSdk();
+  const token = await getCloudBaseAccessToken({ sdk });
+  assert.equal(token, 'test-anon-access-token');
+  assert.ok(sdk.calls.some(call => call.setSession), 'anonymous session must be restored before its token is returned');
+  assert.ok(!token.includes('publishable-key'), 'the publishable key must not be mistaken for the user access token');
 });
 
 test('CloudBase classic upload resolves a temporary HTTPS URL', async () => {
