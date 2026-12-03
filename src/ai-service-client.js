@@ -56,9 +56,14 @@ export function getAiServiceUrl(service, config) {
     tts: settings.ttsEndpoint,
     music: settings.musicEndpoint
   })[service];
+  // Keep speech synthesis isolated from GPU/video inference. A legacy
+  // ttsEndpoint must never be treated as the image-to-video backend.
+  const isSpeechService = service === 'voices' || service === 'tts';
   const base = serviceEndpoint
     ? getAiServiceBaseUrl({ aiEndpoint: serviceEndpoint })
-    : getAiServiceBaseUrl(settings);
+    : isSpeechService
+      ? getAiServiceBaseUrl({ aiEndpoint: settings.ttsEndpoint || settings.aiEndpoint })
+      : getAiServiceBaseUrl({ aiEndpoint: settings.aiEndpoint });
   return base ? base + path : '';
 }
 
