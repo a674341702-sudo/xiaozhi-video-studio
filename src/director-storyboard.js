@@ -60,7 +60,7 @@ export function applyDirectorStoryboard({
       const category = classifyVisualStoryRole(visual);
       return { ...assignment, category, confidence };
     });
-    const reliable = candidates.every(item => item.category && (item.confidence === null || (Number.isFinite(item.confidence) && item.confidence >= 0.65)));
+    const reliable = candidates.every(item => item.category && Number.isFinite(item.confidence) && item.confidence >= 0.65);
     const distinctStoryBeats = new Set(candidates.map(item => item.category?.key)).size >= 2;
     if (reliable && distinctStoryBeats) {
       const sorted = [...candidates].sort((a, b) => a.category.score - b.category.score || a.shotIndex - b.shotIndex);
