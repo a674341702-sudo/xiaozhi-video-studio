@@ -56,9 +56,9 @@ export function applyDirectorStoryboard({
     // Treat the scene label as the strongest signal; role/subject text can contain
     // incidental words such as "entrance" without changing a room-wide scene.
     if (/客房|房间|卧室|酒店房|床铺|窗景|room|bedroom|guest room/.test(sceneText)) return { key: 'environment', score: 1 };
-    if (/门头|招牌|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(sceneText)) return { key: 'establishing', score: 0 };
+    if (/门头|招牌(?!菜|美食|产品)|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(sceneText)) return { key: 'establishing', score: 0 };
     if (/客房|房间|卧室|酒店房|床铺|窗景|room|bedroom|guest room/.test(text)) return { key: 'environment', score: 1 };
-    if (/门头|招牌|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
+    if (/门头|招牌(?!菜|美食|产品)|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
     if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|室内|景观|环境展示|lobby|interior|dining area/.test(text)) return { key: 'environment', score: 1 };
     if (/菜品|美食|商品|产品|床铺|客房|房间|包间|主打|招牌菜|hero|dish|food|product|bedroom|guest room/.test(text)) return { key: 'hero', score: 2 };
     if (/细节|特写|材质|纹理|配料|餐具|卫浴|设施|装饰|detail|close.?up|texture|amenity|bathroom/.test(text)) return { key: 'detail', score: 3 };

@@ -253,7 +253,6 @@ const roleDrivenMotions = applyDirectorStoryboard({
   ],
   assetCount: 3
 });
-console.log('DEBUG role-driven plan', JSON.stringify(roleDrivenMotions.shotPlan.map((shot, index) => ({ index, role: shot.role, scene: shot.visual_scene, subject: shot.visual_subject, motion: shot.motion, confidence: shot.visual_confidence }))));
 assert.equal(roleDrivenMotions.shotPlan[0].motion, 'reveal_left_to_right', 'storefront/sign shots should use a deliberate reveal scan');
 assert.equal(roleDrivenMotions.shotPlan[1].motion, 'pan_right_to_left', 'room-wide shots should use a spatial environment pan');
 assert.equal(roleDrivenMotions.shotPlan[2].motion, 'cinematic_push_in', 'hero food/product shots should use a detail push-in');
