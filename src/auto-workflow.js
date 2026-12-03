@@ -25,7 +25,7 @@ import { createDefaultMusicFile } from './default-music.js';
 import { generateMerchantMusic } from './music/remote-music-client.js';
 import { generateMerchantProductionPlan } from './merchant-production-client.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
-import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMerchantFile, isStillImageFile } from './image-to-video-director.js';
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getDedicatedAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
@@ -1120,22 +1120,19 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       const narrationWindows = [];
       for (let i = 0; i < orderedAssignments.length && cursor < targetSeconds; i++) {
         const assignment = orderedAssignments[i];
-        const file = generatedHeroFiles.get(assignment.fileIndex) || files[assignment.fileIndex];
+        const file = resolveAssignedMerchantFile({ files, generatedFiles: generatedHeroFiles, assignment });
         if (!file) throw new Error('素材镜头排序异常，请重新检查素材匹配');
         const assignedShotIndex = assignment.shotIndex;
         const assignedShot = shotPlan[assignedShotIndex] || shotPlan[i];
         const nextAssignment = orderedAssignments[i + 1];
-        const nextFile = nextAssignment ? files[nextAssignment.fileIndex] : null;
+        const nextFile = nextAssignment ? resolveAssignedMerchantFile({ files, generatedFiles: generatedHeroFiles, assignment: nextAssignment }) : null;
         const nextShot = nextAssignment
           ? (shotPlan[nextAssignment.shotIndex] || shotPlan[i + 1])
           : null;
-        const isStillImageFile = candidate =>
-          Boolean(candidate && (candidate.type?.startsWith('image/') ||
-            /\\.(jpe?g|png|webp|gif|avif)$/i.test(candidate.name || '')));
         const nextIsHotelSpatial = Boolean(nextFile && isHotelSpatialShot(
           profile.industry, nextShot?.role || '', isStillImageFile(nextFile) ? 'image' : 'video'
         ));
-        setStatus((file.type?.startsWith('image/') || /\\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
+        setStatus((isStillImageFile(file)
           ? '正在读取照片 ' : '正在读取视频 ') + (i + 1) + '/' + orderedAssignments.length + '：' + file.name + '。手机正在解码素材，请保持页面打开……');
         const clip = await mediaManager.importFile(file, { startTime: cursor });
         assertGenerationCurrent();

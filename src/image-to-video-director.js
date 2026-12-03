@@ -8,7 +8,7 @@ const BEAT_PRIORITY = Object.freeze({
   cta: 20
 });
 
-function isStillImage(file) {
+export function isStillImageFile(file) {
   return Boolean(file && (
     String(file.type || '').startsWith('image/') ||
     IMAGE_EXTENSIONS.test(String(file.name || ''))
@@ -25,7 +25,7 @@ export function selectImageToVideoHeroShot({ files = [], orderedAssignments = []
     const shotIndex = Number(assignment?.shotIndex);
     const file = files[fileIndex];
     const shot = shotPlan[shotIndex];
-    if (!Number.isInteger(fileIndex) || !Number.isInteger(shotIndex) || !isStillImage(file) || !shot) return null;
+    if (!Number.isInteger(fileIndex) || !Number.isInteger(shotIndex) || !isStillImageFile(file) || !shot) return null;
     const beat = String(shot.story_beat || '').toLowerCase();
     const role = String(shot.role || '');
     const score = (BEAT_PRIORITY[beat] || 0) +
@@ -33,6 +33,12 @@ export function selectImageToVideoHeroShot({ files = [], orderedAssignments = []
     return { file, fileIndex, shotIndex, shot, score };
   }).filter(Boolean).sort((a, b) => b.score - a.score || a.shotIndex - b.shotIndex);
   return candidates[0] || null;
+}
+
+export function resolveAssignedMerchantFile({ files = [], generatedFiles = new Map(), assignment = {} } = {}) {
+  const fileIndex = Number(assignment?.fileIndex);
+  if (!Number.isInteger(fileIndex) || fileIndex < 0) return null;
+  return generatedFiles?.get?.(fileIndex) || files[fileIndex] || null;
 }
 
 export function buildImageToVideoPrompt({ shot = {}, industry = '', shop = '' } = {}) {
