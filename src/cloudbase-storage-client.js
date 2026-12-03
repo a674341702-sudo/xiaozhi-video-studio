@@ -49,6 +49,42 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
   return app;
 }
 
+
+async function diagnoseAnonymousAuth(envId) {
+  const endpoint = `https://${envId}.api.tcloudbasegateway.com/auth/v1/signin/anonymously`;
+  try {
+    const key = 'sn-cloudbase-device-id-v1';
+    let deviceId = '';
+    try { deviceId = globalThis.localStorage?.getItem(key) || ''; } catch {}
+    if (!deviceId) {
+      const bytes = new Uint8Array(16);
+      globalThis.crypto.getRandomValues(bytes);
+      deviceId = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+      try { globalThis.localStorage?.setItem(key, deviceId); } catch {}
+    }
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      mode: 'cors',
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+        'x-device-id': deviceId
+      },
+      body: '{}'
+    });
+    const raw = await response.text();
+    let payload = null;
+    try { payload = JSON.parse(raw); } catch {}
+    if (response.ok && payload?.access_token) {
+      return '；直连接口诊断：HTTP ' + response.status + '，已收到匿名令牌（令牌未展示）';
+    }
+    const detail = String(payload?.error_description || payload?.message || raw || '空响应').slice(0, 180);
+    return '；直连接口诊断：HTTP ' + response.status + '，' + detail;
+  } catch (error) {
+    return '；直连接口诊断：浏览器无法读取认证接口响应（' + String(error?.message || error).slice(0, 140) + '），可能是来源校验或网络拦截';
+  }
+}
+
 async function ensureAnonymousSession(app) {
   // CloudBase JS SDK v3 exposes auth as an object. A user object alone is
   // not proof of a gateway credential: PG Storage requires a real session
@@ -83,10 +119,11 @@ async function ensureAnonymousSession(app) {
       signed = await auth.signInAnonymously();
     } catch (error) {
       const detail = error?.message || String(error);
+      const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
       throw new Error(detail.includes('not enabled') || detail.includes('未开启')
-        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用'
+        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
         : 'CloudBase 匿名登录失败：' + detail +
-          (initialSessionError ? '（初始会话检查提示：' + initialSessionError + '）' : ''));
+          (initialSessionError ? '（初始会话检查提示：' + initialSessionError + '）' : '') + diagnosis);
     }
     if (signed?.error) {
       const detail = signed.error.message || '匿名登录失败';
