@@ -1,4 +1,7 @@
 import { applyDirectorStoryboard } from './director-storyboard.js';
+import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
+
+const DEFAULT_DIRECTOR_ENDPOINT = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai';
 
 function imageFrame(file, maxDimension = 960) {
   return new Promise((resolve, reject) => {
@@ -38,13 +41,15 @@ export async function requestMerchantDirectorPlan({
   duration = 30,
   config = globalThis.XIAOZHI_CONFIG || {},
   fetchImpl = globalThis.fetch,
-  signal
+  signal,
+  getAccessToken = getCloudBaseAccessToken
 } = {}) {
-  const endpoint = String(config.directorEndpoint || '').trim();
-  const accessToken = String(config.directorAccessToken || '').trim();
-  if (!endpoint || !accessToken) {
-    return { configured: false, reason: '云端导演接口尚未配置安全访问凭据' };
+  const endpoint = String(config.directorEndpoint || DEFAULT_DIRECTOR_ENDPOINT).trim();
+  if (!config.cloudBasePublishableKey || typeof getAccessToken !== 'function') {
+    return { configured: false, reason: 'CloudBase 登录配置尚未就绪' };
   }
+  const accessToken = String(await getAccessToken()).trim();
+  if (!accessToken) throw new Error('CloudBase 登录态无效，无法请求云端导演服务');
   if (typeof fetchImpl !== 'function') throw new Error('当前环境不支持网络请求');
   const selected = Array.from(files || []).slice(0, 10);
   if (selected.length < 5 || selected.length > 10) throw new Error('请提供 5–10 张照片');
