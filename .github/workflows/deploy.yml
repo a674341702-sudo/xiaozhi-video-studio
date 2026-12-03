@@ -59,10 +59,29 @@ jobs:
           echo "Depth model and local WASM runtime prepared."
       - name: Smoke-test downloaded Q8 model on CPU
         run: node scripts/smoke-depth-model.mjs
+      - name: Inject browser-safe CloudBase Publishable Key
+        env:
+          CLOUDBASE_PUBLISHABLE_KEY: ${{ secrets.CLOUDBASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDBASE_PUBLISHABLE_KEY:-}" ]; then
+            echo "ERROR: Repository secret CLOUDBASE_PUBLISHABLE_KEY is unavailable to this workflow."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'public/xiaozhi-config.js';
+          let source = fs.readFileSync(path, 'utf8');
+          const key = JSON.stringify(process.env.CLOUDBASE_PUBLISHABLE_KEY);
+          const marker = "cloudBasePublishableKey: ''";
+          if (!source.includes(marker)) throw new Error('CloudBase config placeholder was not found');
+          source = source.replace(marker, 'cloudBasePublishableKey: ' + key);
+          fs.writeFileSync(path, source);
+          console.log('CloudBase Publishable Key injected into public runtime config (value hidden).');
+          NODE
       - run: npm run build
         env:
           BASE_PATH: /xiaozhi-video-studio/
-          VITE_CLOUDBASE_PUBLISHABLE_KEY: ${{ secrets.CLOUDBASE_PUBLISHABLE_KEY }}
       - name: Verify dist/index.html is built
         run: |
           echo "--- dist/index.html first 20 lines ---"
