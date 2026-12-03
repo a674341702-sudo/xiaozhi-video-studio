@@ -127,6 +127,9 @@ function bindHomeDashboard() {
   const shotList = document.getElementById('sn-director-shotlist');
   const summary = document.getElementById('sn-director-summary');
   let selectedAssets = [];
+  // Object URLs power immediate local thumbnails; release them when the
+  // selection changes so repeated mobile imports do not leak memory.
+  let selectedAssetPreviewUrls = [];
   const copyPresets = {
     food: [
       { title: '招牌菜品 · 食欲开场', brief: '请为餐饮门店制作一条短视频宣传片。以我上传素材中最有吸引力的真实菜品作为开场，依次展示菜品细节、制作过程（仅在有相关素材时）、用餐环境，最后自然引导顾客到店或咨询。文案要有画面感和食欲，不编造菜名、食材、价格、优惠或口味评价。' },
@@ -261,6 +264,8 @@ function bindHomeDashboard() {
   });
 
   fileInput?.addEventListener('change', () => {
+    selectedAssetPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+    selectedAssetPreviewUrls = [];
     selectedAssets = [...(fileInput.files || [])];
     if (!assetList) return;
     assetList.replaceChildren();
@@ -273,13 +278,44 @@ function bindHomeDashboard() {
     selectedAssets.forEach((file, index) => {
       const item = document.createElement('div');
       item.className = 'sn-director-asset';
+      item.style.display = 'flex';
+      item.style.alignItems = 'center';
+      item.style.gap = '10px';
       const number = document.createElement('b');
       number.textContent = String(index + 1).padStart(2, '0');
+      const details = document.createElement('div');
+      details.style.display = 'flex';
+      details.style.flexDirection = 'column';
+      details.style.minWidth = '0';
       const name = document.createElement('span');
       name.textContent = file.name;
       const size = document.createElement('small');
       size.textContent = ' · ' + (file.size / 1024 / 1024).toFixed(1) + ' MB';
-      item.append(number, name, size);
+      details.append(name, size);
+
+      if (file.type && file.type.startsWith('image/')) {
+        const thumbnail = document.createElement('img');
+        const previewUrl = URL.createObjectURL(file);
+        selectedAssetPreviewUrls.push(previewUrl);
+        thumbnail.src = previewUrl;
+        thumbnail.alt = file.name;
+        thumbnail.loading = 'lazy';
+        thumbnail.decoding = 'async';
+        thumbnail.style.width = '64px';
+        thumbnail.style.height = '64px';
+        thumbnail.style.flex = '0 0 64px';
+        thumbnail.style.objectFit = 'cover';
+        thumbnail.style.borderRadius = '8px';
+        thumbnail.style.background = 'rgba(255,255,255,0.08)';
+        thumbnail.addEventListener('error', () => {
+          thumbnail.replaceWith(Object.assign(document.createElement('span'), { textContent: '图片预览失败' }));
+        }, { once: true });
+        item.append(number, thumbnail, details);
+      } else {
+        const mediaType = document.createElement('span');
+        mediaType.textContent = file.type && file.type.startsWith('video/') ? '▶ 视频' : '♪ 音频';
+        item.append(number, mediaType, details);
+      }
       assetList.append(item);
     });
     if (resultPanel) resultPanel.hidden = true;
