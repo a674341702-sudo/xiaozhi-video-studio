@@ -35,12 +35,19 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
   if (!client || typeof client.init !== 'function') {
     throw new Error('CloudBase Web SDK 未能正常加载');
   }
-  // Use explicit anonymous login to obtain a real per-user sub for the
-  // private storage.objects owner_id policy. In PG mode this is an alternative
-  // to Publishable-Key anon access; do not combine the two auth paths.
+  // PG-mode SDK requests require the browser-safe Publishable Key as the
+  // application credential. The user's anonymous JWT remains the identity
+  // used by RLS; the Publishable Key does not replace that per-device session.
+  const publishableKey = String(
+    globalThis.window?.XIAOZHI_CONFIG?.cloudBasePublishableKey || ''
+  ).trim();
+  if (!publishableKey) {
+    throw new Error('CloudBase Publishable Key 未注入前端配置；请检查 GitHub Pages 部署密钥 CLOUDBASE_PUBLISHABLE_KEY');
+  }
   const app = client.init({
     env: envId,
     region: 'ap-shanghai',
+    accessKey: publishableKey,
     auth: { detectSessionInUrl: true }
   });
   appCache = { envId, sdk: client, app };
