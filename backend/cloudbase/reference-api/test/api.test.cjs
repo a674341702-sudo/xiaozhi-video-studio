@@ -215,3 +215,67 @@ test('GET /video/status requires a task id', async () => {
   assert.equal(response.statusCode, 400);
   assert.equal(bodyOf(response).code, 'MISSING_TASK_ID');
 });
+
+test('POST / auth-anonymous proxies credentials without exposing device headers to browser CORS', async () => {
+  const previousFetch = global.fetch;
+  const previousOrigins = process.env.CORS_ALLOWED_ORIGINS;
+  process.env.CORS_ALLOWED_ORIGINS = 'https://a674341702-sudo.github.io';
+  let upstreamRequest;
+  global.fetch = async (url, options) => {
+    upstreamRequest = { url, options };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        access_token: 'isolated-access-token',
+        refresh_token: 'isolated-refresh-token',
+        expires_in: 3600,
+        sub: 'merchant-device-user'
+      })
+    };
+  };
+  try {
+    const response = await main({
+      httpMethod: 'POST',
+      path: '/',
+      headers: { origin: 'https://a674341702-sudo.github.io' },
+      body: {
+        action: 'auth-anonymous',
+        deviceId: '0123456789abcdef0123456789abcdef'
+      }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['access-control-allow-origin'], 'https://a674341702-sudo.github.io');
+    assert.equal(bodyOf(response).access_token, 'isolated-access-token');
+    assert.equal(bodyOf(response).refresh_token, 'isolated-refresh-token');
+    assert.equal(bodyOf(response).sub, undefined);
+    assert.equal(upstreamRequest.options.headers['x-device-id'], '0123456789abcdef0123456789abcdef');
+  } finally {
+    global.fetch = previousFetch;
+    if (previousOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+    else process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
+  }
+});
+
+test('anonymous auth proxy rejects unapproved origins and malformed device ids', async () => {
+  const previousOrigins = process.env.CORS_ALLOWED_ORIGINS;
+  process.env.CORS_ALLOWED_ORIGINS = 'https://a674341702-sudo.github.io';
+  try {
+    const denied = await main({
+      httpMethod: 'POST', path: '/',
+      headers: { origin: 'https://attacker.example' },
+      body: { action: 'auth-anonymous', deviceId: '0123456789abcdef0123456789abcdef' }
+    });
+    assert.equal(denied.statusCode, 403);
+    const invalid = await main({
+      httpMethod: 'POST', path: '/',
+      headers: { origin: 'https://a674341702-sudo.github.io' },
+      body: { action: 'auth-anonymous', deviceId: 'bad' }
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(bodyOf(invalid).code, 'INVALID_DEVICE_ID');
+  } finally {
+    if (previousOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+    else process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
+  }
+});
