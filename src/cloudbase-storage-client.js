@@ -45,16 +45,22 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
 }
 
 async function ensureAnonymousSession(app) {
-  // @cloudbase/js-sdk 3.x exposes auth as an object (app.auth), not a factory.
+  // CloudBase JS SDK v3 exposes auth as an object. A user object alone is
+  // not proof of a gateway credential: PG Storage requires a real session
+  // carrying access_token.
   const auth = app.auth;
   if (!auth || typeof auth.getSession !== 'function' || typeof auth.signInAnonymously !== 'function') {
     throw new Error('CloudBase 身份认证模块不可用');
   }
   if (authReady && ownerId) return { uid: ownerId };
+
   const current = await auth.getSession();
-  if (current?.error) throw new Error(current.error.message || '检查 CloudBase 登录状态失败');
-  let user = current?.data?.user || current?.data?.session?.user;
-  if (!user) {
+  if (current?.error) {
+    throw new Error('检查 CloudBase 登录状态失败：' + (current.error.message || '未知认证错误'));
+  }
+
+  let session = current?.data?.session || null;
+  if (!session?.access_token) {
     const signed = await auth.signInAnonymously();
     if (signed?.error) {
       const detail = signed.error.message || '匿名登录失败';
@@ -62,10 +68,15 @@ async function ensureAnonymousSession(app) {
         ? 'CloudBase 尚未开启匿名登录，请先在控制台启用'
         : 'CloudBase 匿名登录失败：' + detail);
     }
-    user = signed?.data?.user || signed?.data?.session?.user;
+    session = signed?.data?.session || null;
   }
-  const uid = String(user?.id || user?.uid || '').trim();
-  if (!uid) throw new Error('CloudBase 未返回匿名用户标识');
+
+  // Do not proceed to Storage with a uid-only / unauthenticated state.
+  if (!session?.access_token) {
+    throw new Error('CloudBase 匿名登录未返回 access_token（有效登录凭证），请检查匿名登录配置');
+  }
+  const uid = String(session.user?.id || session.user?.uid || '').trim();
+  if (!uid) throw new Error('CloudBase 登录会话缺少用户标识');
   authReady = true;
   ownerId = uid;
   return { uid };
