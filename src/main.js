@@ -272,7 +272,7 @@ function bindHomeDashboard() {
     selectedAssetPreviewUrls = [];
     selectedAssets = [...(fileInput.files || [])];
     uploadedCloudAssets.clear();
-    if (cloudUploadButton) cloudUploadButton.disabled = !selectedAssets.some(file => /^image\/(jpeg|png|webp)$/i.test(file.type));
+    if (cloudUploadButton) { cloudUploadButton.disabled = !selectedAssets.some(file => /^image\/(jpeg|png|webp)$/i.test(file.type)); cloudUploadButton.textContent = '☁ 同步图片到云端'; }
     if (cloudUploadStatus) cloudUploadStatus.textContent = '素材暂存在本机；确认后可将 JPG、PNG、WebP 图片同步到私有云存储。';
     if (!assetList) return;
     assetList.replaceChildren();
@@ -329,7 +329,7 @@ function bindHomeDashboard() {
   });
 
   cloudUploadButton?.addEventListener('click', async () => {
-    const imageFiles = selectedAssets.filter(file => /^image\\/(jpeg|png|webp)$/i.test(file.type));
+    const imageFiles = selectedAssets.filter(file => /^image\/(jpeg|png|webp)$/i.test(file.type));
     if (!imageFiles.length) {
       showToast('请先选择 JPG、PNG 或 WebP 图片。', 'warning');
       return;
@@ -354,7 +354,7 @@ function bindHomeDashboard() {
       if (cloudUploadStatus) cloudUploadStatus.textContent = '云端同步未完成：' + message;
       showToast('云端上传失败：' + message, 'error');
     } finally {
-      cloudUploadButton.disabled = !selectedAssets.some(file => /^image\\/(jpeg|png|webp)$/i.test(file.type)) || imageFiles.every(file => uploadedCloudAssets.has(file));
+      cloudUploadButton.disabled = !selectedAssets.some(file => /^image\/(jpeg|png|webp)$/i.test(file.type)) || imageFiles.every(file => uploadedCloudAssets.has(file));
       if (cloudUploadButton.disabled && imageFiles.every(file => uploadedCloudAssets.has(file))) {
         cloudUploadButton.textContent = '✓ 图片已同步';
       }
