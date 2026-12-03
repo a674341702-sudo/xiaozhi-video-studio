@@ -6,7 +6,7 @@ import {
   cloudBaseStorageConfig
 } from '../src/cloudbase-storage-client.js';
 
-globalThis.window = { XIAOZHI_CONFIG: { cloudBasePublishableKey: 'test-publishable-key' } };
+globalThis.window = { XIAOZHI_CONFIG: {} };
 
 function fakeSdk({ imageUrl = 'https://storage.example.com/signed/image.jpg' } = {}) {
   const calls = [];
@@ -56,7 +56,8 @@ test('CloudBase PG upload signs in anonymously and returns a signed HTTPS URL', 
   assert.equal(result.fileID, 'sn-media/anonymous-user-1/123-abc123.jpg');
   assert.equal(result.ownerId, 'anonymous-user-1');
   assert.equal(result.imageUrl, 'https://storage.example.com/signed/image.jpg');
-  assert.ok(sdk.calls.some(call => call.init?.accessKey === 'test-publishable-key'));
+  assert.ok(sdk.calls.some(call => call.init?.env === cloudBaseStorageConfig.envId));
+  assert.ok(!sdk.calls.some(call => Object.hasOwn(call.init || {}, 'accessKey')));
   assert.ok(sdk.calls.includes('signInAnonymously'));
   assert.ok(sdk.calls.some(call => call.from === 'sn-media'));
   assert.ok(sdk.calls.some(call => call.createSignedUrl && call.expiresIn === 3600));
