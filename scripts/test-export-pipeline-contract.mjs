@@ -32,6 +32,9 @@ const aacCodecIndex = worker.indexOf("args.push('-c:a', 'aac'");
 assert.ok(audioInputIndex >= 0 && aacCodecIndex > audioInputIndex,
   '存在配音或配乐时，最终 MP4 必须实际挂载 AAC 音轨');
 
+assert.match(worker, /手机硬件编码实际执行失败，自动切换本地 FFmpeg 兼容引擎/);
+assert.match(worker, /console\.warn\('\[SN导出\] 手机硬件编码实际执行失败，自动切换本地 FFmpeg 兼容引擎。', error\);\s*return null;/,
+  '手机硬件编码运行时失败后必须释放硬件引擎并回退到本地 FFmpeg，而不是直接终止导出');
 assert.match(worker, /renderMixedAudio\(composition/,
   '导出必须先混合时间线中的配音、音乐和允许保留的现场声');
 assert.match(worker, /throw new Error\(\`配乐或配音处理失败，已停止导出/,
