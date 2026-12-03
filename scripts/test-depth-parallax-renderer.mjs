@@ -97,4 +97,24 @@ assert.deepEqual(
   getHotelDepthParallaxProfile('公共空间', 1, 'pan_right_to_left'),
   { direction: 'horizontal-reverse', maxShiftRatio: 0.007 }
 );
+assert.deepEqual(
+  getHotelDepthParallaxProfile('房间全景', 1, 'reveal_left_to_right'),
+  { direction: 'horizontal', maxShiftRatio: 0.008 },
+  'depth parallax must follow the director-selected left-to-right reveal'
+);
+assert.deepEqual(
+  getHotelDepthParallaxProfile('房间全景', 0, 'reveal_right_to_left'),
+  { direction: 'horizontal-reverse', maxShiftRatio: 0.008 },
+  'depth parallax must follow the director-selected right-to-left reveal'
+);
+assert.deepEqual(
+  getHotelDepthParallaxProfile('公共空间', 0, 'tilt_reveal_up'),
+  { direction: 'vertical', maxShiftRatio: 0.007 },
+  'depth parallax must follow the director-selected upward reveal'
+);
+assert.deepEqual(
+  getHotelDepthParallaxProfile('公共空间', 0, 'tilt_reveal_down'),
+  { direction: 'vertical-reverse', maxShiftRatio: 0.007 },
+  'depth parallax must follow the director-selected downward reveal'
+);
 console.log('Director-selected hotel depth direction tests passed.');
