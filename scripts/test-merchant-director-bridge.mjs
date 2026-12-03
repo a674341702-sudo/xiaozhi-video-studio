@@ -36,10 +36,11 @@ const response = await requestMerchantDirectorPlan({
   brief: '昆明门店宣传',
   industry: '餐饮探店',
   duration: 30,
-  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', directorAccessToken: 'client-test-token' },
+  config: { directorEndpoint: 'https://example.invalid/sn-agent-ai', cloudBasePublishableKey: 'publishable-test-key' },
+  getAccessToken: async () => 'cloudbase-user-jwt',
   fetchImpl: async (url, options) => {
     assert.equal(url, 'https://example.invalid/sn-agent-ai');
-    assert.equal(options.headers.Authorization, 'Bearer client-test-token');
+    assert.equal(options.headers.Authorization, 'Bearer cloudbase-user-jwt');
     sentBody = JSON.parse(options.body);
     return {
       ok: true, status: 200,
