@@ -124,6 +124,20 @@ def check_wan_gpu():
         raise HTTPException(status_code=503, detail=f"当前 GPU 显存约 {memory_gb:.1f}GB，低于 Wan 2.2 5B 配置要求")
     return memory_gb
 
+def wan_i2v_readiness():
+    """Report true inference readiness, not just the presence of a config flag."""
+    try:
+        settings = wan_i2v_settings()
+        if not settings:
+            return {"available": False, "reason": "Wan 2.2 尚未启用", "vram_gb": None}
+        memory_gb = check_wan_gpu()
+        return {"available": True, "reason": None, "vram_gb": round(memory_gb, 1)}
+    except HTTPException as exc:
+        detail = exc.detail
+        if isinstance(detail, dict):
+            detail = detail.get("message") or detail.get("code") or "Wan 2.2 尚未就绪"
+        return {"available": False, "reason": str(detail), "vram_gb": None}
+
 
 async def run_wan_i2v(image_bytes, content_type, prompt, orientation):
     settings = wan_i2v_settings()
@@ -378,7 +392,8 @@ async def capabilities():
     billing_mode = "pai_token_metered_opt_in" if provider == "pai-token" else "local_model_only"
     if os.getenv("PAI_TOKEN_ENABLED", "false").lower() == "true" and provider != "pai-token":
         billing_mode = "pai_token_disabled"
-    wan_enabled = wan_i2v_settings() is not None
+    wan_status = wan_i2v_readiness()
+    wan_enabled = wan_status["available"]
     return {
         "success": True,
         "director": configured,
@@ -386,6 +401,8 @@ async def capabilities():
         "video_analysis": configured,
         "image_to_video": wan_enabled,
         "image_to_video_engine": "wan2.2-ti2v-5b" if wan_enabled else None,
+        "image_to_video_reason": wan_status["reason"],
+        "image_to_video_vram_gb": wan_status["vram_gb"],
         "music_generation": False,
         "model_provider": provider,
         "model_name": settings.get("model") if settings else None,
