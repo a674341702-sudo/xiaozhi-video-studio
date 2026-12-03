@@ -22,6 +22,9 @@ for (const failedId of ['xiaozhi_zh_f_sweet', 'xiaozhi_zh_f_mature', 'xiaozhi_zh
   assert.ok(!voiceProfilesText.includes(failedId), '服务端目录不得重新暴露未通过实测的音色：' + failedId);
 }
 
+assert.match(workflow, /checkRemoteTtsHealth/);
+assert.match(workflow, /assertRemoteTtsReady/);
+assert.match(workflow, /await assertRemoteTtsReady\(\)/);
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
 assert.match(workflow, /id="xzw-ai-voice"/);
