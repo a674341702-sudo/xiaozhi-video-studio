@@ -171,13 +171,14 @@ exports.main = async function main(event = {}) {
     return json(400, { success: false, code: 'INVALID_JSON', message: '请求内容不是有效 JSON' }, origin);
   }
 
-  const authAction = body.action || queryValue(event, 'action');
+  const pathDeviceId = path.split('/').filter(Boolean).at(-1) || '';
+  const authAction = body.action || queryValue(event, 'action') || (path.endsWith('/auth-anonymous/' + pathDeviceId) ? 'auth-anonymous' : '');
   if (authAction === 'auth-anonymous') {
     const allowedOrigins = getAllowedOrigins();
     if (!origin || !allowedOrigins.includes(origin)) {
       return json(403, { success: false, code: 'ORIGIN_NOT_ALLOWED', message: '请求来源未获授权' }, origin);
     }
-    const deviceId = String(body.deviceId || queryValue(event, 'device_id') || '');
+    const deviceId = String(body.deviceId || queryValue(event, 'device_id') || pathDeviceId || '');
     if (!/^[a-f0-9]{32,128}$/i.test(deviceId)) {
       return json(400, { success: false, code: 'INVALID_DEVICE_ID', message: '设备标识格式不正确' }, origin);
     }
