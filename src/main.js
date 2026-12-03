@@ -31,6 +31,7 @@ import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 
 // --- Global State ---
 let composition = null;
@@ -367,6 +368,10 @@ function bindHomeDashboard() {
         Math.max(end, Number(clip.startTime || 0) + Number(clip.duration || 0)), 0);
       const sequenceStart = cursor;
       let imported = 0;
+      let lastVisualClip = null;
+      let lastCaptionClip = null;
+      let lastShotIndex = -1;
+      const narrationLines = [];
       const textTrack = composition.tracks.find(track => track.type === 'text');
       const selectedFiles = selectedAssets.slice(0, 10);
       for (let index = 0; index < selectedFiles.length; index += 1) {
@@ -382,6 +387,9 @@ function bindHomeDashboard() {
         if (!clip) continue;
         imported += 1;
         const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
+        lastVisualClip = clip;
+        lastShotIndex = index;
+        if (shot.caption) narrationLines.push(String(shot.caption).trim());
         // Keep a phone-safe 35-second maximum at 24fps (840 frames).
         const originalDuration = Math.max(0.5, Number(clip.duration) || 3.5);
         const shotDuration = Math.min(originalDuration, 3.5);
@@ -406,7 +414,7 @@ function bindHomeDashboard() {
           clip.y = Math.round((composition.height - clip.height) / 2);
         }
         if (textTrack && shot.caption) {
-          composition.addClip({
+          lastCaptionClip = composition.addClip({
             trackId: textTrack.id, type: 'text', name: '导演字幕 ' + (index + 1),
             text: shot.caption, startTime: clip.startTime, duration: shotDuration,
             x: Math.round(composition.width * 0.07), y: Math.round(composition.height * 0.82),
@@ -419,8 +427,61 @@ function bindHomeDashboard() {
         cursor = clip.startTime + shotDuration;
       }
       if (!imported) throw new Error('没有素材成功进入时间线。请尝试使用 JPG、PNG 或 MP4 素材。');
-      // Generate an original, locally synthesized music bed. This works
-      // without a paid API, external samples, or an internet connection.
+      // Generate a real Mandarin narration when the configured free-quota
+      // TTS service is reachable. The film remains exportable with music and
+      // subtitles if the remote service is temporarily unavailable.
+      let narrationAdded = false;
+      if (isRemoteTtsConfigured() && narrationLines.length) {
+        try {
+          button.textContent = '正在生成中文导演旁白…';
+          const health = await checkRemoteTtsHealth();
+          if (!health.ready) throw new Error(health.error || '中文配音服务暂未就绪');
+          const voices = await getRemoteTtsVoiceCatalog();
+          if (!voices.length) throw new Error('配音服务暂未返回可用普通话音色');
+          const voiceId = voices.some(voice => voice.id === 'xiaozhi_zh_f_warm')
+            ? 'xiaozhi_zh_f_warm' : voices[0].id;
+          const narration = ('今天带你看看。' + narrationLines.slice(0, imported).join('。') + '。欢迎了解更多。').slice(0, 560);
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 25000);
+          let audioBlob;
+          try {
+            audioBlob = await synthesizeMerchantVoice({ text: narration, voice: voiceId, signal: controller.signal });
+          } finally {
+            clearTimeout(timeout);
+          }
+          const audioType = audioBlob.type.toLowerCase().includes('wav') ? 'audio/wav' : 'audio/mpeg';
+          const audioExtension = audioType === 'audio/wav' ? 'wav' : 'mp3';
+          const voiceFile = new File([audioBlob], 'SN-普通话导演旁白.' + audioExtension, { type: audioType });
+          const voiceClip = await mediaManager.importFile(voiceFile, { startTime: sequenceStart, trackIndex: 5 });
+          if (!voiceClip || voiceClip.type !== 'audio') throw new Error('旁白音频未能加入时间线');
+          voiceClip.volume = 0.95;
+          voiceClip.loop = false;
+          narrationAdded = true;
+          // Hold the final real photo for the remainder of a longer spoken CTA.
+          const visualEnd = cursor;
+          const voiceEnd = sequenceStart + voiceClip.duration;
+          if (voiceEnd > visualEnd && lastVisualClip) {
+            const extra = voiceEnd - visualEnd;
+            lastVisualClip.duration += extra;
+            lastVisualClip.trimEnd = (Number(lastVisualClip.trimStart) || 0) + lastVisualClip.duration;
+            if (lastVisualClip.type === 'image') {
+              const shot = shotPlan[lastShotIndex] || {};
+              lastVisualClip.keyframes = getPhotoMotionKeyframes(
+                lastShotIndex, composition.width, composition.height, lastVisualClip.startTime,
+                lastVisualClip.duration, shot.role || '', shot.motion || '', null, shot.shot_size || 'medium'
+              );
+            }
+            if (lastCaptionClip) lastCaptionClip.duration += extra;
+            cursor = voiceEnd;
+          }
+        } catch (voiceError) {
+          console.warn('[SN导演] 中文AI旁白暂不可用，保留字幕与原创配乐：', voiceError);
+          showToast('中文AI旁白暂时不可用，先继续生成画面、字幕和配乐。', 'warning', 6500);
+        }
+      }
+
+      // Generate an original, locally synthesized music bed across the complete
+      // visual + narration duration. This needs no paid music API or samples.
       try {
         const actualDuration = Math.max(5, Math.min(60, cursor - sequenceStart));
         const storyBeats = shotPlan.slice(0, imported).map((shot, index) => ({
@@ -432,7 +493,7 @@ function bindHomeDashboard() {
         });
         if (musicFile) {
           const musicClip = await mediaManager.importFile(musicFile, { startTime: sequenceStart });
-          if (musicClip) musicClip.volume = 0.22;
+          if (musicClip) musicClip.volume = narrationAdded ? 0.18 : 0.22;
         }
       } catch (musicError) {
         console.warn('[SN导演] 本地原创配乐生成失败，继续导出画面与字幕：', musicError);
@@ -440,7 +501,7 @@ function bindHomeDashboard() {
       onCompositionChanged();
       workspace.hidden = true;
       document.body.classList.remove('sn-director-open', 'home-mode');
-      showToast('导演镜头已编排：' + imported + ' 个素材，正在渲染 MP4 成片。', 'success', 5000);
+      showToast('导演镜头已编排：' + imported + ' 个素材，' + (narrationAdded ? '已加入中文人声、' : '') + '正在渲染 MP4 成片。', 'success', 5500);
       await handleExport();
     } catch (error) {
       console.error('SN director video creation failed:', error);
