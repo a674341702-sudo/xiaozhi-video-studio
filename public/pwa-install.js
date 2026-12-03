@@ -10,8 +10,8 @@
     if (isStandalone() || installButton) return;
     installButton = document.createElement("button");
     installButton.type = "button";
-    installButton.textContent = "安装到手机";
-    installButton.setAttribute("aria-label", "将小智视频安装到手机桌面");
+    installButton.textContent = "安装 SN 智能体";
+    installButton.setAttribute("aria-label", "将SN智能体安装到手机桌面");
     Object.assign(installButton.style, {
       position: "fixed",
       right: "14px",
@@ -29,7 +29,7 @@
     });
     installButton.addEventListener("click", async () => {
       if (!installPrompt) {
-        window.alert("请在浏览器右上角菜单中选择“添加到主屏幕”或“安装应用”。");
+        window.alert("请在浏览器右上角菜单中选择“添加到主屏幕”或“安装应用”，即可使用 SN 智能体。");
         return;
       }
       installButton.disabled = true;
