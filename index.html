@@ -670,86 +670,94 @@
     .sn-bottom-nav{position:fixed;z-index:50;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #1c3b60;background:#071326ed;backdrop-filter:blur(16px)}.sn-bottom-nav a,.sn-bottom-nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:62px;border:0;background:transparent;color:#7892b5;text-decoration:none;font:inherit}.sn-bottom-nav span{font-size:20px}.sn-bottom-nav small{font-size:9px}.sn-bottom-nav .active{color:#55d8ff}.sn-bottom-nav button:nth-child(2) span{display:grid;place-items:center;width:31px;height:27px;border-radius:9px;background:linear-gradient(135deg,#0ba8e8,#5147ed);color:#fff}
     @media(max-width:380px){#xiaozhi-home.sn-director-home{padding-left:11px;padding-right:11px}.sn-hero{padding:21px 15px 16px}.sn-hero-copy{max-width:86%}.sn-orbit{right:-25px;transform:scale(.85)}.sn-hero h1{font-size:27px}.sn-section-head>span{font-size:8px}.sn-core-grid button{padding:10px}}
 
-</style>
-  <section id="xiaozhi-home" class="xh-mobile-v4" aria-label="SN智能体主页">
-    <div class="xh-v4-shell">
-      <header class="xh-v4-top">
-        <div class="xh-v4-brand"><span>✦</span> SN智能体</div>
-        <span class="xh-v4-tag">SN · AI VIDEO STUDIO</span>
-      </header>
 
-      <section class="xh-v4-hero">
-        <div class="xh-v4-kicker">SN · AI VIDEO STUDIO</div>
-        <h1>让每一家店，<br>都有自己的宣传片</h1>
-        <p>上传真实素材，SN 帮你整理成一条商家短视频。<br>手机直接制作 30–60 秒竖屏视频，简单三步完成。</p>
+/* SN independent mobile app home */
+body.home-mode{background:#080e1b;color:#edf4ff}
+body.home-mode #xiaozhi-home.sn-app-home{display:block;min-height:100svh;padding:0 0 calc(86px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% -10%,#1b3761 0,#0b1629 42%,#080e1b 78%);color:#edf4ff;font-family:Inter,system-ui,-apple-system,"PingFang SC",sans-serif}
+.sn-app-home *{box-sizing:border-box}
+.sn-app-shell{width:100%;max-width:560px;margin:0 auto;padding:calc(15px + env(safe-area-inset-top)) 18px 24px}
+.sn-app-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.sn-app-brand{display:flex;align-items:center;gap:11px}.sn-app-logo{width:43px;height:43px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#63e4ff,#5272ff 65%,#9a6cff);color:#061226;font-size:17px;font-weight:950;box-shadow:0 7px 25px #3679ff55}
+.sn-app-brand strong,.sn-app-brand small{display:block}.sn-app-brand strong{font-size:16px;letter-spacing:.3px}.sn-app-brand small{margin-top:3px;color:#8098bb;font-size:10px;letter-spacing:1.2px}
+.sn-app-avatar{width:39px;height:39px;border:1px solid #284365;border-radius:14px;background:#10233d;color:#b7d8ff;font-size:20px}
+.sn-app-welcome{position:relative;overflow:hidden;min-height:300px;padding:23px 20px 17px;border:1px solid #28466c;border-radius:26px;background:linear-gradient(145deg,#132b4b 0%,#10203a 58%,#171c3c 100%);box-shadow:0 18px 55px #02081788}
+.sn-app-live{display:flex;align-items:center;gap:7px;color:#7ce5e4;font-size:9px;font-weight:800;letter-spacing:1.7px}.sn-app-live i{width:6px;height:6px;border-radius:50%;background:#5ce6c5;box-shadow:0 0 12px #5ce6c5}
+.sn-app-welcome h1{position:relative;z-index:2;margin:17px 0 10px;font-size:29px;line-height:1.28;letter-spacing:-.8px;font-weight:850}.sn-app-welcome h1 em{color:#77dfff;font-style:normal}.sn-app-welcome p{position:relative;z-index:2;max-width:290px;margin:0;color:#a9bdd8;font-size:12px;line-height:1.8}
+.sn-app-orb{position:absolute;right:-4px;bottom:39px;width:154px;height:154px}.sn-app-orb-ring{position:absolute;inset:7px;border:1px solid #56c9ff55;border-radius:50%;transform:rotate(-28deg) scaleY(.56)}.sn-app-orb .ring-b{inset:20px;border-color:#927bff66;transform:rotate(58deg) scaleY(.62)}.sn-app-orb-core{position:absolute;inset:39px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #70dfff88;border-radius:50%;background:radial-gradient(circle at 35% 25%,#285e91,#111e3e 70%);box-shadow:0 0 35px #34baff55,inset 0 0 24px #5cbbff33;color:#c5f4ff;font-size:27px;font-weight:900}.sn-app-orb-core span{margin-top:2px;color:#7ea9d2;font-size:7px;letter-spacing:2px}.orb-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#77eaff;box-shadow:0 0 12px #77eaff}.dot-a{top:17px;right:34px}.dot-b{bottom:22px;left:16px;background:#a88bff}
+.sn-app-pills{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}.sn-app-pills span{padding:7px 9px;border:1px solid #345477;border-radius:99px;background:#102642aa;color:#b8d8f4;font-size:9px}
+.sn-app-create{width:100%;display:flex;align-items:center;gap:13px;margin:15px 0 26px;padding:16px;border:1px solid #74dfff55;border-radius:19px;background:linear-gradient(105deg,#e9faff,#dceaff 58%,#e8e4ff);color:#102543;text-align:left;box-shadow:0 9px 28px #308cff26;font:inherit}
+.sn-app-create-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#31c9ed,#6471ff);color:white;font-size:28px}.sn-app-create-copy{flex:1}.sn-app-create-copy strong,.sn-app-create-copy small{display:block}.sn-app-create-copy strong{font-size:14px;font-weight:850}.sn-app-create-copy small{margin-top:5px;color:#617895;font-size:10px}.sn-app-create>b{font-size:22px;color:#5879a9}
+.sn-app-section{margin-top:25px}.sn-app-section-head{display:flex;align-items:end;justify-content:space-between;margin:0 2px 12px}.sn-app-section-head small{color:#65cce8;font-size:8px;font-weight:800;letter-spacing:1.7px}.sn-app-section-head h2{margin:5px 0 0;font-size:18px;letter-spacing:.2px}.sn-app-section-head>span{color:#7890b0;font-size:9px}
+.sn-app-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sn-app-flow button{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:119px;padding:13px;border:1px solid #203a5c;border-radius:17px;background:linear-gradient(145deg,#112540,#0d1b30);color:#eaf4ff;text-align:left;font:inherit}.sn-app-flow .flow-num{position:absolute;top:12px;right:13px;color:#526e91;font-size:9px;font-style:normal}.flow-symbol{width:32px;height:32px;display:grid;place-items:center;margin-bottom:10px;border-radius:11px;background:#153e5e;color:#71dfff;font-size:17px}.sn-app-flow strong{font-size:12px}.sn-app-flow small{margin-top:4px;color:#829bb9;font-size:9px}.sn-app-flow button>b{position:absolute;right:12px;bottom:10px;color:#4c769d;font-size:17px;font-weight:400}
+.sn-app-space{overflow:hidden;border:1px solid #203a5c;border-radius:18px;background:#0e1d32}.sn-app-space button{width:100%;display:flex;align-items:center;gap:11px;padding:12px 13px;border:0;border-bottom:1px solid #1b3452;background:transparent;color:#e9f3ff;text-align:left;font:inherit}.sn-app-space button:last-child{border-bottom:0}.space-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;font-size:17px}.space-icon.purple{background:#332c62;color:#c1aaff}.space-icon.cyan{background:#123d56;color:#78e2ff}.space-icon.amber{background:#49361f;color:#ffd28c}.space-icon.green{background:#17483e;color:#8df0c9}.sn-app-space button>span:nth-child(2){flex:1}.sn-app-space strong,.sn-app-space small{display:block}.sn-app-space strong{font-size:11px}.sn-app-space small{margin-top:4px;color:#8199b8;font-size:9px}.sn-app-space b{color:#607c9f;font-size:19px;font-weight:400}
+.sn-app-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sn-app-presets button{overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;padding:0 0 12px;border:1px solid #203a5c;border-radius:16px;background:#10213a;color:#edf6ff;text-align:left;font:inherit}.preset-art{width:100%;height:76px;display:grid;place-items:center;margin-bottom:10px;background:linear-gradient(135deg,#174a70,#172545);color:#7be1ff;font-size:29px}.preset-art.food{background:linear-gradient(135deg,#70402b,#2a2538);color:#ffc78d}.preset-art.beauty{background:linear-gradient(135deg,#604477,#282744);color:#e4baff}.preset-art.retail{background:linear-gradient(135deg,#236157,#142f3b);color:#a0ffe1}.sn-app-presets strong,.sn-app-presets small,.sn-app-presets b{margin-left:11px}.sn-app-presets strong{font-size:11px}.sn-app-presets small{margin-top:4px;color:#829bb8;font-size:9px}.sn-app-presets b{margin-top:9px;color:#6dddf5;font-size:9px}
+.sn-app-foot{padding:20px 0 8px;color:#607a9b;text-align:center;font-size:9px;line-height:1.9}
+.sn-app-tabbar{position:fixed;z-index:60;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #203a5c;background:#091528ed;backdrop-filter:blur(18px)}
+.sn-app-tabbar a,.sn-app-tabbar button{min-width:60px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;color:#7189aa;text-decoration:none;font:inherit}.sn-app-tabbar span{font-size:19px}.sn-app-tabbar small{font-size:9px}.sn-app-tabbar .active{color:#73e2ff}.sn-app-tabbar .tab-create{width:29px;height:25px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(135deg,#2dc9ed,#6668ff);color:#fff;font-size:22px}
+@media(min-width:700px){.sn-app-shell{padding-top:28px}.sn-app-welcome{min-height:330px}.sn-app-orb{right:24px;transform:scale(1.15)}}
+@media(max-width:380px){.sn-app-shell{padding-left:14px;padding-right:14px}.sn-app-welcome{padding:19px 16px}.sn-app-welcome h1{font-size:26px}.sn-app-orb{right:-24px;transform:scale(.85)}.sn-app-section-head>span{font-size:8px}}
+
+</style>
+  <section id="xiaozhi-home" class="sn-app-home" aria-label="SN智能体首页">
+  <div class="sn-app-shell">
+    <header class="sn-app-header">
+      <div class="sn-app-brand"><span class="sn-app-logo">SN</span><span><strong>SN 智能体</strong><small>你的 AI 视频导演</small></span></div>
+      <button class="sn-app-avatar" type="button" data-home-action="projects" aria-label="我的作品">◷</button>
+    </header>
+
+    <main>
+      <section class="sn-app-welcome">
+        <div class="sn-app-live"><i></i> AI DIRECTOR ONLINE</div>
+        <h1>把想法交给我，<br><em>把好故事拍出来。</em></h1>
+        <p>我是 SN，你的专属 AI 导演。告诉我想展示什么，剩下的创作工作交给我。</p>
+        <div class="sn-app-orb" aria-hidden="true"><div class="sn-app-orb-ring ring-a"></div><div class="sn-app-orb-ring ring-b"></div><div class="sn-app-orb-core">SN<span>DIRECTOR</span></div><b class="orb-dot dot-a"></b><b class="orb-dot dot-b"></b></div>
+        <div class="sn-app-pills"><span>✦ 理解素材</span><span>◈ 导演分镜</span><span>♫ 声画合成</span></div>
       </section>
 
-      <button class="xh-v4-primary" type="button" data-home-action="smart">
-        <span class="xh-v4-primary-icon">＋</span>
-        <span><strong>开始制作视频</strong><small>上传照片和视频，生成你的商家宣传片</small></span>
-        <b>›</b>
+      <button class="sn-app-create" type="button" data-home-action="smart">
+        <span class="sn-app-create-icon">＋</span><span class="sn-app-create-copy"><strong>开始一段新创作</strong><small>上传照片或视频 · 描述你的想法</small></span><b>→</b>
       </button>
 
-      <section class="xh-v4-steps" aria-label="制作步骤">
-        <div><i>1</i><strong>上传素材</strong></div><span></span>
-        <div><i>2</i><strong>智能制作</strong></div><span></span>
-        <div><i>3</i><strong>预览导出</strong></div>
-      </section>
-
-      <section class="xh-v4-section">
-        <div class="xh-v4-heading"><h2>创作工具</h2><small>常用功能</small></div>
-        <button class="xh-v4-row" type="button" data-home-action="viral">
-          <span class="xh-v4-icon purple">✍️</span><span><strong>爆款同款</strong><small>按行业找灵感，结合自有素材重新创作</small></span><b>›</b>
-        </button>
-      </section>
-
-      <section class="xh-v4-section">
-        <div class="xh-v4-heading"><h2>项目与素材</h2><small>随时继续你的创作</small></div>
-        <div class="xh-v4-tools">
-          <button class="xh-v4-row" type="button" data-home-action="materials"><span class="xh-v4-icon blue">🖼️</span><span><strong>商家素材</strong><small>管理照片和视频</small></span><b>›</b></button>
-          <button class="xh-v4-row" type="button" data-home-action="projects"><span class="xh-v4-icon yellow">📁</span><span><strong>我的作品</strong><small>查看已保存项目</small></span><b>›</b></button>
-          <button class="xh-v4-row" type="button" data-home-action="document"><span class="xh-v4-icon green">📄</span><span><strong>商家需求文档</strong><small>导入 Word 或粘贴要求</small></span><b>›</b></button>
-          <button class="xh-v4-row" type="button" data-home-action="editor"><span class="xh-v4-icon slate">🛠️</span><span><strong>专业编辑工作台</strong><small>精细调整画面、字幕、声音和时间轴</small></span><b>›</b></button>
+      <section class="sn-app-section">
+        <div class="sn-app-section-head"><div><small>YOUR CREATIVE FLOW</small><h2>导演工作流</h2></div><span>从想法到成片</span></div>
+        <div class="sn-app-flow">
+          <button type="button" data-home-action="smart"><i class="flow-num">01</i><span class="flow-symbol">▧</span><strong>素材理解</strong><small>识别画面与内容</small><b>›</b></button>
+          <button type="button" data-home-action="document"><i class="flow-num">02</i><span class="flow-symbol">✎</span><strong>创意与脚本</strong><small>梳理卖点和故事</small><b>›</b></button>
+          <button type="button" data-home-action="editor"><i class="flow-num">03</i><span class="flow-symbol">▤</span><strong>镜头与声音</strong><small>运镜、配音、配乐</small><b>›</b></button>
+          <button type="button" data-home-action="editor"><i class="flow-num">04</i><span class="flow-symbol">▶</span><strong>生成成片</strong><small>预览并导出视频</small><b>›</b></button>
         </div>
       </section>
 
-      <section class="xh-v4-section xh-v4-note">
-        <div class="xh-v4-heading"><h2>制作很简单</h2><small>准备素材 → 选择声音 → 生成视频</small></div>
-        <p>SN 自动完成素材理解、导演分镜、镜头安排、字幕和声音编排。专业参数由系统默认处理，你只需确认内容并预览成片。</p>
-      </section>
-
-      <section class="xh-v4-section">
-        <div class="xh-v4-heading"><h2>热门视频链接拆解</h2><small>抖音 / 小红书</small></div>
-        <div class="xh-v4-panel">
-          <strong>看到喜欢的视频？把分享链接粘贴到这里</strong>
-          <p>整理视频特点，再结合商家自己的素材创作。</p>
-          <input class="xh-link-input" id="xh-reference-url" type="url" inputmode="url" placeholder="粘贴抖音或小红书分享链接" aria-label="抖音或小红书分享链接">
-          <textarea class="xh-link-notes" id="xh-reference-notes" placeholder="可选：补充你喜欢的开头、文案或视频风格"></textarea>
-          <button class="xh-link-submit" id="xh-reference-submit" type="button">识别链接，整理拆解任务</button>
-          <small class="xh-link-foot">当前只识别分享链接的平台，不会自动读取或下载视频。请使用自己有权使用的素材。</small>
+      <section class="sn-app-section">
+        <div class="sn-app-section-head"><div><small>QUICK ACCESS</small><h2>创作空间</h2></div><span>你的项目与资源</span></div>
+        <div class="sn-app-space">
+          <button type="button" data-home-action="projects"><span class="space-icon purple">▣</span><span><strong>我的作品</strong><small>继续上次的创作</small></span><b>›</b></button>
+          <button type="button" data-home-action="materials"><span class="space-icon cyan">▧</span><span><strong>素材中心</strong><small>照片、视频与门店资料</small></span><b>›</b></button>
+          <button type="button" data-home-action="viral"><span class="space-icon amber">✧</span><span><strong>灵感研究室</strong><small>寻找创意与视频参考</small></span><b>›</b></button>
+          <button type="button" data-home-action="editor"><span class="space-icon green">⌘</span><span><strong>专业制作台</strong><small>进入完整视频制作引擎</small></span><b>›</b></button>
         </div>
       </section>
 
-      <section class="xh-v4-section">
-        <div class="xh-v4-heading"><h2>灵感案例库</h2><small>选一个行业，获得创作方向</small></div>
-        <input class="xh-case-search" id="xh-case-search" type="search" placeholder="搜索：酒店、餐饮、美容、零售……" aria-label="搜索案例库">
-        <div class="xh-v4-cases" id="xh-case-grid">
-          <button class="xh-case" type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感"><div class="xh-case-art">🏨</div><div class="xh-case-copy"><strong>酒店民宿 · 高级感</strong><small>客房环境、配套设施、入住体验</small><span class="xh-case-use">使用这个案例 →</span></div></button>
-          <button class="xh-case" type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店"><div class="xh-case-art">🍜</div><div class="xh-case-copy"><strong>餐饮美食 · 探店种草</strong><small>招牌菜品、用餐氛围、到店理由</small><span class="xh-case-use">使用这个案例 →</span></div></button>
-          <button class="xh-case" type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草"><div class="xh-case-art">💇</div><div class="xh-case-copy"><strong>美容美发 · 门店引流</strong><small>门店环境、服务项目、体验亮点</small><span class="xh-case-use">使用这个案例 →</span></div></button>
-          <button class="xh-case" type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化"><div class="xh-case-art">🛍️</div><div class="xh-case-copy"><strong>实体零售 · 商品促销</strong><small>商品特色、活动信息、购买引导</small><span class="xh-case-use">使用这个案例 →</span></div></button>
+      <section class="sn-app-section">
+        <div class="sn-app-section-head"><div><small>DIRECTOR PRESETS</small><h2>从一个场景开始</h2></div><span>选择创作方向</span></div>
+        <div class="sn-app-presets" id="xh-case-grid">
+          <button type="button" data-home-case="hotel" data-industry="酒店民宿" data-style="高级质感"><span class="preset-art hotel">⌂</span><strong>酒店 · 民宿</strong><small>空间氛围与入住体验</small><b>开始构思 →</b></button>
+          <button type="button" data-home-case="food" data-industry="餐饮探店" data-style="真实探店"><span class="preset-art food">✦</span><strong>餐饮 · 美食</strong><small>招牌菜品与门店故事</small><b>开始构思 →</b></button>
+          <button type="button" data-home-case="beauty" data-industry="美容美发" data-style="活泼种草"><span class="preset-art beauty">✧</span><strong>美业 · 服务</strong><small>环境服务与真实体验</small><b>开始构思 →</b></button>
+          <button type="button" data-home-case="retail" data-industry="商品宣传" data-style="促销转化"><span class="preset-art retail">◇</span><strong>零售 · 商品</strong><small>产品特色与消费场景</small><b>开始构思 →</b></button>
         </div>
-        <div class="xh-empty" id="xh-case-empty">暂时没有匹配的案例，换个关键词试试。</div>
+        <div class="xh-empty" id="xh-case-empty">暂时没有匹配的案例。</div>
       </section>
-
-      <p class="xh-v4-foot">SN智能体 · 商家短视频制作。作品保存在当前浏览器中，请定期导出项目备份。</p>
-    </div>
-    <nav class="xh-v4-bottom" aria-label="底部导航">
-      <a class="active" href="#xiaozhi-home"><span>⌂</span><small>首页</small></a>
-      <button type="button" data-home-action="smart"><span class="xh-v4-add">＋</span><small>开始制作</small></button>
-      <button type="button" data-home-action="projects"><span>▣</span><small>我的作品</small></button>
-    </nav>
-  </section>
+      <p class="sn-app-foot">SN 智能体 · 让创作从一句话开始<br>你的素材与项目目前保存在本机浏览器。</p>
+    </main>
+  </div>
+  <nav class="sn-app-tabbar" aria-label="SN主导航">
+    <a class="active" href="#xiaozhi-home"><span>⌂</span><small>发现</small></a>
+    <button type="button" data-home-action="smart"><span class="tab-create">＋</span><small>创作</small></button>
+    <button type="button" data-home-action="projects"><span>▣</span><small>作品</small></button>
+    <button type="button" data-home-action="editor"><span>⌘</span><small>工作台</small></button>
+  </nav>
+</section>
   <div id="app">
     <!-- Header -->
     <header class="app-header">
