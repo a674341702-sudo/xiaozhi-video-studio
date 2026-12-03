@@ -141,8 +141,7 @@ function bindHomeDashboard() {
     if (!actionButton) return;
     const action = actionButton.dataset.homeAction;
     if (action === 'editor') {
-      document.body.classList.remove('home-mode');
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      openSNWorkspace();
       return;
     }
     if (action === 'projects') {
