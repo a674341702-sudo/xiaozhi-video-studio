@@ -29,7 +29,7 @@ import { selectImageToVideoHeroShot, buildImageToVideoPrompt, resolveAssignedMer
 import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getDedicatedAiServiceUrl } from './ai-service-client.js';
 import { analyzeMerchantMedia } from './vision/merchant-media-client.js';
-import { isRemoteTtsConfigured, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
+import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 import { getVoiceCoverageNote, getVoiceClipDuration } from './voice-coverage.js';
 import { narrationMatchesShotPlan } from './narration-alignment.js';
 import { splitMerchantRequirements, getMerchantRequirementStats, getNarrationContentCoverage, isRestrictionRequirement, getMerchantCaptionForShot, mergeCaptionRequirements, limitMerchantCaption, validateMerchantMediaFiles, appendMerchantMediaFiles, isVideoMediaFile, getMerchantAudioMix, limitNarrationLines, prioritizeMerchantNarrationLines, suggestMerchantShotIndex, orderMerchantMediaAssignments, resolveMerchantMediaAssignments, getMerchantShotDuration } from './merchant-workflow-rules.js';
@@ -234,6 +234,12 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
 
   const $ = (id) => { const element = modal.querySelector('#' + id); if (!element) throw new Error('商家工作台缺少页面元素 #' + id); return element; };
   const setStatus = (message) => { $('xzw-status').textContent = message; };
+  const assertRemoteTtsReady = async () => {
+    const health = await checkRemoteTtsHealth();
+    if (!health.configured) throw new Error('统一中文配音服务尚未配置');
+    if (!health.ready) throw new Error(health.error || '中文配音服务尚未就绪，请检查服务端模型是否启动');
+    return health;
+  };
   let remoteVoiceCatalogLoaded = false;
   const refreshRemoteVoiceCatalog = async () => {
     const selector = $('xzw-ai-voice');
@@ -589,6 +595,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     $('xzw-ai-voice-preview-player').textContent = '';
     setStatus('正在连接统一中文 AI 配音服务并生成试听，请稍候……');
     try {
+      await assertRemoteTtsReady();
       const audioBlob = await synthesizeMerchantVoice({
         text,
         voice: $('xzw-ai-voice').value || 'xiaozhi_zh_f_warm'
@@ -1019,6 +1026,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       const ttsGenerationVersion = productionGeneration;
       $('xzw-generate').disabled = true;
       try {
+        await assertRemoteTtsReady();
         for (let index = 0; index < shotPlan.length; index++) {
           const line = shotPlan[index].narration.trim();
           setStatus('正在生成第 ' + (index + 1) + '/' + shotPlan.length + ' 段镜头同步旁白……');
@@ -1036,6 +1044,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       $('xzw-generate').disabled = true;
       setStatus('正在调用项目统一中文 AI 人声服务，请稍候……模型在服务器运行，手机无需下载。');
       try {
+        await assertRemoteTtsReady();
         const audioBlob = await synthesizeMerchantVoice({
           text: $('xzw-narration').value.trim(),
           voice: $('xzw-ai-voice')?.value || 'xiaozhi_zh_f_warm'
