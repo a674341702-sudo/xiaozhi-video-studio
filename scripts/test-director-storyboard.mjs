@@ -39,7 +39,7 @@ assert.equal(directed.shotPlan[0].transition_out, 'crossfade');
 assert.deepEqual(directed.shotPlan[0].focus, { x: 0.72, y: 0.4 });
 assert.equal(directed.shotPlan[0].duration_seconds, 7.5);
 assert.equal(directed.shotPlan[0].narration, '推开房门，感受宽敞舒适的客房。');
-assert.equal(directed.shotPlan[1].transition_out, 'cut');
+assert.equal(directed.shotPlan[1].transition_out, undefined, 'an omitted director transition must not synthesize a hard cut');
 assert.equal(directed.shotPlan[2].caption, '精致卫浴细节');
 assert.equal(fallbackShotPlan[0].role, '门店亮相', 'input plan must not be mutated');
 
@@ -73,6 +73,16 @@ assert.equal(omittedDirectorFields.shotPlan[1].story_beat, 'reveal',
   'partial director plans must not erase other fallback story beats');
 assert.equal(omittedDirectorFields.shotPlan[2].transition_out, 'crossfade',
   'partial director plans must preserve transition choices on untouched shots');
+
+const explicitHardCut = applyDirectorStoryboard({
+  storyboard: [{ asset_index: 0, transition_out: 'cut' }],
+  fallbackShotPlan: fallbackWithEditorialGrammar,
+  fallbackAssignments,
+  assetCount: 3
+});
+assert.equal(explicitHardCut.shotPlan[0].transition_out, 'cut',
+  'an explicit director hard cut must still override the fallback dissolve');
+
 
 
 const duplicate = applyDirectorStoryboard({
