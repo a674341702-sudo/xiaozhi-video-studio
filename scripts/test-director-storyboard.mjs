@@ -177,3 +177,30 @@ assert.deepEqual(visionWithDirector.shotPlan[0].focus, { x: 0.3, y: 0.3 }, 'expl
 assert.equal(visionWithDirector.shotPlan[0].visual_subject, '床铺', 'visual subject should still be retained for debugging and downstream direction');
 assert.equal(visionWithDirector.shotPlan[1].role, '视觉识别门头', 'vision result should map by asset index after director reordering');
 console.log('Vision-to-shot director integration tests passed.');
+const lowConfidenceVision = applyDirectorStoryboard({
+  storyboard: null,
+  fallbackShotPlan,
+  fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '疑似门头', role: '低置信度门头识别', subject: '可能是招牌', description: '模糊画面', motion_hint: '从左向右', focus_x: 0.95, focus_y: 0.1, confidence: 0.31 },
+    { asset_index: 1, scene: '客房', role: '高置信度客房识别', subject: '床铺', motion_hint: '缓慢推进', focus_x: 0.6, focus_y: 0.5, confidence: 0.91 },
+    { asset_index: 2, scene: '未知场景', role: '未知', motion_hint: '向下', focus_x: 0.2, focus_y: 0.2, confidence: null }
+  ],
+  assetCount: 3
+});
+assert.equal(lowConfidenceVision.shotPlan[0].role, fallbackShotPlan[0].role,
+  'low-confidence visual roles must not override the fallback director role');
+assert.equal(lowConfidenceVision.shotPlan[0].motion, fallbackShotPlan[0].motion,
+  'low-confidence motion hints must not override fallback camera movement');
+assert.equal(lowConfidenceVision.shotPlan[0].focus, undefined,
+  'low-confidence focus coordinates must not override fallback composition');
+assert.equal(lowConfidenceVision.shotPlan[0].visual_confidence, 0.31,
+  'low-confidence analysis should remain visible for review');
+assert.equal(lowConfidenceVision.shotPlan[1].role, '高置信度客房识别',
+  'high-confidence visual roles should still guide the shot');
+assert.equal(lowConfidenceVision.shotPlan[1].motion, 'cinematic_push_in',
+  'high-confidence visual motion hints should still guide camera movement');
+assert.deepEqual(lowConfidenceVision.shotPlan[1].focus, { x: 0.6, y: 0.5 });
+assert.equal(lowConfidenceVision.shotPlan[2].visual_confidence, null,
+  'missing confidence should preserve legacy provider compatibility');
+console.log('Visual confidence gating tests passed.');

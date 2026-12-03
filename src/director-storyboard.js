@@ -77,10 +77,17 @@ export function applyDirectorStoryboard({
     shot.visual_subject = typeof visual.subject === 'string' ? visual.subject.trim().slice(0, 120) : '';
     shot.visual_description = typeof visual.description === 'string' ? visual.description.trim().slice(0, 300) : '';
     shot.visual_ocr_text = typeof visual.ocr_text === 'string' ? visual.ocr_text.trim().slice(0, 500) : '';
-    shot.visual_confidence = Number.isFinite(Number(visual.confidence)) ? Math.max(0, Math.min(1, Number(visual.confidence))) : null;
-    if (!directorRoleShots.has(shotIndex) && role) shot.role = role;
-    if (!directorFocusShots.has(shotIndex) && Number.isFinite(Number(visual.focus_x)) && Number.isFinite(Number(visual.focus_y))) shot.focus = { x: Math.max(0, Math.min(1, Number(visual.focus_x))), y: Math.max(0, Math.min(1, Number(visual.focus_y))) };
-    const inferredMotion = inferMotion(visual.motion_hint);
+    const hasConfidence = visual.confidence !== null && visual.confidence !== undefined && visual.confidence !== '';
+    const confidence = hasConfidence && Number.isFinite(Number(visual.confidence))
+      ? Math.max(0, Math.min(1, Number(visual.confidence)))
+      : null;
+    shot.visual_confidence = confidence;
+    // Keep low-confidence observations visible for review, but do not let them
+    // override the editor's fallback role, focus point, or camera movement.
+    const visualDirectionTrusted = confidence === null || confidence >= 0.55;
+    if (visualDirectionTrusted && !directorRoleShots.has(shotIndex) && role) shot.role = role;
+    if (visualDirectionTrusted && !directorFocusShots.has(shotIndex) && Number.isFinite(Number(visual.focus_x)) && Number.isFinite(Number(visual.focus_y))) shot.focus = { x: Math.max(0, Math.min(1, Number(visual.focus_x))), y: Math.max(0, Math.min(1, Number(visual.focus_y))) };
+    const inferredMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
   if (!normalized.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
