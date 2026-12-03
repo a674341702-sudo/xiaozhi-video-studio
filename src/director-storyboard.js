@@ -48,12 +48,38 @@ export function applyDirectorStoryboard({
 
   const count = Math.max(0, Math.floor(Number(assetCount) || 0));
   const indices = normalized.map(item => item.assetIndex);
+  const visualByAsset = new Map((Array.isArray(visualAnalysis) ? visualAnalysis : []).map(item => [Number(item?.asset_index), item]).filter(([index]) => Number.isInteger(index) && index >= 0));
+  const classifyVisualStoryRole = visual => {
+    const text = [visual?.scene, visual?.role, visual?.subject, visual?.description].filter(value => typeof value === 'string').join(' ').toLowerCase();
+    if (!text.trim()) return null;
+    if (/门头|招牌|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
+    if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|客房全景|房间全景|室内|景观|环境展示|lobby|interior|wide room|room overview|dining area/.test(text)) return { key: 'environment', score: 1 };
+    if (/菜品|美食|商品|产品|床铺|客房|房间|包间|主打|招牌菜|hero|dish|food|product|bedroom|guest room/.test(text)) return { key: 'hero', score: 2 };
+    if (/细节|特写|材质|纹理|配料|餐具|卫浴|设施|装饰|detail|close.?up|texture|amenity|bathroom/.test(text)) return { key: 'detail', score: 3 };
+    if (/服务|人物|顾客|员工|体验|入住|用餐|互动|service|people|staff|guest experience/.test(text)) return { key: 'experience', score: 4 };
+    if (/优惠|活动|地址|电话|预约|到店|购买|下单|欢迎|cta|offer|contact|booking/.test(text)) return { key: 'cta', score: 5 };
+    return null;
+  };
   const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
-  const visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
+  let visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
+  let visualOnlyReordered = false;
+  if (!normalized.length && count > 2 && visualByAsset.size >= count && assignments.length === count) {
+    const candidates = assignments.map(assignment => {
+      const visual = visualByAsset.get(Number(assignment.fileIndex));
+      const confidence = visual?.confidence === null || visual?.confidence === undefined || visual?.confidence === '' ? null : Number(visual.confidence);
+      return { ...assignment, category: classifyVisualStoryRole(visual), confidence };
+    });
+    const reliable = candidates.every(item => item.category && Number.isFinite(item.confidence) && item.confidence >= 0.65);
+    const distinctStoryBeats = new Set(candidates.map(item => item.category?.key)).size >= 2;
+    if (reliable && distinctStoryBeats) {
+      const sorted = [...candidates].sort((a, b) => a.category.score - b.category.score || a.shotIndex - b.shotIndex);
+      visualOnlyReordered = sorted.some((item, index) => item.fileIndex !== candidates[index].fileIndex);
+      if (visualOnlyReordered) visualAssignments = sorted.map((item, shotIndex) => ({ fileIndex: item.fileIndex, shotIndex }));
+    }
+  }
   const directorRoleShots = new Set(normalized.filter(item => item.role).map(item => item.shotIndex));
   const directorFocusShots = new Set(normalized.filter(item => item.focus).map(item => item.shotIndex));
   const directorMotionShots = new Set(normalized.filter(item => item.motion).map(item => item.shotIndex));
-  const visualByAsset = new Map((Array.isArray(visualAnalysis) ? visualAnalysis : []).map(item => [Number(item?.asset_index), item]).filter(([index]) => Number.isInteger(index) && index >= 0));
   const supportedMotions = new Set(['push_in','pull_out','pan_left_to_right','pan_right_to_left','tilt_up','tilt_down','cinematic_push_in','cinematic_pull_out','reveal_left_to_right','reveal_right_to_left','tilt_reveal_up','tilt_reveal_down']);
   const inferMotion = hint => {
     const value = String(hint || '').trim();
@@ -90,7 +116,9 @@ export function applyDirectorStoryboard({
     const inferredMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
-  if (!normalized.length) return { shotPlan, orderedAssignments: assignments, applied: false, reordered: false };
+  if (!normalized.length) {
+    return { shotPlan, orderedAssignments: visualAssignments, applied: visualByAsset.size > 0, reordered: visualOnlyReordered };
+  }
   if (!completeUniqueMapping) {
     return { shotPlan, orderedAssignments: assignments, applied: true, reordered: false };
   }

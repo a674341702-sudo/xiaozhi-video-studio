@@ -204,3 +204,40 @@ assert.deepEqual(lowConfidenceVision.shotPlan[1].focus, { x: 0.6, y: 0.5 });
 assert.equal(lowConfidenceVision.shotPlan[2].visual_confidence, null,
   'missing confidence should preserve legacy provider compatibility');
 console.log('Visual confidence gating tests passed.');
+
+const localVisualStorySequence = applyDirectorStoryboard({
+  storyboard: null, fallbackShotPlan, fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '精致卫浴细节', role: '卫浴设施特写', subject: '洗手台与淋浴', confidence: 0.92 },
+    { asset_index: 1, scene: '酒店门头', role: '酒店入口招牌', subject: '酒店外观', confidence: 0.97 },
+    { asset_index: 2, scene: '客房全景', role: '宽敞客房', subject: '床铺与窗景', confidence: 0.89 }
+  ], assetCount: 3
+});
+assert.equal(localVisualStorySequence.reordered, true, 'reliable local visual analysis should create a story-led order');
+assert.deepEqual(localVisualStorySequence.orderedAssignments, [{ fileIndex: 1, shotIndex: 0 }, { fileIndex: 2, shotIndex: 1 }, { fileIndex: 0, shotIndex: 2 }]);
+assert.equal(localVisualStorySequence.shotPlan[0].visual_subject, '酒店外观');
+assert.equal(localVisualStorySequence.shotPlan[1].visual_subject, '床铺与窗景');
+assert.equal(localVisualStorySequence.shotPlan[2].visual_subject, '洗手台与淋浴');
+
+const uncertainLocalVisualSequence = applyDirectorStoryboard({
+  storyboard: null, fallbackShotPlan, fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '疑似卫浴', role: '可能是卫浴', subject: '模糊设施', confidence: 0.42 },
+    { asset_index: 1, scene: '酒店门头', role: '酒店入口招牌', subject: '酒店外观', confidence: 0.97 },
+    { asset_index: 2, scene: '客房全景', role: '宽敞客房', subject: '床铺与窗景', confidence: 0.89 }
+  ], assetCount: 3
+});
+assert.equal(uncertainLocalVisualSequence.reordered, false, 'low-confidence visual analysis must preserve upload order');
+assert.deepEqual(uncertainLocalVisualSequence.orderedAssignments, fallbackAssignments);
+
+const unclassifiedLocalVisualSequence = applyDirectorStoryboard({
+  storyboard: null, fallbackShotPlan, fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '未知', role: '未知', subject: '未知', confidence: 0.99 },
+    { asset_index: 1, scene: '未知', role: '未知', subject: '未知', confidence: 0.99 },
+    { asset_index: 2, scene: '未知', role: '未知', subject: '未知', confidence: 0.99 }
+  ], assetCount: 3
+});
+assert.equal(unclassifiedLocalVisualSequence.reordered, false, 'unclassified assets must preserve upload order');
+assert.deepEqual(unclassifiedLocalVisualSequence.orderedAssignments, fallbackAssignments);
+console.log('Local visual story sequencing tests passed.');
