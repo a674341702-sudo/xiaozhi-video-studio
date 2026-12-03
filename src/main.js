@@ -148,7 +148,9 @@ function bindHomeDashboard() {
       return;
     }
     openSNWorkspace(action === 'document');
-    if (action === 'materials' && fileInput) fileInput.click();
+    // Both primary creation and materials access begin with the user's own files.
+    // Trigger the picker synchronously inside the original tap for mobile browsers.
+    if (action === 'smart' || action === 'materials') fileInput?.click();
     if (action === 'viral') {
       if (promptInput && !promptInput.value.trim()) promptInput.value = '请帮我研究一个适合当前素材的创意方向，提炼故事主题、视觉风格和镜头节奏。只参考创作方法，不复制他人视频内容。';
     }
