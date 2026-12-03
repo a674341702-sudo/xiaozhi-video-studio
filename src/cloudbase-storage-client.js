@@ -45,7 +45,8 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
 }
 
 async function ensureAnonymousSession(app) {
-  const auth = typeof app.auth === 'function' ? app.auth() : app.auth;
+  // @cloudbase/js-sdk 3.x exposes auth as an object (app.auth), not a factory.
+  const auth = app.auth;
   if (!auth || typeof auth.getSession !== 'function' || typeof auth.signInAnonymously !== 'function') {
     throw new Error('CloudBase 身份认证模块不可用');
   }
