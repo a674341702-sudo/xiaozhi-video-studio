@@ -6,7 +6,7 @@ const points = getNarrationAwareMusicKeyframes(30, 0.12, [
   { start: 12, end: 15 }
 ]);
 assert.deepEqual(points.map(p => p.time), [0, 1.2, 3.82, 4, 7, 7.42, 11.82, 12, 15, 15.42, 28.8, 30]);
-assert.equal(points.find(p => p.time === 4).value, 0.0744);
+assert.equal(points.find(p => p.time === 4).value, 0.036);
 assert.equal(points.find(p => p.time === 7).value, 0.0744);
 assert.equal(points.find(p => p.time === 7.42).value, 0.12);
 assert.ok(points.every(p => p.time >= 0 && p.time <= 30 && Number.isFinite(p.value)));

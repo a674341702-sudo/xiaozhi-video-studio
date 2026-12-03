@@ -8,7 +8,7 @@ export function getNarrationAwareMusicKeyframes(duration, baseVolume = 0.12, voi
   const base = Number.isFinite(Number(baseVolume)) ? Math.max(0, Math.min(0.5, Number(baseVolume))) : 0.12;
   const duckRatio = Number.isFinite(Number(options.duckRatio))
     ? Math.max(0.2, Math.min(0.9, Number(options.duckRatio)))
-    : 0.62;
+    : 0.3;
   const attack = Number.isFinite(Number(options.attackSeconds)) ? Math.max(0, Math.min(1, Number(options.attackSeconds))) : 0.18;
   const release = Number.isFinite(Number(options.releaseSeconds)) ? Math.max(0, Math.min(1.5, Number(options.releaseSeconds))) : 0.42;
   const fadeIn = Math.min(1.2, length / 3);
