@@ -30,6 +30,7 @@ import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
+import { createDefaultMusicFile } from './default-music.js';
 
 // --- Global State ---
 let composition = null;
@@ -364,6 +365,7 @@ function bindHomeDashboard() {
       // actual last clip end instead, so the first shot starts at zero.
       let cursor = composition.clips.reduce((end, clip) =>
         Math.max(end, Number(clip.startTime || 0) + Number(clip.duration || 0)), 0);
+      const sequenceStart = cursor;
       let imported = 0;
       const textTrack = composition.tracks.find(track => track.type === 'text');
       const selectedFiles = selectedAssets.slice(0, 10);
@@ -417,6 +419,24 @@ function bindHomeDashboard() {
         cursor = clip.startTime + shotDuration;
       }
       if (!imported) throw new Error('没有素材成功进入时间线。请尝试使用 JPG、PNG 或 MP4 素材。');
+      // Generate an original, locally synthesized music bed. This works
+      // without a paid API, external samples, or an internet connection.
+      try {
+        const actualDuration = Math.max(5, Math.min(60, cursor - sequenceStart));
+        const storyBeats = shotPlan.slice(0, imported).map((shot, index) => ({
+          role: shot.role || '', story_beat: shot.story_beat || '',
+          start: sequenceStart + index * 3.5, duration: Math.min(3.5, actualDuration)
+        }));
+        const musicFile = await createDefaultMusicFile({
+          industry, storyBeats, durationSeconds: actualDuration
+        });
+        if (musicFile) {
+          const musicClip = await mediaManager.importFile(musicFile, { startTime: sequenceStart });
+          if (musicClip) musicClip.volume = 0.22;
+        }
+      } catch (musicError) {
+        console.warn('[SN导演] 本地原创配乐生成失败，继续导出画面与字幕：', musicError);
+      }
       onCompositionChanged();
       workspace.hidden = true;
       document.body.classList.remove('sn-director-open', 'home-mode');
