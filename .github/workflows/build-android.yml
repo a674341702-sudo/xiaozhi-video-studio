@@ -1,3 +1,4 @@
+# Keep the APK build aligned with the latest verified web auth/session changes.
 name: Build SN Android APK
 
 on:
