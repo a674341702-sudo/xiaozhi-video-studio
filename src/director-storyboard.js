@@ -117,7 +117,7 @@ export function applyDirectorStoryboard({
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
   if (!normalized.length) {
-    return { shotPlan, orderedAssignments: visualAssignments, applied: visualByAsset.size > 0, reordered: visualOnlyReordered };
+    return { shotPlan, orderedAssignments: visualAssignments, applied: false, reordered: visualOnlyReordered };
   }
   if (!completeUniqueMapping) {
     return { shotPlan, orderedAssignments: assignments, applied: true, reordered: false };
