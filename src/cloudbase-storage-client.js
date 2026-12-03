@@ -127,9 +127,10 @@ async function ensureAnonymousSession(app) {
     }
     if (signed?.error) {
       const detail = signed.error.message || '匿名登录失败';
+      const diagnosis = await diagnoseAnonymousAuth(DEFAULT_CLOUDBASE_ENV_ID);
       throw new Error(detail.includes('not enabled') || detail.includes('未开启')
-        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用'
-        : 'CloudBase 匿名登录失败：' + detail);
+        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用' + diagnosis
+        : 'CloudBase 匿名登录失败：' + detail + diagnosis);
     }
 
     // CloudBase signInAnonymously may return the user first while persisting
