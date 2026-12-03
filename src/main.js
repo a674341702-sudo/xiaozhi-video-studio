@@ -377,7 +377,9 @@ function bindHomeDashboard() {
             const orderedAssignments = selectedFiles.map((file, index) => ({ fileIndex: index, shotIndex: index }));
             const hero = selectImageToVideoHeroShot({ files: selectedFiles, orderedAssignments, shotPlan });
             if (hero) {
-              button.textContent = '正在生成 AI 动态主镜头…';
+              button.textContent = capabilities.vramGb
+                ? 'GPU 已就绪（' + capabilities.vramGb + 'GB），正在生成 AI 动态主镜头…'
+                : 'GPU 已就绪，正在生成 AI 动态主镜头…';
               const controller = new AbortController();
               const timeout = setTimeout(() => controller.abort(), 180000);
               let aiHeroVideoFile;
