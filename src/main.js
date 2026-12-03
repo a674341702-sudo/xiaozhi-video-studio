@@ -30,6 +30,7 @@ import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
+import { requestMerchantDirectorPlan, applyMerchantDirectorPlan } from './merchant-director-bridge.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
 import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
@@ -439,8 +440,37 @@ function bindHomeDashboard() {
       const industry = /酒店|民宿|客房|入住/.test(brief) ? '酒店民宿'
         : /美容|美发|美甲|美睫|护肤|美业/.test(brief) ? '美容美发'
         : /商品|零售|服装|产品|上新/.test(brief) ? '商品宣传' : '餐饮探店';
-      const shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
-      const selectedFiles = selectedAssets.slice(0, 10);
+      let shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
+      let selectedFiles = selectedAssets.slice(0, 10);
+      let directorResult = { configured: false };
+      const directorImages = selectedFiles.filter(file => String(file?.type || '').startsWith('image/'));
+      if (directorImages.length >= 5 && directorImages.length === selectedFiles.length) {
+        try {
+          button.textContent = '正在读取素材并请求云端 AI 导演…';
+          directorResult = await requestMerchantDirectorPlan({
+            files: directorImages,
+            brief,
+            industry,
+            duration: 30
+          });
+        } catch (directorError) {
+          console.warn('[SN导演] 云端导演暂不可用，继续使用本地导演模板：', directorError);
+          showToast('云端导演暂不可用：' + (directorError?.message || '接口暂时不可用') + '。本次使用本地导演方案继续制作。', 'warning', 8000);
+        }
+      }
+      const directorApplied = applyMerchantDirectorPlan({
+        result: directorResult,
+        fallbackShotPlan: shotPlan,
+        assetCount: selectedFiles.length
+      });
+      shotPlan = directorApplied.shotPlan;
+      if (directorApplied.orderedAssignments?.length === selectedFiles.length) {
+        selectedFiles = directorApplied.orderedAssignments.map(item => selectedFiles[item.fileIndex]);
+        shotPlan = directorApplied.orderedAssignments.map(item => shotPlan[item.shotIndex]);
+      }
+      if (directorApplied.applied) {
+        showToast('云端导演已完成故事编排：' + shotPlan.length + ' 个镜头将按导演顺序进入时间线。', 'success', 6500);
+      }
       const imageMotionOptIn = document.getElementById('sn-image-motion-optin')?.checked === true;
       if (imageMotionOptIn) {
         try {
@@ -510,10 +540,14 @@ function bindHomeDashboard() {
         const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
         lastVisualClip = clip;
         lastShotIndex = index;
-        if (shot.caption) narrationLines.push(String(shot.caption).trim());
+        if (shot.narration || shot.caption) narrationLines.push(String(shot.narration || shot.caption).trim());
         // Keep a phone-safe 35-second maximum at 24fps (840 frames).
         const originalDuration = Math.max(0.5, Number(clip.duration) || 3.5);
-        const shotDuration = Math.min(originalDuration, 3.5);
+        const requestedDuration = Number(shot.duration_seconds || shot.seconds);
+        const shotDuration = clip.type === 'image' && Number.isFinite(requestedDuration) && requestedDuration > 0
+          ? Math.min(12, Math.max(1.5, requestedDuration))
+          : Math.min(originalDuration, Number.isFinite(requestedDuration) && requestedDuration > 0
+            ? Math.min(12, Math.max(1.5, requestedDuration)) : 3.5);
         clip.duration = shotDuration;
         clip.trimEnd = Math.max(Number(clip.trimStart) || 0, (Number(clip.trimStart) || 0) + shotDuration);
         if (clip.type === 'image') {
