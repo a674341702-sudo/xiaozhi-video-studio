@@ -35,7 +35,11 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
   if (!client || typeof client.init !== 'function') {
     throw new Error('CloudBase Web SDK 未能正常加载');
   }
-  const app = client.init({ env: envId });
+  const publishableKey = String(globalThis.window?.XIAOZHI_CONFIG?.cloudBasePublishableKey || '').trim();
+  if (!publishableKey) {
+    throw new Error('CloudBase 浏览器 Publishable Key 尚未配置：请在 public/xiaozhi-config.js 中填写 cloudBasePublishableKey');
+  }
+  const app = client.init({ env: envId, accessKey: publishableKey });
   appCache = { envId, sdk: client, app };
   authReady = false;
   ownerId = '';
