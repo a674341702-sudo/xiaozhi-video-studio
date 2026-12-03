@@ -60,6 +60,17 @@ export function applyDirectorStoryboard({
     if (/优惠|活动|地址|电话|预约|到店|购买|下单|欢迎|cta|offer|contact|booking/.test(text)) return { key: 'cta', score: 5 };
     return null;
   };
+  const inferSceneMotion = (category, shotIndex) => {
+    switch (category?.key) {
+      case 'establishing': return shotIndex % 2 ? 'reveal_right_to_left' : 'reveal_left_to_right';
+      case 'environment': return shotIndex % 2 ? 'pan_right_to_left' : 'pan_left_to_right';
+      case 'hero': return 'cinematic_push_in';
+      case 'detail': return shotIndex % 2 ? 'tilt_reveal_up' : 'cinematic_push_in';
+      case 'experience': return shotIndex % 2 ? 'pan_left_to_right' : 'pan_right_to_left';
+      case 'cta': return 'cinematic_pull_out';
+      default: return '';
+    }
+  };
   const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
   let visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
   let visualOnlyReordered = false;
@@ -113,7 +124,9 @@ export function applyDirectorStoryboard({
     const visualDirectionTrusted = confidence === null || confidence >= 0.55;
     if (visualDirectionTrusted && !directorRoleShots.has(shotIndex) && role) shot.role = role;
     if (visualDirectionTrusted && !directorFocusShots.has(shotIndex) && Number.isFinite(Number(visual.focus_x)) && Number.isFinite(Number(visual.focus_y))) shot.focus = { x: Math.max(0, Math.min(1, Number(visual.focus_x))), y: Math.max(0, Math.min(1, Number(visual.focus_y))) };
-    const inferredMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
+    const visualCategory = classifyVisualStoryRole(visual);
+    const hintedMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
+    const inferredMotion = hintedMotion || (visualDirectionTrusted ? inferSceneMotion(visualCategory, shotIndex) : '');
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
   if (!normalized.length) {
