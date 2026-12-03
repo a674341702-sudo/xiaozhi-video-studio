@@ -8,6 +8,17 @@ import {
 
 globalThis.window = { XIAOZHI_CONFIG: { cloudBasePublishableKey: 'test-publishable-key' } };
 
+// Keep regression tests deterministic and offline: the anonymous-auth proxy is
+// mocked so CI never contacts the live CloudBase environment.
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response(JSON.stringify({
+  access_token: 'test-proxy-access-token',
+  refresh_token: 'test-proxy-refresh-token'
+}), {
+  status: 200,
+  headers: { 'content-type': 'application/json' }
+});
+
 function fakeSdk({ imageUrl = 'https://storage.example.com/signed/image.jpg' } = {}) {
   const calls = [];
   let sessionReads = 0;
