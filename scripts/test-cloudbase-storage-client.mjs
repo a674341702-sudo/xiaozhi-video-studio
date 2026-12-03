@@ -10,9 +10,16 @@ globalThis.window = { XIAOZHI_CONFIG: {} };
 
 function fakeSdk({ imageUrl = 'https://storage.example.com/signed/image.jpg' } = {}) {
   const calls = [];
+  let sessionReads = 0;
   const app = {
     auth: {
-      async getSession() { calls.push('getSession'); return { data: {} }; },
+      async getSession() {
+        calls.push('getSession');
+        sessionReads += 1;
+        return sessionReads === 1
+          ? { data: {} }
+          : { data: { session: { access_token: 'test-anon-access-token', user: { id: 'anonymous-user-1' } } } };
+      },
       async signInAnonymously() {
         calls.push('signInAnonymously');
         return { data: { user: { id: 'anonymous-user-1' } } };
