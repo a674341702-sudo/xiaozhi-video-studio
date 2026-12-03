@@ -587,13 +587,34 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
   if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') return null;
   let videoCodec;
   let audioCodec;
+  // Some Android WebViews expose WebCodecs but never resolve codec probing.
+  // Show progress immediately and fall back to the local FFmpeg engine if
+  // capability detection takes too long instead of leaving the UI at 0%.
+  if (onProgress) onProgress(2, '正在检测手机硬件编码能力…');
+  let capabilityTimer;
+  let capability;
   try {
-    videoCodec = await getFirstEncodableVideoCodec(['avc'], { width, height, frameRate: fps });
-    audioCodec = await getFirstEncodableAudioCodec(['aac']);
+    capability = await Promise.race([
+      Promise.all([
+        getFirstEncodableVideoCodec(['avc'], { width, height, frameRate: fps }),
+        getFirstEncodableAudioCodec(['aac'])
+      ]).then(([video, audio]) => ({ video, audio })),
+      new Promise(resolve => {
+        capabilityTimer = setTimeout(() => resolve(null), 7000);
+      })
+    ]);
   } catch (error) {
-    console.warn('[小智导出] WebCodecs 编码能力检测失败，使用兼容导出引擎。', error);
+    console.warn('[SN导出] WebCodecs 编码能力检测失败，使用本地兼容导出引擎。', error);
+    return null;
+  } finally {
+    clearTimeout(capabilityTimer);
+  }
+  if (!capability) {
+    console.warn('[SN导出] 手机硬件编码能力检测超时，自动切换本地 FFmpeg。');
     return null;
   }
+  videoCodec = capability.video;
+  audioCodec = capability.audio;
   if (videoCodec !== 'avc' || audioCodec !== 'aac') {
     console.warn('[小智导出] 当前设备不支持 MP4 所需的 H.264/AAC 编码，使用兼容导出引擎。', { videoCodec, audioCodec });
     return null;
