@@ -70,6 +70,42 @@ test('CloudBase PG upload signs in anonymously and returns a signed HTTPS URL', 
   assert.ok(sdk.calls.some(call => call.createSignedUrl && call.expiresIn === 3600));
 });
 
+test('CloudBase upload recovers when an empty first session read throws credentials not found', async () => {
+  resetCloudBaseStorageClientForTests();
+  let reads = 0;
+  const calls = [];
+  const app = {
+    auth: {
+      async getSession() {
+        reads += 1;
+        calls.push('getSession');
+        if (reads === 1) throw new Error('credentials not found');
+        return { data: { session: { access_token: 'anon-token', user: { id: 'anon-user' } } } };
+      },
+      async signInAnonymously() {
+        calls.push('signInAnonymously');
+        return { data: { user: { id: 'anon-user' } } };
+      }
+    },
+    storage: {
+      from() {
+        return {
+          async upload() { return { data: { id: 'object' } }; },
+          async createSignedUrl() { return { data: { fullSignedURL: 'https://storage.example.com/recovered.jpg' } }; }
+        };
+      }
+    }
+  };
+  const sdk = { init() { return app; } };
+  const result = await uploadImageToCloudBase(
+    { name: 'shop.jpg', type: 'image/jpeg', size: 100 },
+    { sdk, mode: 'pg', now: () => 999, randomId: () => 'recover' }
+  );
+  assert.equal(result.ownerId, 'anon-user');
+  assert.equal(result.imageUrl, 'https://storage.example.com/recovered.jpg');
+  assert.deepEqual(calls, ['getSession', 'signInAnonymously', 'getSession']);
+});
+
 test('CloudBase classic upload resolves a temporary HTTPS URL', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk();
