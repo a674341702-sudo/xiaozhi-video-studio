@@ -151,6 +151,15 @@ def health():
             "error": _model_error}
 
 
+@app.get("/v1/voices")
+def list_voices():
+    """Return only voices exposed by the currently selected, ready engine."""
+    status = health()
+    if not status.get("ready"):
+        return {"voices": [], "ready": False, "error": status.get("error")}
+    return {"voices": status.get("voice_catalog", []), "ready": True, "engine": status.get("engine")}
+
+
 def _check_rate_limit(request: Request):
     forwarded = request.headers.get("x-forwarded-for", "")
     client_ip = (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "unknown")
