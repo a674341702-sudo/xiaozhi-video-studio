@@ -38,9 +38,46 @@ if origins:
 _quota_lock = threading.Lock()
 _quota_date = date.today()
 _quota_calls = 0
+_pai_quota_calls = 0
 
 
 def model_settings():
+    # PAI Token is a metered remote provider. It is intentionally unavailable
+    # unless BOTH explicit paid-call switches are enabled on the server.
+    if os.getenv("PAI_TOKEN_ENABLED", "false").lower() == "true":
+        paid_opt_in = os.getenv("PAI_TOKEN_ALLOW_PAID_CALLS", "false").lower() == "true"
+        try:
+            daily_limit = max(0, int(os.getenv("PAI_TOKEN_MAX_DAILY_CALLS", "0")))
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail="PAI_TOKEN_MAX_DAILY_CALLS 必须是非负整数") from exc
+        if not paid_opt_in or daily_limit < 1:
+            return None
+        base_url = os.getenv(
+            "PAI_TOKEN_BASE_URL",
+            "https://cn-beijing.pai-token.aliyuncs.com/v1",
+        ).strip().rstrip("/")
+        parsed = urlparse(base_url)
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname != "cn-beijing.pai-token.aliyuncs.com"
+            or parsed.path.rstrip("/") != "/v1"
+            or parsed.username or parsed.password or parsed.port
+            or parsed.query or parsed.fragment
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="PAI_TOKEN_BASE_URL 必须使用阿里云华北2（北京）官方 HTTPS /v1 地址",
+            )
+        api_key = os.getenv("PAI_TOKEN_API_KEY", "").strip()
+        if not api_key:
+            raise HTTPException(status_code=503, detail="PAI_TOKEN_API_KEY 尚未配置；请只在后端环境变量中设置")
+        return {
+            "provider": "pai-token",
+            "base_url": base_url,
+            "model": os.getenv("PAI_TOKEN_MODEL", "qwen3.7-flash").strip() or "qwen3.7-flash",
+            "api_key": api_key,
+        }
+
     base_url = os.getenv("MODEL_BASE_URL", "").strip().rstrip("/")
     if not base_url:
         return None
@@ -54,6 +91,7 @@ def model_settings():
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise HTTPException(status_code=503, detail="模型服务地址不能包含账号、密码、查询参数或片段")
     return {
+        "provider": "local",
         "base_url": base_url,
         "model": os.getenv("MODEL_NAME", "Qwen2.5-VL-3B-Instruct"),
         "api_key": os.getenv("MODEL_API_KEY", "").strip(),
@@ -153,18 +191,36 @@ async def run_wan_i2v(image_bytes, content_type, prompt, orientation):
         _wan_job_lock.release()
 
 
-def consume_model_call():
+def consume_model_call(provider="local"):
     global _quota_date, _quota_calls
-    limit = max(1, int(os.getenv("MAX_DAILY_MODEL_CALLS", "30")))
     today = date.today()
     with _quota_lock:
         if _quota_date != today:
             _quota_date = today
             _quota_calls = 0
+            _pai_quota_calls = 0
+        if provider == "pai-token":
+            try:
+                limit = max(0, int(os.getenv("PAI_TOKEN_MAX_DAILY_CALLS", "0")))
+            except ValueError as exc:
+                raise HTTPException(status_code=503, detail="PAI_TOKEN_MAX_DAILY_CALLS 必须是非负整数") from exc
+            if os.getenv("PAI_TOKEN_ALLOW_PAID_CALLS", "false").lower() != "true" or limit < 1:
+                raise HTTPException(
+                    status_code=403,
+                    detail={"code": "paid_model_calls_disabled", "message": "PAI Token 是按量计费服务；付费调用开关或每日调用上限未明确启用，当前不会发送请求"},
+                )
+            if _pai_quota_calls >= limit:
+                raise HTTPException(
+                    status_code=429,
+                    detail={"code": "pai_daily_call_limit", "message": "已达到管理员设置的 PAI Token 每日调用次数上限"},
+                )
+            _pai_quota_calls += 1
+            return
+        limit = max(1, int(os.getenv("MAX_DAILY_MODEL_CALLS", "30")))
         if _quota_calls >= limit:
             raise HTTPException(
                 status_code=429,
-                detail={"code": "quota_exceeded", "message": "今日免费模型调用上限已用完，请明天再试或调整免费额度限制"},
+                detail={"code": "local_quota_exceeded", "message": "今日本地模型调用上限已用完"},
             )
         _quota_calls += 1
 
@@ -174,9 +230,9 @@ async def call_model(messages, max_tokens=1400):
     if not settings:
         raise HTTPException(
             status_code=503,
-            detail={"code": "model_not_configured", "message": "本机 GPU 模型尚未配置"},
+            detail={"code": "model_not_configured", "message": "模型未配置或远程付费调用未明确启用；PAI Token 默认关闭，不会自动产生调用费用"},
         )
-    consume_model_call()
+    consume_model_call(settings.get("provider", "local"))
     headers = {"Accept": "application/json"}
     if settings["api_key"]:
         headers["Authorization"] = "Bearer " + settings["api_key"]
@@ -296,28 +352,45 @@ class ProductionRequest(BaseModel):
 
 @app.get("/health")
 async def health():
-    configured = model_settings() is not None
+    settings = model_settings()
+    configured = settings is not None
+    provider = settings.get("provider") if settings else None
+    billing_mode = "pai_token_metered_opt_in" if provider == "pai-token" else "local_model_only"
+    if os.getenv("PAI_TOKEN_ENABLED", "false").lower() == "true" and provider != "pai-token":
+        billing_mode = "pai_token_disabled"
     return {
         "success": True,
         "service": "sn-free-first-ai-service",
         "status": "ready" if configured else "model_not_configured",
         "model_configured": configured,
-        "billing_mode": "local_model_only",
+        "model_provider": provider,
+        "model_name": settings.get("model") if settings else None,
+        "billing_mode": billing_mode,
+        "paid_remote_calls_enabled": provider == "pai-token",
     }
 
 
 @app.get("/v1/capabilities")
 async def capabilities():
-    configured = model_settings() is not None
+    settings = model_settings()
+    configured = settings is not None
+    provider = settings.get("provider") if settings else None
+    billing_mode = "pai_token_metered_opt_in" if provider == "pai-token" else "local_model_only"
+    if os.getenv("PAI_TOKEN_ENABLED", "false").lower() == "true" and provider != "pai-token":
+        billing_mode = "pai_token_disabled"
+    wan_enabled = wan_i2v_settings() is not None
     return {
         "success": True,
         "director": configured,
         "media_analysis": configured,
         "video_analysis": configured,
-        "image_to_video": wan_i2v_settings() is not None,
-        "image_to_video_engine": "wan2.2-ti2v-5b" if wan_i2v_settings() is not None else None,
+        "image_to_video": wan_enabled,
+        "image_to_video_engine": "wan2.2-ti2v-5b" if wan_enabled else None,
         "music_generation": False,
-        "billing_mode": "local_model_only",
+        "model_provider": provider,
+        "model_name": settings.get("model") if settings else None,
+        "billing_mode": billing_mode,
+        "paid_remote_calls_enabled": provider == "pai-token",
         "remote_fallback": False,
     }
 

@@ -69,3 +69,23 @@ python -m unittest -v test_app.py
 ```
 
 Important: an AI API having no per-call provider fee does not make the GPU instance itself free. Verify the remaining Aliyun free quota before starting an instance, monitor resource usage, and stop the instance when not in use.\n\nThis service code is not deployed yet. The frontend must not be pointed at it until the GPU model server and HTTPS endpoint are running and verified.
+
+
+## Optional Aliyun PAI Token vision provider (metered; OFF by default)
+
+The service can use the Aliyun PAI Token OpenAI-compatible endpoint with `qwen3.7-flash` for image understanding and sampled video-frame understanding. This provider is **metered by input/output tokens**; a zero-cost three-year PAI service experience does not make model inference free. The adapter is implemented for configuration and mocked tests only; no real provider request is made by CI.
+
+Default safe configuration:
+
+```bash
+PAI_TOKEN_ENABLED=false
+PAI_TOKEN_ALLOW_PAID_CALLS=false
+PAI_TOKEN_MAX_DAILY_CALLS=0
+PAI_TOKEN_BASE_URL=https://cn-beijing.pai-token.aliyuncs.com/v1
+PAI_TOKEN_MODEL=qwen3.7-flash
+PAI_TOKEN_API_KEY=
+```
+
+To enable paid remote inference later, an administrator must deliberately set `PAI_TOKEN_ENABLED=true`, `PAI_TOKEN_ALLOW_PAID_CALLS=true`, configure a server-side `PAI_TOKEN_API_KEY`, and choose a positive `PAI_TOKEN_MAX_DAILY_CALLS`. The default daily remote-call limit is zero. Each image analysis is a separate model call; video analysis calls the model once per uploaded video after local keyframe extraction. The call-count limit is not a currency spend cap: image resolution, prompt size, output length and provider pricing still determine the bill. Check the current official PAI Token price table and account billing controls before enabling. The endpoint is restricted to the official Beijing PAI Token host. The API key is never returned by health/capabilities and must never be placed in frontend configuration.
+
+When the paid provider is not explicitly enabled, the health/capabilities routes report `pai_token_disabled` and model analysis remains unavailable rather than silently sending a paid request or falling back to a remote service.
