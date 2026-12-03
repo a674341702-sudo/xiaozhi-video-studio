@@ -898,6 +898,14 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const dims = { '9:16':[720,1280], '4:5':[720,900], '1:1':[720,720], '16:9':[1280,720] }[ratio];
     const targetSeconds = Number(profile.length) || 30;
     const productionRequestVersion = productionGeneration;
+    // Capture the run generation before any asynchronous remote analysis/plan call.
+    // These services can resolve immediately, so the guard must exist before its first use.
+    const generationVersion = productionGeneration;
+    const assertGenerationCurrent = () => {
+      if (generationVersion !== productionGeneration) {
+        throw new Error('制作过程中商家资料或素材发生变化，已停止旧任务。请重新确认后生成。');
+      }
+    };
     let remoteProductionPlan = null;
     let remoteMediaAnalysis = null;
     if (getDedicatedAiServiceUrl('mediaAnalysis')) {
@@ -1057,12 +1065,6 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
       voiceVolume: readVolumePercent('xzw-voice-volume', 1),
       videoVolume: readVolumePercent('xzw-video-volume', 0.12)
     });
-    const generationVersion = productionGeneration;
-    const assertGenerationCurrent = () => {
-      if (generationVersion !== productionGeneration) {
-        throw new Error('制作过程中商家资料或素材发生变化，已停止旧任务。请重新确认后生成。');
-      }
-    };
     $('xzw-generate').disabled = true;
     $('xzw-shots').innerHTML = '';
     setStatus('正在准备画布并导入素材，请不要关闭页面……');
