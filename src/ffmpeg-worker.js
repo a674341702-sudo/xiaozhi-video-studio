@@ -174,6 +174,11 @@ export async function decodeAudioData(arrayBuffer, AudioContextClass = (window.A
   }
 }
 
+/** Identify narration by its semantic clip name, never by a hard-coded track ID. */
+export function isNarrationAudioClip(clip) {
+  return /配音|voice|narration/i.test(String(clip?.name || ''));
+}
+
 /**
  * Resolve how an audio clip should play inside the composition.
  * Looping is opt-in (used for background music); narration never loops by default.
@@ -284,7 +289,7 @@ export async function renderMixedAudio(composition, onProgress, abortSignal) {
         peak: Number(sourcePeak.toFixed(4)),
         rms: Number(sourceRms.toFixed(5))
       });
-      if (clip.trackId === 'a2' && /配音|voice|narration/i.test(clip.name || '') && sourceRms < 0.00005) {
+      if (isNarrationAudioClip(clip) && sourceRms < 0.00005) {
         throw new Error('配音音轨已加入时间线，但解码后接近静音。请重新生成中文配音后再导出。');
       }
 
