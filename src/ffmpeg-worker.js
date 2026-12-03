@@ -678,8 +678,12 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
     return { blob, ext: 'mp4', engine: 'mediabunny-webcodecs' };
   } catch (error) {
     if (abortSignal?.aborted || error?.name === 'AbortError') throw new DOMException('Export aborted', 'AbortError');
-    console.error('[小智导出] Mediabunny 硬件编码失败。', error);
-    throw new Error('手机硬件导出失败：' + (error?.message || '编码器异常') + '。请重试；作品和素材没有被删除。');
+    // Hardware capability probing can succeed even when a specific Android
+    // WebView fails during real encoding/finalization. Do not stop the user's
+    // export here: release the hardware encoder and let exportComposition()
+    // continue through the bundled, self-hosted FFmpeg compatibility path.
+    console.warn('[SN导出] 手机硬件编码实际执行失败，自动切换本地 FFmpeg 兼容引擎。', error);
+    return null;
   } finally {
     if (started && output) { try { await output.cancel(); } catch (_) {} }
     mixedAudio = null;
