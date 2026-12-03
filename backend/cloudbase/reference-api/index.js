@@ -20,7 +20,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const { createHappyHorseTask, getHappyHorseTask } = require('./happyhorse');
 
 function json(statusCode, payload, origin = '') {
-  const allowedOrigin = (process.env.CORS_ALLOWED_ORIGINS || '')
+  const allowedOrigin = (process.env.CORS_ALLOWED_ORIGINS || 'https://a674341702-sudo.github.io')
     .split(',')
     .map(value => value.trim())
     .filter(Boolean);
@@ -165,6 +165,41 @@ exports.main = async function main(event = {}) {
       return json(413, { success: false, code: 'BODY_TOO_LARGE', message: '请求内容超过 16 KB 限制' }, origin);
     }
     return json(400, { success: false, code: 'INVALID_JSON', message: '请求内容不是有效 JSON' }, origin);
+  }
+
+  if (body.action === 'auth-anonymous') {
+    const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || 'https://a674341702-sudo.github.io')
+      .split(',').map(value => value.trim()).filter(Boolean);
+    if (!origin || !allowedOrigins.includes(origin)) {
+      return json(403, { success: false, code: 'ORIGIN_NOT_ALLOWED', message: '请求来源未获授权' }, origin);
+    }
+    const deviceId = String(body.deviceId || '');
+    if (!/^[a-f0-9]{32,128}$/i.test(deviceId)) {
+      return json(400, { success: false, code: 'INVALID_DEVICE_ID', message: '设备标识格式不正确' }, origin);
+    }
+    try {
+      const authResponse = await fetch('https://soft-octopus-d2gtilapfb63a731c.api.tcloudbasegateway.com/auth/v1/signin/anonymously', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'accept': 'application/json', 'x-device-id': deviceId },
+        body: '{}'
+      });
+      const authPayload = await authResponse.json().catch(() => ({}));
+      if (!authResponse.ok || !authPayload.access_token || !authPayload.refresh_token) {
+        return json(authResponse.status >= 400 && authResponse.status < 500 ? authResponse.status : 502, {
+          success: false,
+          code: 'ANONYMOUS_AUTH_FAILED',
+          message: String(authPayload.error_description || authPayload.message || 'CloudBase 匿名登录服务暂不可用').slice(0, 180)
+        }, origin);
+      }
+      return json(200, {
+        success: true,
+        access_token: authPayload.access_token,
+        refresh_token: authPayload.refresh_token,
+        expires_in: authPayload.expires_in
+      }, origin);
+    } catch (_) {
+      return json(502, { success: false, code: 'AUTH_UPSTREAM_UNAVAILABLE', message: 'CloudBase 认证服务暂时无法连接' }, origin);
+    }
   }
 
   if (path.endsWith('/video/generate')) {
