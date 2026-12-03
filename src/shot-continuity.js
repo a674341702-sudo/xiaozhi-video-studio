@@ -24,9 +24,13 @@ export function getShotTransitionDuration({
   nextIsHotelSpatial = false
 } = {}) {
   if (!hasNextShot) return 0;
+  // Transitions extend the outgoing clip under the incoming clip. That is safe
+  // for still images, but can overrun a video's real source duration and expose
+  // an empty/frozen tail. Keep mixed/video cuts hard until a source-bounded
+  // video transition is implemented by the renderer.
+  if (currentMediaType !== 'image' || nextMediaType !== 'image') return 0;
   if (currentShot?.transition_out === 'crossfade') return 0.28;
   if (currentIsHotelSpatial && nextIsHotelSpatial) return 0.22;
-  if (currentMediaType !== 'image' || nextMediaType !== 'image') return 0;
   const currentContext = getSpatialContext(currentShot?.role);
   const nextContext = getSpatialContext(nextShot?.role);
   const sameSpace = currentContext && currentContext === nextContext;
