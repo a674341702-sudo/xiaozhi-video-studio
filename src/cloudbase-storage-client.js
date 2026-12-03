@@ -60,6 +60,7 @@ async function ensureAnonymousSession(app) {
   }
 
   let session = current?.data?.session || null;
+  let signedUser = null;
   if (!session?.access_token) {
     const signed = await auth.signInAnonymously();
     if (signed?.error) {
@@ -68,14 +69,25 @@ async function ensureAnonymousSession(app) {
         ? 'CloudBase 尚未开启匿名登录，请先在控制台启用'
         : 'CloudBase 匿名登录失败：' + detail);
     }
+
+    // CloudBase signInAnonymously may return the user first while persisting
+    // the session separately. Read the session again before touching Storage.
+    signedUser = signed?.data?.user || signed?.user || null;
     session = signed?.data?.session || null;
+    if (!session?.access_token) {
+      const refreshed = await auth.getSession();
+      if (refreshed?.error) {
+        throw new Error('匿名登录后读取 CloudBase 会话失败：' + (refreshed.error.message || '未知认证错误'));
+      }
+      session = refreshed?.data?.session || null;
+    }
   }
 
   // Do not proceed to Storage with a uid-only / unauthenticated state.
   if (!session?.access_token) {
-    throw new Error('CloudBase 匿名登录未返回 access_token（有效登录凭证），请检查匿名登录配置');
+    throw new Error('CloudBase 匿名登录后仍未取得 access_token；已尝试重新读取会话，请检查匿名登录配置');
   }
-  const uid = String(session.user?.id || session.user?.uid || '').trim();
+  const uid = String(session.user?.id || session.user?.uid || signedUser?.id || signedUser?.uid || '').trim();
   if (!uid) throw new Error('CloudBase 登录会话缺少用户标识');
   authReady = true;
   ownerId = uid;
