@@ -27,6 +27,8 @@ for (const failedId of ['xiaozhi_zh_f_sweet', 'xiaozhi_zh_f_mature', 'xiaozhi_zh
 
 assert.match(workflow, /checkRemoteTtsHealth/);
 assert.match(workflow, /assertRemoteTtsReady/);
+assert.match(workflow, /if \(!remoteVoiceCatalogLoaded\)/);
+assert.match(workflow, /音色目录读取失败，请检查 \/v1\/voices 后重试/);
 assert.match(workflow, /await assertRemoteTtsReady\(\)/);
 assert.match(workflow, /synthesizeMerchantVoice/);
 assert.match(workflow, /isRemoteTtsConfigured/);
