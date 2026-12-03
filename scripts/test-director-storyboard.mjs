@@ -54,6 +54,27 @@ assert.equal(partial.reordered, false);
 assert.deepEqual(partial.orderedAssignments, fallbackAssignments);
 assert.equal(partial.shotPlan[0].role, '房间全景');
 
+const fallbackWithEditorialGrammar = [
+  { role: '门头开场', caption: '欢迎光临', story_beat: 'hook', transition_out: 'crossfade' },
+  { role: '客房展示', caption: '舒适客房', story_beat: 'reveal', transition_out: 'cut' },
+  { role: '设施细节', caption: '精致设施', story_beat: 'detail', transition_out: 'crossfade' }
+];
+const omittedDirectorFields = applyDirectorStoryboard({
+  storyboard: [{ asset_index: 0, role: '导演调整门头' }],
+  fallbackShotPlan: fallbackWithEditorialGrammar,
+  fallbackAssignments,
+  assetCount: 3
+});
+assert.equal(omittedDirectorFields.shotPlan[0].story_beat, 'hook',
+  'omitted director story beats must preserve the fallback hook grammar');
+assert.equal(omittedDirectorFields.shotPlan[0].transition_out, 'crossfade',
+  'omitted director transitions must preserve the fallback transition');
+assert.equal(omittedDirectorFields.shotPlan[1].story_beat, 'reveal',
+  'partial director plans must not erase other fallback story beats');
+assert.equal(omittedDirectorFields.shotPlan[2].transition_out, 'crossfade',
+  'partial director plans must preserve transition choices on untouched shots');
+
+
 const duplicate = applyDirectorStoryboard({
   storyboard: [
     { asset_index: 0, role: '门头' },
