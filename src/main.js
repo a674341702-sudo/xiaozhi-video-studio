@@ -31,6 +31,8 @@ import { HOME_ACTION_TARGETS } from './home-action-targets.js';
 import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
 import { createDefaultMusicFile } from './default-music.js';
+import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 
 // --- Global State ---
@@ -362,6 +364,47 @@ function bindHomeDashboard() {
         : /美容|美发|美甲|美睫|护肤|美业/.test(brief) ? '美容美发'
         : /商品|零售|服装|产品|上新/.test(brief) ? '商品宣传' : '餐饮探店';
       const shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
+      const selectedFiles = selectedAssets.slice(0, 10);
+      const imageMotionOptIn = document.getElementById('sn-image-motion-optin')?.checked === true;
+      if (imageMotionOptIn) {
+        try {
+          button.textContent = '正在检查 AI 动态镜头服务…';
+          const capabilities = await getImageToVideoCapabilities();
+          if (!capabilities.available) {
+            showToast('当前 AI 服务尚未开放 Wan 2.2 图片转视频，本次先用本地电影运镜完成，不会产生付费调用。', 'info', 7000);
+          } else {
+            const orderedAssignments = selectedFiles.map((file, index) => ({ fileIndex: index, shotIndex: index }));
+            const hero = selectImageToVideoHeroShot({ files: selectedFiles, orderedAssignments, shotPlan });
+            if (hero) {
+              button.textContent = '正在生成 AI 动态主镜头…';
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 180000);
+              let aiHeroVideoFile;
+              try {
+                aiHeroVideoFile = await generateImageToVideoClip({
+                  image: hero.file,
+                  prompt: buildImageToVideoPrompt({ shot: hero.shot, industry }),
+                  orientation: ratio === '16:9' ? 'landscape' : 'portrait',
+                  enabled: true,
+                  capabilities,
+                  signal: controller.signal
+                });
+              } finally {
+                clearTimeout(timeout);
+              }
+              if (aiHeroVideoFile) {
+                selectedFiles[hero.fileIndex] = aiHeroVideoFile;
+                showToast('AI 动态主镜头已生成，将与其他素材一起编排。', 'success', 6000);
+              }
+            } else {
+              showToast('这批素材没有可用于 AI 动态生成的静态照片，继续使用本地运镜。', 'info', 6000);
+            }
+          }
+        } catch (imageMotionError) {
+          console.warn('[SN导演] AI动态主镜头暂不可用，继续本地运镜：', imageMotionError);
+          showToast('AI 动态主镜头暂不可用：' + (imageMotionError?.message || '服务暂时不可用') + '。已自动保留本地运镜方案。', 'warning', 8000);
+        }
+      }
       // An empty composition reports a nominal five-second duration. Use the
       // actual last clip end instead, so the first shot starts at zero.
       let cursor = composition.clips.reduce((end, clip) =>
@@ -373,7 +416,6 @@ function bindHomeDashboard() {
       let lastShotIndex = -1;
       const narrationLines = [];
       const textTrack = composition.tracks.find(track => track.type === 'text');
-      const selectedFiles = selectedAssets.slice(0, 10);
       for (let index = 0; index < selectedFiles.length; index += 1) {
         const file = selectedFiles[index];
         button.textContent = '正在制作镜头 ' + (index + 1) + '/' + selectedFiles.length + '…';
