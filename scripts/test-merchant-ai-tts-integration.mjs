@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [workflow, client, indexHtml, config, music, voiceProfilesText, exportWorker] = await Promise.all([
+const [workflow, client, indexHtml, config, music, voiceProfilesText, exportWorker, snMain] = await Promise.all([
   readFile(new URL('../src/auto-workflow.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/tts/remote-tts-client.js', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../public/xiaozhi-config.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/default-music.js', import.meta.url), 'utf8'),
   readFile(new URL('../backend/modelscope-tts/app.py', import.meta.url), 'utf8'),
-  readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8')
+  readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/main.js', import.meta.url), 'utf8')
 ]);
 
 assert.match(voiceProfilesText, /@app.get\("\/v1\/voices"\)/);
@@ -73,5 +74,23 @@ assert.match(config, /ttsEndpoint: 'https:\/\/a674341702-xiaozhi-tts\.ms\.show'/
 assert.match(music, /schedulePad/);
 assert.match(music, /scheduleBass/);
 assert.doesNotMatch(music, /schedulePluck/, 'default merchant music must not schedule short electronic pluck tones');
+
+
+assert.match(snMain, /from '\.\/tts\/remote-tts-client\.js'/,
+  'SN director must use the existing verified Mandarin TTS client');
+assert.match(snMain, /await checkRemoteTtsHealth\(\)/,
+  'SN director must check TTS service health before requesting narration');
+assert.match(snMain, /await getRemoteTtsVoiceCatalog\(\)/,
+  'SN director must use the verified server voice catalog');
+assert.match(snMain, /synthesizeMerchantVoice\(\{ text: narration, voice: voiceId, signal: controller\.signal \}\)/,
+  'SN director must synthesize the generated narration');
+assert.match(snMain, /trackIndex: 5/,
+  'SN director narration must be routed to a separate audio track');
+assert.match(snMain, /lastVisualClip\.duration \+= extra/,
+  'SN director must hold the final photo if narration is longer than the visuals');
+assert.match(snMain, /narrationAdded \? '已加入中文人声、'/,
+  'SN director must report whether the narration track was actually added');
+assert.match(snMain, /中文AI旁白暂时不可用，先继续生成画面、字幕和配乐/,
+  'TTS outage must not block otherwise valid MP4 export');
 
 console.log('商家工作流六种已验证在线中文人声与自动配乐接入契约测试通过');
