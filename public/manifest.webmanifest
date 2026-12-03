@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "小智商家短视频生产线",
-  "short_name": "小智视频",
-  "description": "手机制作商家宣传短视频",
+  "name": "SN智能体 · AI视频创作工作台",
+  "short_name": "SN智能体",
+  "description": "智能制作商家宣传视频",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
