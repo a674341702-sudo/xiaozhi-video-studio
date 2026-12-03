@@ -28,6 +28,8 @@ import { revokeProxy } from './proxy.js';
 import { assertProjectMediaComplete } from './project-media-integrity.js';
 import { buildProjectMediaRestorePlan } from './project-media-restore-plan.js';
 import { HOME_ACTION_TARGETS } from './home-action-targets.js';
+import { getPhotoMotionKeyframes } from './photo-motion.js';
+import { getMerchantShotPlan } from './merchant-templates.js';
 
 // --- Global State ---
 let composition = null;
@@ -341,22 +343,84 @@ function bindHomeDashboard() {
       return;
     }
     button.disabled = true;
-    button.textContent = '正在整理素材并导入时间线…';
+    button.textContent = '正在搭建镜头并准备成片…';
     try {
-      let cursor = Math.max(0, Number(composition.duration) || 0);
+      // Match the director's selected canvas ratio before importing media.
+      const ratio = document.getElementById('sn-director-ratio')?.value || '9:16';
+      const dimensions = ratio === '16:9' ? [1280, 720] : ratio === '1:1' ? [900, 900] : [720, 1280];
+      composition.setDimensions(dimensions[0], dimensions[1]);
+      canvasPreview?.resize?.();
+      if (exportWidthEl) exportWidthEl.value = String(dimensions[0]);
+      if (exportHeightEl) exportHeightEl.value = String(dimensions[1]);
+      if (exportFpsEl) exportFpsEl.value = '24';
+      if (exportQualityEl) exportQualityEl.value = 'medium';
+
+      const brief = promptInput?.value || '';
+      const industry = /酒店|民宿|客房|入住/.test(brief) ? '酒店民宿'
+        : /美容|美发|美甲|美睫|护肤|美业/.test(brief) ? '美容美发'
+        : /商品|零售|服装|产品|上新/.test(brief) ? '商品宣传' : '餐饮探店';
+      const shotPlan = getMerchantShotPlan(industry, Math.min(10, selectedAssets.length));
+      // An empty composition reports a nominal five-second duration. Use the
+      // actual last clip end instead, so the first shot starts at zero.
+      let cursor = composition.clips.reduce((end, clip) =>
+        Math.max(end, Number(clip.startTime || 0) + Number(clip.duration || 0)), 0);
       let imported = 0;
-      for (const file of selectedAssets.slice(0, 10)) {
-        const clip = await mediaManager.importFile(file, { startTime: cursor });
-        if (clip) {
-          imported += 1;
-          cursor += Math.max(0.5, Number(clip.duration) || 5);
+      const textTrack = composition.tracks.find(track => track.type === 'text');
+      const selectedFiles = selectedAssets.slice(0, 10);
+      for (let index = 0; index < selectedFiles.length; index += 1) {
+        const file = selectedFiles[index];
+        button.textContent = '正在制作镜头 ' + (index + 1) + '/' + selectedFiles.length + '…';
+        let clip = null;
+        try {
+          clip = await mediaManager.importFile(file, { startTime: cursor });
+        } catch (importError) {
+          console.warn('[SN导演] 单个素材导入失败，继续处理其他素材：', file?.name, importError);
+          continue;
         }
+        if (!clip) continue;
+        imported += 1;
+        const shot = shotPlan[index] || shotPlan[shotPlan.length - 1] || {};
+        // Keep a phone-safe 35-second maximum at 24fps (840 frames).
+        const originalDuration = Math.max(0.5, Number(clip.duration) || 3.5);
+        const shotDuration = Math.min(originalDuration, 3.5);
+        clip.duration = shotDuration;
+        clip.trimEnd = Math.max(Number(clip.trimStart) || 0, (Number(clip.trimStart) || 0) + shotDuration);
+        if (clip.type === 'image') {
+          // Director photos are full-frame hero shots, not small overlay stickers.
+          clip.x = 0;
+          clip.y = 0;
+          clip.width = composition.width;
+          clip.height = composition.height;
+          clip.fit = 'cover';
+          clip.keyframes = getPhotoMotionKeyframes(
+            index, composition.width, composition.height, clip.startTime, shotDuration,
+            shot.role || '', shot.motion || '', null, shot.shot_size || 'medium'
+          );
+        } else if (clip.type === 'video') {
+          const scale = Math.min(composition.width / Math.max(1, clip.width), composition.height / Math.max(1, clip.height));
+          clip.width = Math.round(clip.width * scale);
+          clip.height = Math.round(clip.height * scale);
+          clip.x = Math.round((composition.width - clip.width) / 2);
+          clip.y = Math.round((composition.height - clip.height) / 2);
+        }
+        if (textTrack && shot.caption) {
+          composition.addClip({
+            trackId: textTrack.id, type: 'text', name: '导演字幕 ' + (index + 1),
+            text: shot.caption, startTime: clip.startTime, duration: shotDuration,
+            x: Math.round(composition.width * 0.07), y: Math.round(composition.height * 0.82),
+            width: Math.round(composition.width * 0.86), height: Math.round(composition.height * 0.12),
+            fontSize: Math.max(28, Math.round(composition.width * 0.052)),
+            fontFamily: 'sans-serif', fontWeight: 'bold', color: '#ffffff',
+            bgColor: 'transparent', textAlign: 'center'
+          });
+        }
+        cursor = clip.startTime + shotDuration;
       }
-      if (!imported) throw new Error('没有素材成功导入，请检查照片或视频格式后重试。');
+      if (!imported) throw new Error('没有素材成功进入时间线。请尝试使用 JPG、PNG 或 MP4 素材。');
       onCompositionChanged();
       workspace.hidden = true;
       document.body.classList.remove('sn-director-open', 'home-mode');
-      showToast('素材已进入制作时间线，开始生成基础成片。', 'success', 5000);
+      showToast('导演镜头已编排：' + imported + ' 个素材，正在渲染 MP4 成片。', 'success', 5000);
       await handleExport();
     } catch (error) {
       console.error('SN director video creation failed:', error);
