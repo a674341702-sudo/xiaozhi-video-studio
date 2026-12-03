@@ -107,7 +107,7 @@ let localAutosaveDirty = false;
 let localAutosaveErrorShown = false;
 let isRestoringLocalProject = false;
 let activeProjectId = 'last-open-project';
-let activeProjectName = '小智视频项目';
+let activeProjectName = 'SN智能体项目';
 const localSaveStatusEl = document.getElementById('local-save-status');
 
 const mediaUrlRegistry = new Map(); // clipId -> objectUrl for cleanup
