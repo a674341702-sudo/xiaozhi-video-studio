@@ -1,4 +1,5 @@
 const DEFAULT_CLOUDBASE_ENV_ID = 'soft-octopus-d2gtilapfb63a731c';
+const DEFAULT_PG_BUCKET = 'sn-media';
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 let appCache = null;
@@ -46,7 +47,7 @@ async function ensureAnonymousSession(app) {
   if (!auth || typeof auth.getSession !== 'function' || typeof auth.signInAnonymously !== 'function') {
     throw new Error('CloudBase 身份认证模块不可用');
   }
-  if (authReady && ownerId) return { auth, uid: ownerId };
+  if (authReady && ownerId) return { uid: ownerId };
   const current = await auth.getSession();
   if (current?.error) throw new Error(current.error.message || '检查 CloudBase 登录状态失败');
   let user = current?.data?.user || current?.data?.session?.user;
@@ -64,23 +65,15 @@ async function ensureAnonymousSession(app) {
   if (!uid) throw new Error('CloudBase 未返回匿名用户标识');
   authReady = true;
   ownerId = uid;
-  return { auth, uid };
+  return { uid };
 }
 
-export async function uploadImageToCloudBase(file, {
-  sdk,
-  envId = DEFAULT_CLOUDBASE_ENV_ID,
-  now = Date.now,
-  randomId = () => {
-    const bytes = new Uint8Array(8);
-    globalThis.crypto.getRandomValues(bytes);
-    return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
-  }
-} = {}) {
-  assertImageFile(file);
-  const app = await getCloudBaseApp({ sdk, envId });
-  const { uid } = await ensureAnonymousSession(app);
-  const cloudPath = 'sn-media/' + uid + '/' + now() + '-' + randomId() + '.' + getExtension(file);
+function createObjectName(uid, file, now, randomId) {
+  return uid + '/' + now() + '-' + randomId() + '.' + getExtension(file);
+}
+
+async function uploadClassic(app, objectName, file) {
+  const cloudPath = 'sn-media/' + objectName;
   const uploaded = await app.uploadFile({ cloudPath, filePath: file });
   const fileID = uploaded?.fileID || uploaded?.fileId;
   if (typeof fileID !== 'string' || !fileID.startsWith('cloud://')) {
@@ -92,10 +85,58 @@ export async function uploadImageToCloudBase(file, {
   if (item?.status && item.status !== 0) {
     throw new Error(item.errMsg || '获取 CloudBase 图片访问链接失败');
   }
+  return { fileID, cloudPath, imageUrl };
+}
+
+async function uploadPostgres(app, objectName, file, bucketName) {
+  if (!app.storage || typeof app.storage.from !== 'function') {
+    throw new Error('当前 CloudBase SDK 不支持 PG 云存储接口');
+  }
+  const bucket = app.storage.from(bucketName);
+  const uploaded = await bucket.upload(objectName, file, {
+    contentType: file.type,
+    upsert: false
+  });
+  if (uploaded?.error) throw new Error(uploaded.error.message || 'CloudBase PG 存储上传失败');
+  const signed = await bucket.createSignedUrl(objectName, 3600);
+  if (signed?.error) throw new Error(signed.error.message || 'CloudBase PG 存储签名链接获取失败');
+  const imageUrl = signed?.data?.fullSignedURL || signed?.data?.signedUrl || '';
+  return {
+    fileID: bucketName + '/' + objectName,
+    cloudPath: objectName,
+    imageUrl
+  };
+}
+
+export async function uploadImageToCloudBase(file, {
+  sdk,
+  envId = DEFAULT_CLOUDBASE_ENV_ID,
+  mode = 'pg',
+  bucketName = DEFAULT_PG_BUCKET,
+  now = Date.now,
+  randomId = () => {
+    const bytes = new Uint8Array(8);
+    globalThis.crypto.getRandomValues(bytes);
+    return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  }
+} = {}) {
+  assertImageFile(file);
+  if (!['pg', 'classic'].includes(mode)) {
+    throw new Error('CloudBase 存储模式必须明确设置为 pg 或 classic');
+  }
+  if (mode === 'pg' && !/^[a-z0-9_-]{1,100}$/i.test(bucketName)) {
+    throw new Error('CloudBase PG 存储桶名称不正确');
+  }
+  const app = await getCloudBaseApp({ sdk, envId });
+  const { uid } = await ensureAnonymousSession(app);
+  const objectName = createObjectName(uid, file, now, randomId);
+  const uploaded = mode === 'pg'
+    ? await uploadPostgres(app, objectName, file, bucketName)
+    : await uploadClassic(app, objectName, file);
   let parsed;
-  try { parsed = new URL(imageUrl); } catch { throw new Error('CloudBase 未返回有效的图片 HTTPS 链接'); }
+  try { parsed = new URL(uploaded.imageUrl); } catch { throw new Error('CloudBase 未返回有效的图片 HTTPS 链接'); }
   if (parsed.protocol !== 'https:') throw new Error('CloudBase 图片链接必须使用 HTTPS');
-  return { fileID, cloudPath, imageUrl: parsed.toString(), ownerId: uid };
+  return { ...uploaded, imageUrl: parsed.toString(), ownerId: uid, mode };
 }
 
 export function resetCloudBaseStorageClientForTests() {
@@ -106,6 +147,8 @@ export function resetCloudBaseStorageClientForTests() {
 
 export const cloudBaseStorageConfig = Object.freeze({
   envId: DEFAULT_CLOUDBASE_ENV_ID,
+  defaultMode: 'pg',
+  defaultBucket: DEFAULT_PG_BUCKET,
   maxImageBytes: MAX_IMAGE_BYTES,
   acceptedImageTypes: [...ALLOWED_IMAGE_TYPES]
 });
