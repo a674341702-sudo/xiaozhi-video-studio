@@ -124,14 +124,12 @@ async function ensureAnonymousSession(app) {
         deviceId = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
         try { globalThis.localStorage?.setItem(storageKey, deviceId); } catch {}
       }
-      const proxyUrl = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/';
+      const proxyUrl = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/?action=auth-anonymous&device_id=' + encodeURIComponent(deviceId);
       let payload;
       try {
         const response = await fetch(proxyUrl, {
           method: 'POST',
-          mode: 'cors',
-          headers: { 'content-type': 'application/json', 'accept': 'application/json' },
-          body: JSON.stringify({ action: 'auth-anonymous', deviceId })
+          mode: 'cors'
         });
         payload = await response.json().catch(() => ({}));
         if (!response.ok || !payload.access_token || !payload.refresh_token) {
