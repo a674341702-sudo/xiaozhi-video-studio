@@ -2,7 +2,7 @@
 
 ## 当前实现
 
-- FastAPI 提供 `GET /health`、`POST /v1/tts` 和商家制作计划接口。
+- FastAPI 提供 `GET /health`、`GET /v1/voices`、`POST /v1/tts` 和商家制作计划接口。
 - 当前 Docker 默认引擎为 `edge`，通过 Python `edge-tts` 请求 Microsoft Edge 在线神经语音服务，再用 ffmpeg 转成 24kHz WAV。
 - Edge 在线引擎当前公开 6 个普通话音色 ID：3 女声、3 男声；`GET /v1/voices` 返回当前引擎实际可用目录。音色名称是产品展示标签，仍需逐个试听确认实际音色差异和发音效果。
 - 浏览器端通过 `src/tts/remote-tts-client.js` 调用服务；AI 配音 WAV 会导入成片时间线，背景音乐使用现有浏览器端原创配乐逻辑。
@@ -23,7 +23,7 @@
 
 部署成功后，复制创空间提供的 HTTPS 访问域名，在前端配置文件 `public/xiaozhi-config.js` 的 `ttsEndpoint` 中填写该域名。若正式前端域名有变化，部署时设置 `XIAOZHI_TTS_ALLOWED_ORIGINS` 为实际网页来源。
 
-注意：免费 CPU 只解决容器托管，不保证 Edge TTS 上游稳定、免费额度或中国大陆所有网络环境都可用；必须继续通过 10 音色冒烟测试和昆明手机端实测。平台部署教程：[魔搭创空间 Docker 部署说明](https://modelscope.cn/posts/434564)。
+注意：免费 CPU 只解决容器托管，不保证 Edge TTS 上游稳定、免费额度或中国大陆所有网络环境都可用；必须继续通过 6 音色冒烟测试和昆明手机端实测。平台部署教程：[魔搭创空间 Docker 部署说明](https://modelscope.cn/posts/434564)。
 
 ## 配置方式
 
