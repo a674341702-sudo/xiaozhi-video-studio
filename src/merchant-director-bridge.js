@@ -2,7 +2,7 @@ import { applyDirectorStoryboard } from './director-storyboard.js';
 import { getCloudBaseAccessToken } from './cloudbase-storage-client.js';
 
 const DEFAULT_DIRECTOR_ENDPOINTS = [
-  'https://soft-octopus-d2gtilapfb63a731c-1544214278.service.tcloudbase.com/sn-agent-ai',
+  'https://soft-octopus-d2gtilapfb63a731c.service.tcloudbase.com/sn-agent-ai',
   'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/sn-agent-ai'
 ];
 
