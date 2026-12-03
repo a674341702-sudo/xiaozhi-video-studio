@@ -52,8 +52,10 @@ export function applyDirectorStoryboard({
   const classifyVisualStoryRole = visual => {
     const text = [visual?.scene, visual?.role, visual?.subject, visual?.description].filter(value => typeof value === 'string').join(' ').toLowerCase();
     if (!text.trim()) return null;
+    // Explicit room-wide cues must outrank generic entrance words in OCR/descriptions.
+    if (/客房全景|房间全景|卧室全景|酒店房间|客房环境|room overview|wide room|hotel room/.test(text)) return { key: 'environment', score: 1 };
     if (/门头|招牌|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
-    if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|客房全景|房间全景|室内|景观|环境展示|lobby|interior|wide room|room overview|dining area/.test(text)) return { key: 'environment', score: 1 };
+    if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|室内|景观|环境展示|lobby|interior|dining area/.test(text)) return { key: 'environment', score: 1 };
     if (/菜品|美食|商品|产品|床铺|客房|房间|包间|主打|招牌菜|hero|dish|food|product|bedroom|guest room/.test(text)) return { key: 'hero', score: 2 };
     if (/细节|特写|材质|纹理|配料|餐具|卫浴|设施|装饰|detail|close.?up|texture|amenity|bathroom/.test(text)) return { key: 'detail', score: 3 };
     if (/服务|人物|顾客|员工|体验|入住|用餐|互动|service|people|staff|guest experience/.test(text)) return { key: 'experience', score: 4 };
