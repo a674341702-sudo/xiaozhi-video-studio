@@ -7,7 +7,7 @@ export function normalizeNarrationForAlignment(value) {
   return String(value || '')
     .normalize('NFKC')
     .toLocaleLowerCase()
-    .replace(/[\\p{P}\\s]/gu, '');
+    .replace(/[\p{P}\s]/gu, '');
 }
 
 export function narrationMatchesShotPlan(shotNarrations, fullNarration) {
