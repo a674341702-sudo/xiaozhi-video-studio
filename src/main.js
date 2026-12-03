@@ -142,33 +142,68 @@ function bindHomeDashboard() {
       { title: '新品推荐 · 简洁种草', brief: '请为这款商品制作一条简洁、有吸引力的新品推荐视频。用醒目的产品画面开场，依次展示外观细节、真实特点和使用场景，结尾引导用户了解商品。没有提供的价格、折扣、库存和性能信息不要自行编造。' }
     ]
   };
+  const extraCopyPresets = {
+    food: [
+      { title: '烟火气 · 现做现吃', brief: '请用真实素材制作一条有烟火气的餐饮短视频。以真实烹饪、出餐或菜品画面开场，接着展示菜品细节和门店用餐环境，剪辑节奏自然、有食欲，结尾邀请观众到店体验。没有对应素材的制作过程、食材和口味不要虚构。' },
+      { title: '朋友聚餐 · 氛围感', brief: '请为餐饮门店制作一条突出聚餐氛围的宣传视频。优先使用真实餐桌、菜品和环境素材，呈现朋友聚餐或日常用餐的场景感，最后自然引导预约或到店。不得虚构包间、容量、服务和优惠信息。' },
+      { title: '特色推荐 · 一眼记住', brief: '请从我提供的素材中挑选最有辨识度的菜品或门店特色，制作一条容易记住的短视频。开头快速抓住注意力，中段用特写展示真实细节，结尾留下品牌或门店记忆点。不要自行编造招牌称号、销量和顾客评价。' }
+    ],
+    hotel: [
+      { title: '入住动线 · 一镜沉浸', brief: '请根据真实素材设计一条有连贯动线的酒店或民宿视频，从入口或公共区域自然过渡到客房，再展示房间细节和窗景，让观众像亲自走进空间一样。只呈现实际拍到的区域，不假设未展示的设施。' },
+      { title: '细节质感 · 舒适体验', brief: '请制作一条突出住宿细节的短视频，重点展示真实床品、采光、卫浴、家具和空间整洁度。采用柔和、稳定的镜头节奏，营造舒适感，不使用无法由素材证明的夸张形容或承诺。' },
+      { title: '空间全貌 · 品牌印象', brief: '请为酒店或民宿制作一条品牌形象短片。用最具代表性的真实空间建立开场，依次呈现客房和公共区域的特色，最后以门店名称或真实品牌信息收尾。未提供的品牌故事、奖项和评价不要编写。' }
+    ],
+    beauty: [
+      { title: '门店探访 · 第一印象', brief: '请制作一条带有探店视角的美业门店短视频。从门头或入口开始，依次展示接待区域、实际服务空间和环境细节，让观众快速了解门店。不要编造地理位置、营业时间、资质或服务项目。' },
+      { title: '氛围美学 · 高级感', brief: '请根据门店真实环境和服务素材，制作一条简洁、有美感的品牌短片。通过光线、空间、材质和细节镜头呈现门店风格，画面干净、节奏舒缓，不添加无法证实的效果宣传。' },
+      { title: '真实服务 · 信任建立', brief: '请围绕实际服务过程制作一条建立信任感的视频。清楚展示环境、服务准备和素材中真实出现的操作细节，表达专业、细致的服务态度。不要编造顾客反馈、治疗效果或保证性承诺。' }
+    ],
+    retail: [
+      { title: '开箱展示 · 产品亮相', brief: '请为商品制作一条开箱或亮相风格的视频。用产品出现的瞬间吸引注意，再展示外观、包装和细节，最后呈现真实使用场景。只展示素材中实际包含的配件和功能，不虚构配置或性能。' },
+      { title: '细节特写 · 做工展示', brief: '请制作一条突出商品细节和做工的短视频。通过多个近景展示真实材质、结构、纹理和设计特点，搭配简洁字幕与平稳运镜。不要根据图片猜测材质、产地、认证或耐用程度。' },
+      { title: '送礼场景 · 需求表达', brief: '请根据商品真实特点制作一条礼赠场景推荐视频。展示商品外观、包装和适合的真实使用或赠送场景，表达清晰、自然。不要擅自声称适合特定人群、节日或具有未证实的功效。' }
+    ]
+  };
   let activeCopyCategory = 'food';
+  let copyBatch = 0;
   const copySuggestions = document.getElementById('sn-copy-suggestions');
+  const getActiveCopyPresets = () => [...(copyPresets[activeCopyCategory] || []), ...(extraCopyPresets[activeCopyCategory] || [])];
   const renderCopySuggestions = () => {
     if (!copySuggestions) return;
     copySuggestions.replaceChildren();
-    (copyPresets[activeCopyCategory] || []).forEach((preset, index) => {
+    const presets = getActiveCopyPresets();
+    const start = copyBatch * 3;
+    presets.slice(start, start + 3).forEach((preset, index) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.dataset.copySuggestion = String(index);
+      button.dataset.copySuggestion = String(start + index);
       button.textContent = preset.title;
       copySuggestions.append(button);
     });
+    const refreshButton = document.getElementById('sn-copy-refresh');
+    if (refreshButton) refreshButton.textContent = copyBatch === 0 ? '↻ 换一批文案（还有更多选择）' : '↻ 再换一批文案';
   };
   renderCopySuggestions();
   document.addEventListener('click', event => {
     const categoryButton = event.target.closest('[data-copy-category]');
     if (categoryButton) {
       activeCopyCategory = categoryButton.dataset.copyCategory;
+      copyBatch = 0;
       document.querySelectorAll('[data-copy-category]').forEach(button => {
         button.setAttribute('aria-pressed', String(button === categoryButton));
       });
       renderCopySuggestions();
       return;
     }
+    if (event.target.closest('#sn-copy-refresh')) {
+      const totalBatches = Math.ceil(getActiveCopyPresets().length / 3);
+      copyBatch = (copyBatch + 1) % Math.max(1, totalBatches);
+      renderCopySuggestions();
+      return;
+    }
     const suggestionButton = event.target.closest('[data-copy-suggestion]');
     if (suggestionButton && promptInput) {
-      const preset = copyPresets[activeCopyCategory]?.[Number(suggestionButton.dataset.copySuggestion)];
+      const preset = getActiveCopyPresets()[Number(suggestionButton.dataset.copySuggestion)];
       if (!preset) return;
       promptInput.value = preset.brief;
       promptInput.dispatchEvent(new Event('input', { bubbles: true }));
