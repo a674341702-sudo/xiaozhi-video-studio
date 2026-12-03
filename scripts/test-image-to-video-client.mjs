@@ -64,4 +64,26 @@ await assert.rejects(() => generateImageToVideoClip({
   capabilities: unavailable, enabled: true, fetchImpl: async () => { throw new Error('must not call'); }
 }), /没有报告 Wan 2.2/);
 
-console.log('Image-to-video client tests passed');
+
+import { readFileSync } from 'node:fs';
+import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from '../src/image-to-video-director.js';
+
+const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const htmlSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+assert.match(mainSource, /getImageToVideoCapabilities/);
+assert.match(mainSource, /generateImageToVideoClip/);
+assert.match(mainSource, /sn-image-motion-optin/);
+assert.match(mainSource, /enabled:\s*true/);
+assert.match(mainSource, /selectedFiles\[hero\.fileIndex\]\s*=\s*aiHeroVideoFile/);
+assert.match(mainSource, /自动保留本地运镜方案/);
+assert.match(htmlSource, /id="sn-image-motion-optin"/);
+assert.match(htmlSource, /默认关闭/);
+const heroShot = selectImageToVideoHeroShot({
+  files: [source, { name: 'shop.mp4', type: 'video/mp4' }],
+  orderedAssignments: [{ fileIndex: 0, shotIndex: 0 }, { fileIndex: 1, shotIndex: 1 }],
+  shotPlan: [{ role: '门店外观', story_beat: 'hook', caption: '门店开场' }, { role: '店内视频', story_beat: 'detail' }]
+});
+assert.equal(heroShot?.fileIndex, 0);
+assert.match(buildImageToVideoPrompt({ shot: heroShot.shot, industry: '餐饮探店' }), /保持/);
+
+console.log('Image-to-video client and SN integration tests passed');
