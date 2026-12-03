@@ -17,7 +17,6 @@ import { formatTime, showToast } from './utils.js';
 import { getExportErrorMessage } from './export-error-message.js';
 import { getClipPlaybackState, getMediaElementVolume, isTrackAudioEnabled } from './keyframes.js';
 import { LiveAudioMixer } from './live-audio-mixer.js';
-import { initAutoWorkflow } from './auto-workflow.js';
 import { initSubtitleStudio } from './subtitle-studio.js';
 import { saveLocalProject, loadLocalProject, loadLastActiveLocalProject, listLocalProjects, deleteLocalProject, createLocalProjectId, stripTemporaryMediaUrls } from './local-project-store.js';
 import { createProjectBundle, readProjectBundle } from './project-bundle.js';
@@ -460,7 +459,6 @@ async function initApp() {
   // Load the large FFmpeg WASM engine only when the user exports, preserving phone memory during editing.
   onCompositionChanged();
   updateHeaderProjectName();
-  initAutoWorkflow({ composition, mediaManager, canvasPreview, onCompositionChanged, releaseMediaUrls, onExport: handleExport });
   initSubtitleStudio({ composition, onCompositionChanged });
 
   await restoreLastLocalProject();
