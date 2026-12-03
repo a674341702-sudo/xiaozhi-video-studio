@@ -152,7 +152,11 @@ export function getHotelDepthParallaxProfile(role, imageIndex = 0, motion = '') 
     pan_left_to_right: 'horizontal',
     pan_right_to_left: 'horizontal-reverse',
     tilt_up: 'vertical',
-    tilt_down: 'vertical-reverse'
+    tilt_down: 'vertical-reverse',
+    reveal_left_to_right: 'horizontal',
+    reveal_right_to_left: 'horizontal-reverse',
+    tilt_reveal_up: 'vertical',
+    tilt_reveal_down: 'vertical-reverse'
   };
   const directed = motionDirections[String(motion || '')];
   if (/房间|客房/.test(text)) {
