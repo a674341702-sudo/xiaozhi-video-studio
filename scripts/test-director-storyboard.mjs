@@ -241,3 +241,32 @@ const unclassifiedLocalVisualSequence = applyDirectorStoryboard({
 assert.equal(unclassifiedLocalVisualSequence.reordered, false, 'unclassified assets must preserve upload order');
 assert.deepEqual(unclassifiedLocalVisualSequence.orderedAssignments, fallbackAssignments);
 console.log('Local visual story sequencing tests passed.');
+
+const roleDrivenMotions = applyDirectorStoryboard({
+  storyboard: null,
+  fallbackShotPlan,
+  fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '酒店门头招牌', role: '酒店入口', subject: '发光招牌', confidence: 0.94 },
+    { asset_index: 1, scene: '客房全景', role: '酒店房间环境', subject: '床铺与窗景', confidence: 0.91 },
+    { asset_index: 2, scene: '招牌菜品', role: '餐饮主打菜', subject: '菜品摆盘', confidence: 0.93 }
+  ],
+  assetCount: 3
+});
+assert.equal(roleDrivenMotions.shotPlan[0].motion, 'reveal_left_to_right', 'storefront/sign shots should use a deliberate reveal scan');
+assert.equal(roleDrivenMotions.shotPlan[1].motion, 'pan_right_to_left', 'room-wide shots should use a spatial environment pan');
+assert.equal(roleDrivenMotions.shotPlan[2].motion, 'cinematic_push_in', 'hero food/product shots should use a detail push-in');
+
+const explicitMotionWins = applyDirectorStoryboard({
+  storyboard: [{ asset_index: 0, motion: 'cinematic_pull_out' }, { asset_index: 1 }, { asset_index: 2 }],
+  fallbackShotPlan,
+  fallbackAssignments,
+  visualAnalysis: [
+    { asset_index: 0, scene: '酒店门头招牌', role: '酒店入口', subject: '发光招牌', confidence: 0.94 },
+    { asset_index: 1, scene: '客房全景', role: '酒店房间环境', subject: '床铺与窗景', confidence: 0.91 },
+    { asset_index: 2, scene: '招牌菜品', role: '餐饮主打菜', subject: '菜品摆盘', confidence: 0.93 }
+  ],
+  assetCount: 3
+});
+assert.equal(explicitMotionWins.shotPlan[0].motion, 'cinematic_pull_out', 'explicit director motion must outrank scene-derived camera language');
+console.log('Scene-driven camera language tests passed.');

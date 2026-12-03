@@ -50,15 +50,32 @@ export function applyDirectorStoryboard({
   const indices = normalized.map(item => item.assetIndex);
   const visualByAsset = new Map((Array.isArray(visualAnalysis) ? visualAnalysis : []).map(item => [Number(item?.asset_index), item]).filter(([index]) => Number.isInteger(index) && index >= 0));
   const classifyVisualStoryRole = visual => {
+    const sceneText = typeof visual?.scene === 'string' ? visual.scene.toLowerCase() : '';
     const text = [visual?.scene, visual?.role, visual?.subject, visual?.description].filter(value => typeof value === 'string').join(' ').toLowerCase();
     if (!text.trim()) return null;
-    if (/门头|招牌|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
-    if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|客房全景|房间全景|室内|景观|环境展示|lobby|interior|wide room|room overview|dining area/.test(text)) return { key: 'environment', score: 1 };
+    // Treat the scene label as the strongest signal; role/subject text can contain
+    // incidental words such as "entrance" without changing a room-wide scene.
+    if (/客房|房间|卧室|酒店房|床铺|窗景|room|bedroom|guest room/.test(sceneText)) return { key: 'environment', score: 1 };
+    if (/门头|招牌(?!菜|美食|产品)|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(sceneText)) return { key: 'establishing', score: 0 };
+    if (/客房|房间|卧室|酒店房|床铺|窗景|room|bedroom|guest room/.test(text)) return { key: 'environment', score: 1 };
+    if (/门头|招牌(?!菜|美食|产品)|店招|门店外观|酒店外观|店铺外景|入口|门脸|storefront|signage|entrance|exterior/.test(text)) return { key: 'establishing', score: 0 };
+    if (/大厅|大堂|环境|全景|空间|客厅|餐厅环境|室内|景观|环境展示|lobby|interior|dining area/.test(text)) return { key: 'environment', score: 1 };
     if (/菜品|美食|商品|产品|床铺|客房|房间|包间|主打|招牌菜|hero|dish|food|product|bedroom|guest room/.test(text)) return { key: 'hero', score: 2 };
     if (/细节|特写|材质|纹理|配料|餐具|卫浴|设施|装饰|detail|close.?up|texture|amenity|bathroom/.test(text)) return { key: 'detail', score: 3 };
     if (/服务|人物|顾客|员工|体验|入住|用餐|互动|service|people|staff|guest experience/.test(text)) return { key: 'experience', score: 4 };
     if (/优惠|活动|地址|电话|预约|到店|购买|下单|欢迎|cta|offer|contact|booking/.test(text)) return { key: 'cta', score: 5 };
     return null;
+  };
+  const inferSceneMotion = (category, shotIndex) => {
+    switch (category?.key) {
+      case 'establishing': return shotIndex % 2 ? 'reveal_right_to_left' : 'reveal_left_to_right';
+      case 'environment': return shotIndex % 2 ? 'pan_right_to_left' : 'pan_left_to_right';
+      case 'hero': return 'cinematic_push_in';
+      case 'detail': return shotIndex % 2 ? 'tilt_reveal_up' : 'cinematic_push_in';
+      case 'experience': return shotIndex % 2 ? 'pan_left_to_right' : 'pan_right_to_left';
+      case 'cta': return 'cinematic_pull_out';
+      default: return '';
+    }
   };
   const completeUniqueMapping = count > 0 && normalized.length === count && indices.every(index => Number.isInteger(index) && index >= 0 && index < count) && new Set(indices).size === count;
   let visualAssignments = completeUniqueMapping ? normalized.map(item => ({ fileIndex: item.assetIndex, shotIndex: item.shotIndex })) : assignments;
@@ -113,7 +130,9 @@ export function applyDirectorStoryboard({
     const visualDirectionTrusted = confidence === null || confidence >= 0.55;
     if (visualDirectionTrusted && !directorRoleShots.has(shotIndex) && role) shot.role = role;
     if (visualDirectionTrusted && !directorFocusShots.has(shotIndex) && Number.isFinite(Number(visual.focus_x)) && Number.isFinite(Number(visual.focus_y))) shot.focus = { x: Math.max(0, Math.min(1, Number(visual.focus_x))), y: Math.max(0, Math.min(1, Number(visual.focus_y))) };
-    const inferredMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
+    const visualCategory = classifyVisualStoryRole(visual);
+    const hintedMotion = visualDirectionTrusted ? inferMotion(visual.motion_hint) : '';
+    const inferredMotion = hintedMotion || (visualDirectionTrusted ? inferSceneMotion(visualCategory, shotIndex) : '');
     if (!directorMotionShots.has(shotIndex) && inferredMotion) shot.motion = inferredMotion;
   });
   if (!normalized.length) {
