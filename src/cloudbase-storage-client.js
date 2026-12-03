@@ -35,18 +35,14 @@ async function getCloudBaseApp({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
   if (!client || typeof client.init !== 'function') {
     throw new Error('CloudBase Web SDK 未能正常加载');
   }
-  // PG Storage is a data-plane API. Supply the browser-safe Publishable Key
-  // so the SDK can authenticate gateway requests before/while creating the
-  // anonymous user session. Never use a service-role API Key in the browser.
-  const publishableKey = String(
-    globalThis.window?.XIAOZHI_CONFIG?.cloudBasePublishableKey ||
-    import.meta.env?.VITE_CLOUDBASE_PUBLISHABLE_KEY ||
-    ''
-  ).trim();
-  if (!publishableKey) {
-    throw new Error('尚未配置 CloudBase Publishable Key。请在 GitHub Actions Secrets 添加 CLOUDBASE_PUBLISHABLE_KEY（只能使用 Publishable Key，不能使用 API Key）。');
-  }
-  const app = client.init({ env: envId, accessKey: publishableKey, auth: { detectSessionInUrl: true } });
+  // Use explicit anonymous login to obtain a real per-user sub for the
+  // private storage.objects owner_id policy. In PG mode this is an alternative
+  // to Publishable-Key anon access; do not combine the two auth paths.
+  const app = client.init({
+    env: envId,
+    region: 'ap-shanghai',
+    auth: { detectSessionInUrl: true }
+  });
   appCache = { envId, sdk: client, app };
   authReady = false;
   ownerId = '';
