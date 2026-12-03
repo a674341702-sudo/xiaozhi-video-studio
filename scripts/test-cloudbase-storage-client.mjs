@@ -9,14 +9,27 @@ import {
 function fakeSdk({ imageUrl = 'https://storage.example.com/signed/image.jpg' } = {}) {
   const calls = [];
   const app = {
-    auth() {
-      return {
-        async getSession() { calls.push('getSession'); return { data: {} }; },
-        async signInAnonymously() {
-          calls.push('signInAnonymously');
-          return { data: { user: { id: 'anonymous-user-1' } } };
-        }
-      };
+    auth: {
+      async getSession() { calls.push('getSession'); return { data: {} }; },
+      async signInAnonymously() {
+        calls.push('signInAnonymously');
+        return { data: { user: { id: 'anonymous-user-1' } } };
+      }
+    },
+    storage: {
+      from(bucketName) {
+        calls.push({ from: bucketName });
+        return {
+          async upload(path, file, options) {
+            calls.push({ upload: path, file, options });
+            return { data: { id: path } };
+          },
+          async createSignedUrl(path, expiresIn) {
+            calls.push({ createSignedUrl: path, expiresIn });
+            return { data: { fullSignedURL: imageUrl } };
+          }
+        };
+      }
     },
     async uploadFile(args) {
       calls.push({ uploadFile: args.cloudPath, filePath: args.filePath });
@@ -30,22 +43,35 @@ function fakeSdk({ imageUrl = 'https://storage.example.com/signed/image.jpg' } =
   return { init(args) { calls.push({ init: args }); return app; }, calls };
 }
 
-test('CloudBase image upload signs in anonymously, uploads file and resolves HTTPS URL', async () => {
+test('CloudBase PG upload signs in anonymously and returns a signed HTTPS URL', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk();
   const file = { name: 'shop.jpg', type: 'image/jpeg', size: 1024 };
   const result = await uploadImageToCloudBase(file, {
-    sdk, now: () => 123, randomId: () => 'abc123'
+    sdk, mode: 'pg', bucketName: 'sn-media',
+    now: () => 123, randomId: () => 'abc123'
   });
-  assert.equal(result.fileID, 'cloud://env/sn-media/image.jpg');
+  assert.equal(result.fileID, 'sn-media/anonymous-user-1/123-abc123.jpg');
   assert.equal(result.ownerId, 'anonymous-user-1');
   assert.equal(result.imageUrl, 'https://storage.example.com/signed/image.jpg');
-  assert.match(result.cloudPath, /^sn-media\/anonymous-user-1\/123-abc123\.jpg$/);
   assert.ok(sdk.calls.includes('signInAnonymously'));
+  assert.ok(sdk.calls.some(call => call.from === 'sn-media'));
+  assert.ok(sdk.calls.some(call => call.createSignedUrl && call.expiresIn === 3600));
+});
+
+test('CloudBase classic upload resolves a temporary HTTPS URL', async () => {
+  resetCloudBaseStorageClientForTests();
+  const sdk = fakeSdk();
+  const result = await uploadImageToCloudBase(
+    { name: 'shop.png', type: 'image/png', size: 100 },
+    { sdk, mode: 'classic', now: () => 321, randomId: () => 'def456' }
+  );
+  assert.equal(result.fileID, 'cloud://env/sn-media/image.jpg');
+  assert.ok(sdk.calls.some(call => call.uploadFile));
   assert.ok(sdk.calls.some(call => call.getTempFileURL));
 });
 
-test('CloudBase upload rejects non-image and oversized files before SDK initialization', async () => {
+test('CloudBase upload rejects unsupported and oversized files before SDK initialization', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk();
   await assert.rejects(() => uploadImageToCloudBase(
@@ -57,10 +83,10 @@ test('CloudBase upload rejects non-image and oversized files before SDK initiali
   assert.equal(sdk.calls.length, 0);
 });
 
-test('CloudBase upload rejects an insecure returned URL', async () => {
+test('CloudBase upload rejects insecure signed URLs', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk({ imageUrl: 'http://storage.example.com/image.jpg' });
   await assert.rejects(() => uploadImageToCloudBase(
-    { name: 'shop.jpg', type: 'image/jpeg', size: 100 }, { sdk }
+    { name: 'shop.jpg', type: 'image/jpeg', size: 100 }, { sdk, mode: 'pg' }
   ), /HTTPS/);
 });
