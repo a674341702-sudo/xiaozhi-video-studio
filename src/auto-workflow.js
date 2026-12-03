@@ -1132,7 +1132,7 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
         const nextIsHotelSpatial = Boolean(nextFile && isHotelSpatialShot(
           profile.industry, nextShot?.role || '', isStillImageFile(nextFile) ? 'image' : 'video'
         ));
-        setStatus((file.type?.startsWith('image/') || /\\.(jpe?g|png|webp|gif|avif)$/i.test(file.name)
+        setStatus((isStillImageFile(file)
           ? '正在读取照片 ' : '正在读取视频 ') + (i + 1) + '/' + orderedAssignments.length + '：' + file.name + '。手机正在解码素材，请保持页面打开……');
         const clip = await mediaManager.importFile(file, { startTime: cursor });
         assertGenerationCurrent();
