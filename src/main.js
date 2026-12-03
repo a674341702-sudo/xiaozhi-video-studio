@@ -371,7 +371,8 @@ function bindHomeDashboard() {
           button.textContent = '正在检查 AI 动态镜头服务…';
           const capabilities = await getImageToVideoCapabilities();
           if (!capabilities.available) {
-            showToast('当前 AI 服务尚未开放 Wan 2.2 图片转视频，本次先用本地电影运镜完成，不会产生付费调用。', 'info', 7000);
+            const readinessReason = capabilities.reason ? '原因：' + capabilities.reason + '。' : '';
+            showToast('当前 AI 服务尚未开放 Wan 2.2 图片转视频。' + readinessReason + '本次先用本地电影运镜完成，不会产生付费调用。', 'info', 8500);
           } else {
             const orderedAssignments = selectedFiles.map((file, index) => ({ fileIndex: index, shotIndex: index }));
             const hero = selectImageToVideoHeroShot({ files: selectedFiles, orderedAssignments, shotPlan });
