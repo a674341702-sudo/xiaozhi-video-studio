@@ -113,6 +113,29 @@ const localSaveStatusEl = document.getElementById('local-save-status');
 const mediaUrlRegistry = new Map(); // clipId -> objectUrl for cleanup
 
 function bindHomeDashboard() {
+  const workspace = document.getElementById('sn-director-workspace');
+  const fileInput = document.getElementById('sn-director-files');
+  const assetList = document.getElementById('sn-director-assets');
+  const promptInput = document.getElementById('sn-director-prompt');
+  const resultPanel = document.getElementById('sn-director-result');
+  const shotList = document.getElementById('sn-director-shotlist');
+  const summary = document.getElementById('sn-director-summary');
+  let selectedAssets = [];
+
+  const openSNWorkspace = (focusPrompt = false) => {
+    if (!workspace) {
+      showToast('SN 导演工作区尚未加载，请刷新页面重试。', 'warning');
+      return;
+    }
+    workspace.hidden = false;
+    document.body.classList.add('sn-director-open');
+    if (focusPrompt) setTimeout(() => promptInput?.focus(), 80);
+  };
+  const closeSNWorkspace = () => {
+    if (workspace) workspace.hidden = true;
+    document.body.classList.remove('sn-director-open');
+  };
+
   document.addEventListener('click', event => {
     const actionButton = event.target.closest('[data-home-action]');
     if (!actionButton) return;
@@ -126,69 +149,108 @@ function bindHomeDashboard() {
       document.getElementById('btn-project-library')?.click();
       return;
     }
-
-    // Open the workflow modal directly. The floating launcher is deliberately
-    // hidden on the home screen, so relying on its synthetic click is fragile
-    // on mobile browsers and can leave the upload cards appearing unresponsive.
-    const modal = document.getElementById('xiaozhi-workflow');
-    if (!modal) {
-      showToast('商家制作工作台正在加载，请稍后再试。', 'warning');
-      return;
-    }
-    modal.classList.add('open');
-
-    const target = document.getElementById(HOME_ACTION_TARGETS[action]);
-    if (!target) {
-      showToast('对应的上传区域还没有准备好，请稍后再试。', 'warning');
-      return;
-    }
-
-    const section = target.closest('.xzw-section') || target;
-    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (action === 'smart' || action === 'materials') {
-      // Both primary entry points mean "start by selecting merchant media".
-      // Open the native picker directly from the user's tap; focusing the input
-      // alone is not enough on mobile browsers.
-      target.click();
-    } else if (action === 'document') {
-      target.click();
-    } else {
-      target.focus({ preventScroll: true });
+    openSNWorkspace(action === 'document');
+    if (action === 'materials' && fileInput) fileInput.click();
+    if (action === 'viral') {
+      if (promptInput && !promptInput.value.trim()) promptInput.value = '请帮我研究一个适合当前素材的创意方向，提炼故事主题、视觉风格和镜头节奏。只参考创作方法，不复制他人视频内容。';
     }
   });
 
-  // Case cards reuse the real merchant workflow with an industry/style preset.
+  document.getElementById('sn-director-back')?.addEventListener('click', closeSNWorkspace);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && workspace && !workspace.hidden) closeSNWorkspace();
+  });
+
+  fileInput?.addEventListener('change', () => {
+    selectedAssets = [...(fileInput.files || [])];
+    if (!assetList) return;
+    assetList.replaceChildren();
+    if (!selectedAssets.length) {
+      const empty = document.createElement('p');
+      empty.textContent = '还没有添加素材';
+      assetList.append(empty);
+      return;
+    }
+    selectedAssets.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.className = 'sn-director-asset';
+      const number = document.createElement('b');
+      number.textContent = String(index + 1).padStart(2, '0');
+      const name = document.createElement('span');
+      name.textContent = file.name;
+      const size = document.createElement('small');
+      size.textContent = ' · ' + (file.size / 1024 / 1024).toFixed(1) + ' MB';
+      item.append(number, name, size);
+      assetList.append(item);
+    });
+    if (resultPanel) resultPanel.hidden = true;
+  });
+
+  document.getElementById('sn-director-plan')?.addEventListener('click', () => {
+    const brief = promptInput?.value.trim() || '';
+    if (!selectedAssets.length && !brief) {
+      showToast('先上传一些素材，或告诉 SN 你想创作什么。', 'warning');
+      promptInput?.focus();
+      return;
+    }
+    const style = document.getElementById('sn-director-style')?.value || '电影质感';
+    const ratio = document.getElementById('sn-director-ratio')?.value || '9:16';
+    const usableAssets = selectedAssets.slice(0, 10);
+    const shotNames = ['故事开场','主体亮相','细节与质感','空间与氛围','核心卖点','行动引导'];
+    const shotDirections = [
+      '用最有辨识度的画面建立第一印象；镜头缓慢推进，先抓住观众注意力。',
+      '展示主体全貌与关键特征；采用稳定的中景或全景，交代主体与环境关系。',
+      '选择纹理、材质、产品细节或服务动作；使用近景和轻微横移强化质感。',
+      '通过环境、空间或使用场景建立沉浸感；根据素材决定平移、环绕或景深变化。',
+      '围绕用户提供的真实卖点组织画面；避免添加素材和资料中没有的信息。',
+      '用品牌、门店或产品的真实信息收尾；如未提供地址和联系方式，不擅自编造。'
+    ];
+    const count = Math.max(3, Math.min(6, usableAssets.length || 4));
+    const shots = Array.from({length:count},(_,i)=>({
+      title:shotNames[i],
+      direction:shotDirections[i],
+      asset:usableAssets[i]?.name || (i===0?'待选择开场素材':'待 SN 视觉分析后分配素材')
+    }));
+    if (summary) summary.textContent = '创作风格：'+style+' · 画幅：'+ratio+' · 已接收 '+selectedAssets.length+' 个素材。'+(brief?' 已读取你的创作要求。':' 请补充创作要求以进一步细化方案。');
+    if (shotList) {
+      shotList.replaceChildren();
+      shots.forEach((shot,index)=>{
+        const card=document.createElement('article');
+        card.className='sn-director-shot';
+        const number=document.createElement('span');
+        number.textContent=String(index+1).padStart(2,'0');
+        const content=document.createElement('div');
+        const title=document.createElement('strong');
+        title.textContent=shot.title;
+        const detail=document.createElement('p');
+        detail.textContent=shot.asset+' · '+shot.direction;
+        content.append(title,detail);
+        card.append(number,content);
+        shotList.append(card);
+      });
+    }
+    if (resultPanel) {
+      resultPanel.hidden=false;
+      resultPanel.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+  });
+
   document.addEventListener('click', event => {
     const caseButton = event.target.closest('[data-home-case]');
     if (!caseButton) return;
-    const modal = document.getElementById('xiaozhi-workflow');
-    if (!modal) {
-      showToast('商家制作工作台正在加载，请稍后再试。', 'warning');
-      return;
-    }
-    modal.classList.add('open');
-    const industry = document.getElementById('xzw-industry');
-    const style = document.getElementById('xzw-style');
-    const copy = document.getElementById('xzw-copy');
-    if (!industry || !style || !copy) {
-      showToast('案例制作表单尚未准备好，请稍后再试。', 'warning');
-      return;
-    }
-    industry.value = caseButton.dataset.industry || industry.value;
-    industry.dispatchEvent(new Event('change', { bubbles: true }));
-    style.value = caseButton.dataset.style || style.value;
-    style.dispatchEvent(new Event('change', { bubbles: true }));
-    const caseCopy = {
-      hotel: '请根据我上传的酒店或民宿素材制作宣传视频。建议结构：1. 用最有吸引力的客房或环境画面开场；2. 展示房间细节、配套设施和公共空间；3. 突出真实、可核实的入住体验与特色；4. 结尾引导咨询或预订。请勿编造价格、设施、评价或优惠。',
-      food: '请根据我上传的餐饮门店和菜品素材制作探店宣传视频。建议结构：1. 用招牌菜或诱人的近景开场；2. 展示菜品细节、用餐环境和特色服务；3. 突出商家实际提供的产品与真实卖点；4. 结尾引导到店或咨询。请勿编造价格、折扣或食材信息。',
-      beauty: '请根据我上传的美容美发门店素材制作宣传视频。建议结构：1. 用门店环境或服务细节开场；2. 展示真实服务项目、环境和体验流程；3. 突出商家实际特色；4. 结尾引导预约或咨询。请勿编造资质、效果承诺或优惠。',
-      retail: '请根据我上传的商品和门店素材制作宣传视频。建议结构：1. 用主打商品或陈列画面开场；2. 展示商品细节、使用场景和实际特点；3. 呈现商家确认的活动或价格信息；4. 结尾引导进店或咨询。请勿编造价格、库存、折扣或产品功效。'
+    const caseBrief = {
+      hotel: '为酒店或民宿制作一条有空间沉浸感的宣传片。先建立空间印象，再展示客房细节、窗景和公共区域，最后以真实品牌信息收尾。不要编造设施、价格、评价或优惠。',
+      food: '为餐饮门店制作一条有食欲、有节奏的宣传片。先用最有吸引力的菜品画面开场，再展示制作细节、用餐环境和真实特色，最后引导到店或咨询。不要编造价格、折扣或食材信息。',
+      beauty: '为美业服务制作一条高级、真实的体验宣传片。展示环境、服务细节和实际项目，强调真实体验，不编造资质、效果承诺或优惠。',
+      retail: '为商品制作一条突出质感和使用场景的宣传片。展示外观、细节、实际功能和真实消费场景，不编造价格、库存、折扣或产品功效。'
     };
-    copy.value = caseCopy[caseButton.dataset.homeCase] || '';
-    copy.dispatchEvent(new Event('input', { bubbles: true }));
-    document.getElementById('xzw-make-script')?.click();
-    document.getElementById('xzw-shop')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    showToast('已套用案例制作方案。填写店名和真实卖点，再上传自己的素材即可。', 'success');
+    openSNWorkspace(true);
+    if (promptInput) promptInput.value = caseBrief[caseButton.dataset.homeCase] || '';
+    const styleSelect = document.getElementById('sn-director-style');
+    if (styleSelect && caseButton.dataset.style) {
+      const styleMap = {'高级质感':'高级商业广告','真实探店':'真实探店','活泼种草':'活泼种草','促销转化':'高级商业广告'};
+      styleSelect.value = styleMap[caseButton.dataset.style] || '电影质感';
+    }
   });
 
   // Link intake MVP: recognize supported share-link domains and prepare a
