@@ -63,15 +63,35 @@ async function ensureAnonymousSession(app) {
   }
   if (authReady && ownerId) return { uid: ownerId };
 
-  const current = await auth.getSession();
+  // A first-time visitor may have no stored credentials yet. In that
+  // state some SDK builds reject getSession() with "credentials not found"
+  // instead of returning { data: { session: null } }. Treat that as
+  // unauthenticated and attempt anonymous sign-in; do not abort the upload.
+  let current = null;
+  let initialSessionError = null;
+  try {
+    current = await auth.getSession();
+  } catch (error) {
+    initialSessionError = error?.message || String(error);
+  }
   if (current?.error) {
-    throw new Error('检查 CloudBase 登录状态失败：' + (current.error.message || '未知认证错误'));
+    initialSessionError = current.error.message || '未知认证错误';
+    current = null;
   }
 
   let session = current?.data?.session || null;
   let signedUser = null;
   if (!session?.access_token) {
-    const signed = await auth.signInAnonymously();
+    let signed;
+    try {
+      signed = await auth.signInAnonymously();
+    } catch (error) {
+      const detail = error?.message || String(error);
+      throw new Error(detail.includes('not enabled') || detail.includes('未开启')
+        ? 'CloudBase 尚未开启匿名登录，请先在控制台启用'
+        : 'CloudBase 匿名登录失败：' + detail +
+          (initialSessionError ? '（初始会话检查提示：' + initialSessionError + '）' : ''));
+    }
     if (signed?.error) {
       const detail = signed.error.message || '匿名登录失败';
       throw new Error(detail.includes('not enabled') || detail.includes('未开启')
@@ -84,7 +104,12 @@ async function ensureAnonymousSession(app) {
     signedUser = signed?.data?.user || signed?.user || null;
     session = signed?.data?.session || null;
     if (!session?.access_token) {
-      const refreshed = await auth.getSession();
+      let refreshed;
+      try {
+        refreshed = await auth.getSession();
+      } catch (error) {
+        throw new Error('匿名登录后读取 CloudBase 会话失败：' + (error?.message || String(error)));
+      }
       if (refreshed?.error) {
         throw new Error('匿名登录后读取 CloudBase 会话失败：' + (refreshed.error.message || '未知认证错误'));
       }
