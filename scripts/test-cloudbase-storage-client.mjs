@@ -163,5 +163,5 @@ test('CloudBase browser upload initializes PG SDK with the Publishable Key and k
   assert.equal(init?.env, cloudBaseStorageConfig.envId);
   assert.equal(init?.region, 'ap-shanghai');
   assert.equal(init?.accessKey, 'test-publishable-key');
-  assert.ok(sdk.calls.includes('signInAnonymously'));
+  assert.ok(sdk.calls.some(call => call.setSession));
 });
