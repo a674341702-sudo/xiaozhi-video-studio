@@ -17,6 +17,7 @@ const ALLOWED_HOSTS = new Set([
 
 const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 16 * 1024;
+const { createHappyHorseTask, getHappyHorseTask } = require('./happyhorse');
 
 function json(statusCode, payload, origin = '') {
   const allowedOrigin = (process.env.CORS_ALLOWED_ORIGINS || '')
@@ -105,6 +106,23 @@ function validateShareUrl(input) {
   return { ok: true, platform: /xiaohongshu|xhslink/.test(host) ? 'xiaohongshu' : 'douyin' };
 }
 
+function queryValue(event, name) {
+  const params = event.queryStringParameters || event.query || {};
+  if (typeof params[name] === 'string') return params[name];
+  const raw = event.rawQueryString || '';
+  if (raw) return new URLSearchParams(raw).get(name) || '';
+  const context = event.requestContext || {};
+  const http = context.http || {};
+  const path = event.rawPath || event.path || http.path || '';
+  try { return new URL(path, 'https://cloudbase.invalid').searchParams.get(name) || ''; }
+  catch { return ''; }
+}
+
+function safeProviderError(error) {
+  const message = String(error?.message || '视频服务暂时不可用').slice(0, 400);
+  return { success: false, code: 'VIDEO_PROVIDER_ERROR', message };
+}
+
 exports.main = async function main(event = {}) {
   const method = requestMethod(event);
   const origin = headerValue(event.headers, 'origin');
@@ -118,11 +136,24 @@ exports.main = async function main(event = {}) {
       service: 'xiaozhi-reference-api',
       status: 'ready',
       parser: 'not_configured',
-      message: '接口运行正常；平台解析 Provider 尚未配置。'
+      happyhorse: process.env.DASHSCOPE_API_KEY && process.env.DASHSCOPE_VIDEO_ENDPOINT ? 'configured' : 'not_configured',
+      message: '接口运行正常；视频生成仅在明确提交任务时调用。'
     }, origin);
   }
 
-  if (method !== 'POST' || !path.endsWith('/reference/inspect')) {
+  if (method === 'GET' && path.endsWith('/video/status')) {
+    const taskId = queryValue(event, 'task_id');
+    if (!taskId) return json(400, { success: false, code: 'MISSING_TASK_ID', message: '缺少 task_id' }, origin);
+    try {
+      const result = await getHappyHorseTask({ taskId });
+      return json(200, result, origin);
+    } catch (error) {
+      const failure = safeProviderError(error);
+      return json(error?.statusCode || 502, failure, origin);
+    }
+  }
+
+  if (method !== 'POST') {
     return json(404, { success: false, code: 'NOT_FOUND', message: '接口不存在' }, origin);
   }
 
@@ -134,6 +165,25 @@ exports.main = async function main(event = {}) {
       return json(413, { success: false, code: 'BODY_TOO_LARGE', message: '请求内容超过 16 KB 限制' }, origin);
     }
     return json(400, { success: false, code: 'INVALID_JSON', message: '请求内容不是有效 JSON' }, origin);
+  }
+
+  if (path.endsWith('/video/generate')) {
+    try {
+      const result = await createHappyHorseTask({
+        imageUrl: body.image_url,
+        prompt: body.prompt,
+        resolution: body.resolution || '480P',
+        duration: body.duration === undefined ? 5 : body.duration
+      });
+      return json(202, result, origin);
+    } catch (error) {
+      const failure = safeProviderError(error);
+      return json(error?.statusCode || 400, failure, origin);
+    }
+  }
+
+  if (!path.endsWith('/reference/inspect')) {
+    return json(404, { success: false, code: 'NOT_FOUND', message: '接口不存在' }, origin);
   }
 
   const checked = validateShareUrl(body.url);

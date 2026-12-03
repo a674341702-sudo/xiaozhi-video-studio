@@ -39,3 +39,17 @@
 ## 当前状态
 
 这只是可测试的后端接口骨架，尚未部署到用户的 CloudBase 环境，也未连接前端生产页面。GitHub Pages 仍只负责静态网页托管。
+
+
+## HappyHorse 图生视频任务接口（新增，尚待部署验证）
+
+- `POST /video/generate`：提交一个异步任务。JSON body：
+  `{"image_url":"https://.../photo.jpg","prompt":"镜头缓慢推进，保持主体稳定","resolution":"480P","duration":5}`
+  成功返回 HTTP 202 和 `task_id`。每次调用都会真实提交一次模型任务，可能消耗视频额度；不得由页面自动重试或在未获用户确认时触发。
+- `GET /video/status?task_id=...`：查询既有任务，不会创建新任务。任务成功时会返回临时 `video_url`，应在有效期内下载保存。
+- 环境变量：`DASHSCOPE_API_KEY`、`DASHSCOPE_VIDEO_ENDPOINT`。两者只配置在 CloudBase 云函数环境，不得写入前端或 Git 仓库。
+- 图片 URL 必须是模型服务可访问的公网 HTTPS 地址。浏览器本地 `blob:` URL、私网地址和 base64 均不可用。
+
+**重要：当前还没有实现浏览器素材上传到 CloudBase Storage，也没有将 HappyHorse 的临时 MP4 自动保存到持久化存储。** 因此这两个路由只是后端任务接口，SN 页面暂时不能直接用本机照片调用它们。完成存储上传与下载回存后，才可连入 SN 工作流。
+
+路由测试使用模拟 fetch，不会调用模型、不消耗免费额度。部署到用户 CloudBase 前，还需要将本目录代码同步到实际 HTTP 云函数，并通过真实 `/health` 测试确认部署版本。
