@@ -238,6 +238,13 @@ export function initAutoWorkflow({ composition, mediaManager, canvasPreview, onC
     const health = await checkRemoteTtsHealth();
     if (!health.configured) throw new Error('统一中文配音服务尚未配置');
     if (!health.ready) throw new Error(health.error || '中文配音服务尚未就绪，请检查服务端模型是否启动');
+    // A healthy server is not enough: synthesis also requires its real voice IDs.
+    // Retry catalog loading here if the page's background startup request failed.
+    if (!remoteVoiceCatalogLoaded) {
+      const loaded = await refreshRemoteVoiceCatalog();
+      if (!loaded) throw new Error('中文配音服务已响应，但音色目录读取失败，请检查 /v1/voices 后重试');
+    }
+    if (!$('xzw-ai-voice').value) throw new Error('当前没有可用的中文配音音色，请刷新音色列表');
     return health;
   };
   let remoteVoiceCatalogLoaded = false;
