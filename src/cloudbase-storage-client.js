@@ -124,7 +124,7 @@ async function ensureAnonymousSession(app) {
         deviceId = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
         try { globalThis.localStorage?.setItem(storageKey, deviceId); } catch {}
       }
-      const proxyUrl = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/?action=auth-anonymous&device_id=' + encodeURIComponent(deviceId);
+      const proxyUrl = 'https://soft-octopus-d2gtilapfb63a731c-1544214278.ap-shanghai.app.tcloudbase.com/auth-anonymous/' + encodeURIComponent(deviceId);
       let payload;
       try {
         const response = await fetch(proxyUrl, {
