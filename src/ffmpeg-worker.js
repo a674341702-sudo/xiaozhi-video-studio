@@ -741,9 +741,13 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     return { blob: wavBlob, ext: 'wav', engine: 'pcm-wav-diagnostic' };
   }
 
-  // Prefer browser-native hardware encoding; retain FFmpeg only as a device-compatibility fallback.
-  const hardwareResult = await exportWithMediabunny(composition, canvasPreview, onProgress, abortSignal, options);
-  if (hardwareResult) return hardwareResult;
+  // SN uses the same mainland-friendly, locally bundled FFmpeg/WASM MP4
+  // export path as the earlier Xiaozhi workflow. Do not route exports through
+  // WebCodecs/Mediabunny: Android WebViews can report codec support but fail
+  // during real encoding, and hardware capability probing is device-dependent.
+  // Keep the browser-native encoder helper available for controlled experiments,
+  // but make the proven local FFmpeg pipeline the production default.
+  if (onProgress) onProgress(1, '正在启动本地 MP4 导出引擎');
 
   // FFmpeg.wasm keeps imported frames in its virtual filesystem until encoding.
   // Bound the workload on phones before allocating hundreds of large JPEG frames.
