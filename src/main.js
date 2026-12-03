@@ -559,7 +559,7 @@ function bindHomeDashboard() {
           clip.fit = 'cover';
           clip.keyframes = getPhotoMotionKeyframes(
             index, composition.width, composition.height, clip.startTime, shotDuration,
-            shot.role || '', shot.motion || '', null, shot.shot_size || 'medium'
+            shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
           );
         } else if (clip.type === 'video') {
           const scale = Math.min(composition.width / Math.max(1, clip.width), composition.height / Math.max(1, clip.height));
@@ -623,7 +623,7 @@ function bindHomeDashboard() {
               const shot = shotPlan[lastShotIndex] || {};
               lastVisualClip.keyframes = getPhotoMotionKeyframes(
                 lastShotIndex, composition.width, composition.height, lastVisualClip.startTime,
-                lastVisualClip.duration, shot.role || '', shot.motion || '', null, shot.shot_size || 'medium'
+                lastVisualClip.duration, shot.role || '', shot.motion || '', shot.focus || null, shot.shot_size || 'medium'
               );
             }
             if (lastCaptionClip) lastCaptionClip.duration += extra;
