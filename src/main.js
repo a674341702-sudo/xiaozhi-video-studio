@@ -32,6 +32,7 @@ import { getPhotoMotionKeyframes } from './photo-motion.js';
 import { getMerchantShotPlan } from './merchant-templates.js';
 import { createDefaultMusicFile } from './default-music.js';
 import { getImageToVideoCapabilities, generateImageToVideoClip } from './image-to-video-client.js';
+import { uploadImageToCloudBase } from './cloudbase-storage-client.js';
 import { selectImageToVideoHeroShot, buildImageToVideoPrompt } from './image-to-video-director.js';
 import { isRemoteTtsConfigured, checkRemoteTtsHealth, getRemoteTtsVoiceCatalog, synthesizeMerchantVoice } from './tts/remote-tts-client.js';
 
@@ -127,6 +128,9 @@ function bindHomeDashboard() {
   const shotList = document.getElementById('sn-director-shotlist');
   const summary = document.getElementById('sn-director-summary');
   let selectedAssets = [];
+  const uploadedCloudAssets = new Map();
+  const cloudUploadButton = document.getElementById('sn-director-cloud-upload');
+  const cloudUploadStatus = document.getElementById('sn-director-cloud-status');
   // Object URLs power immediate local thumbnails; release them when the
   // selection changes so repeated mobile imports do not leak memory.
   let selectedAssetPreviewUrls = [];
@@ -267,6 +271,9 @@ function bindHomeDashboard() {
     selectedAssetPreviewUrls.forEach(url => URL.revokeObjectURL(url));
     selectedAssetPreviewUrls = [];
     selectedAssets = [...(fileInput.files || [])];
+    uploadedCloudAssets.clear();
+    if (cloudUploadButton) cloudUploadButton.disabled = !selectedAssets.some(file => /^image\/(jpeg|png|webp)$/i.test(file.type));
+    if (cloudUploadStatus) cloudUploadStatus.textContent = '素材暂存在本机；确认后可将 JPG、PNG、WebP 图片同步到私有云存储。';
     if (!assetList) return;
     assetList.replaceChildren();
     if (!selectedAssets.length) {
@@ -319,6 +326,39 @@ function bindHomeDashboard() {
       assetList.append(item);
     });
     if (resultPanel) resultPanel.hidden = true;
+  });
+
+  cloudUploadButton?.addEventListener('click', async () => {
+    const imageFiles = selectedAssets.filter(file => /^image\\/(jpeg|png|webp)$/i.test(file.type));
+    if (!imageFiles.length) {
+      showToast('请先选择 JPG、PNG 或 WebP 图片。', 'warning');
+      return;
+    }
+    if (cloudUploadButton.disabled) return;
+    cloudUploadButton.disabled = true;
+    if (cloudUploadStatus) cloudUploadStatus.textContent = '正在连接 CloudBase，准备安全上传……';
+    let completed = 0;
+    try {
+      for (const file of imageFiles) {
+        if (!uploadedCloudAssets.has(file)) {
+          const result = await uploadImageToCloudBase(file, { mode: 'pg', bucketName: 'sn-media' });
+          uploadedCloudAssets.set(file, result);
+        }
+        completed += 1;
+        if (cloudUploadStatus) cloudUploadStatus.textContent = '云端同步中：' + completed + '/' + imageFiles.length + ' 张图片';
+      }
+      if (cloudUploadStatus) cloudUploadStatus.textContent = '云端已就绪：' + completed + ' 张图片已保存到私有存储，可用于后续图生视频。视频生成尚未启动。';
+      showToast('图片已同步到 CloudBase 私有存储。', 'success');
+    } catch (error) {
+      const message = String(error?.message || '未知错误').slice(0, 180);
+      if (cloudUploadStatus) cloudUploadStatus.textContent = '云端同步未完成：' + message;
+      showToast('云端上传失败：' + message, 'error');
+    } finally {
+      cloudUploadButton.disabled = !selectedAssets.some(file => /^image\\/(jpeg|png|webp)$/i.test(file.type)) || imageFiles.every(file => uploadedCloudAssets.has(file));
+      if (cloudUploadButton.disabled && imageFiles.every(file => uploadedCloudAssets.has(file))) {
+        cloudUploadButton.textContent = '✓ 图片已同步';
+      }
+    }
   });
 
   document.getElementById('sn-director-plan')?.addEventListener('click', () => {
