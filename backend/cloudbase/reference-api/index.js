@@ -22,6 +22,9 @@ const { createHappyHorseTask, getHappyHorseTask } = require('./happyhorse');
 function getAllowedOrigins() {
   return [...new Set([
     'https://a674341702-sudo.github.io',
+    'https://localhost',
+    'http://localhost',
+    'capacitor://localhost',
     ...(process.env.CORS_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)
   ])];
 }
