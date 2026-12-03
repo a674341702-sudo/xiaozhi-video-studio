@@ -26,7 +26,7 @@
  */
 let coepCredentialless = false;
 if (typeof window === 'undefined') {
-    const APP_CACHE = "xiaozhi-video-shell-v2";
+    const APP_CACHE = "xiaozhi-video-shell-v3";
     self.addEventListener("install", () => self.skipWaiting());
     self.addEventListener("activate", (event) => event.waitUntil((async () => {
         const keys = await caches.keys();
@@ -57,13 +57,20 @@ if (typeof window === 'undefined') {
             return;
         }
 
+        const requestUrl = new URL(r.url);
+        // Let CloudBase auth/PG API requests go directly through the browser.
+        // The COI worker's offline fallback returns plain text, which the SDK
+        // then parses as JSON and reports as a misleading SyntaxError.
+        if (requestUrl.hostname.endsWith(".api.tcloudbasegateway.com")) {
+            return;
+        }
+
         const request = (coepCredentialless && r.mode === "no-cors")
             ? new Request(r, {
                 credentials: "omit",
             })
             : r;
         event.respondWith((async () => {
-            const requestUrl = new URL(r.url);
             const requestPath = requestUrl.pathname;
             const isSameOriginGet = r.method === "GET" && requestUrl.origin === self.location.origin;
             const isAppShellAsset = isSameOriginGet && (
