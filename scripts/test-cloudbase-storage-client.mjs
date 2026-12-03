@@ -64,7 +64,6 @@ test('CloudBase PG upload signs in anonymously and returns a signed HTTPS URL', 
   assert.equal(result.ownerId, 'anonymous-user-1');
   assert.equal(result.imageUrl, 'https://storage.example.com/signed/image.jpg');
   assert.ok(sdk.calls.some(call => call.init?.env === cloudBaseStorageConfig.envId));
-  assert.ok(sdk.calls.some(call => call.init?.accessKey === 'test-publishable-key'));
   assert.ok(sdk.calls.includes('signInAnonymously'));
   assert.ok(sdk.calls.some(call => call.from === 'sn-media'));
   assert.ok(sdk.calls.some(call => call.createSignedUrl && call.expiresIn === 3600));
@@ -138,16 +137,17 @@ test('CloudBase upload rejects insecure signed URLs', async () => {
   ), /HTTPS/);
 });
 
-test('CloudBase browser upload initializes the SDK with a Publishable Key', async () => {
+test('CloudBase browser upload uses explicit anonymous login without a Publishable Key', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk();
-  globalThis.window.XIAOZHI_CONFIG = { cloudBasePublishableKey: 'test-publishable-key' };
   const result = await uploadImageToCloudBase(
     { name: 'shop.jpg', type: 'image/jpeg', size: 100 },
     { sdk, mode: 'pg', now: () => 456, randomId: () => 'no-key' }
   );
   assert.equal(result.ownerId, 'anonymous-user-1');
-  assert.ok(sdk.calls.some(call => call.init?.env === cloudBaseStorageConfig.envId));
-  assert.ok(sdk.calls.some(call => call.init?.accessKey === 'test-publishable-key'));
+  const init = sdk.calls.find(call => call.init)?.init;
+  assert.equal(init?.env, cloudBaseStorageConfig.envId);
+  assert.equal(init?.region, 'ap-shanghai');
+  assert.equal(init?.accessKey, undefined);
   assert.ok(sdk.calls.includes('signInAnonymously'));
 });
