@@ -666,6 +666,57 @@ body.home-mode #xiaozhi-home.sn-app-home{display:block;min-height:100svh;padding
       #xiaozhi-home.sn-app-home .sn-app-orb{opacity:.75}
     }
 
+
+/* SN adaptive mobile layout engine: fill the real phone canvas and enlarge touch UI. */
+html.sn-mobile-device,html.sn-mobile-device body{width:100%!important;min-width:0!important;max-width:100%!important}
+html.sn-mobile-device body.home-mode #xiaozhi-home.sn-app-home{
+  width:100%!important;max-width:none!important;min-width:0!important;
+  margin:0!important;overflow-x:hidden!important;
+}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-shell{
+  width:100%!important;max-width:none!important;min-width:0!important;
+  margin:0!important;padding-left:clamp(16px,5vw,24px)!important;
+  padding-right:clamp(16px,5vw,24px)!important;
+}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-header{margin-bottom:20px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-brand strong{font-size:18px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-brand small{font-size:11px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-welcome{
+  min-height:clamp(285px,76vw,350px);padding:clamp(22px,6vw,30px) clamp(18px,5vw,25px) 20px;
+}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-welcome h1{
+  font-size:clamp(29px,8vw,36px);line-height:1.3
+}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-welcome p{font-size:14px;line-height:1.8;max-width:72%}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-pills span{font-size:10px;padding:8px 10px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-create{min-height:88px;padding:18px;margin:17px 0 28px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-create-copy strong{font-size:16px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-create-copy small{font-size:12px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-section-head h2{font-size:20px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-section-head>span{font-size:10px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-flow{gap:11px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-flow button{min-height:136px;padding:16px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-flow strong{font-size:14px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-flow small{font-size:11px;line-height:1.5}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-space button{min-height:68px;padding:14px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-space strong{font-size:13px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-space small{font-size:10px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-presets{gap:11px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-presets strong{font-size:13px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-presets small{font-size:10px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-tabbar{padding-top:11px;min-height:68px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-tabbar a,
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-tabbar button{min-width:0;flex:1}
+html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-tabbar small{font-size:10px}
+html.sn-mobile-device #xiaozhi-home.sn-app-home button{min-height:44px;touch-action:manipulation}
+@media(max-width:390px){
+ html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-shell{padding-left:15px!important;padding-right:15px!important}
+ html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-welcome{min-height:275px}
+ html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-orb{width:120px;height:120px;right:-14px;bottom:39px}
+ html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-welcome p{max-width:76%}
+ html.sn-mobile-device #xiaozhi-home.sn-app-home .sn-app-flow button{min-height:126px;padding:12px}
+}
+
 </style>
 
 
@@ -1024,5 +1075,31 @@ body.home-mode #xiaozhi-home.sn-app-home{display:block;min-height:100svh;padding
       }
     })();
   </script>
+
+<script>
+/* Detect phone/tablet layouts at runtime; re-evaluate on rotate and browser resize. */
+(function(){
+  const root=document.documentElement;
+  const viewport=document.querySelector('meta[name="viewport"]');
+  function applySNDeviceLayout(){
+    const sw=Math.min(window.screen&&screen.width||window.innerWidth,window.screen&&screen.height||window.innerHeight);
+    const touch=('ontouchstart' in window)||((navigator.maxTouchPoints||0)>0);
+    const phone=touch && sw<=900;
+    root.classList.toggle('sn-mobile-device',phone);
+    if(phone && viewport){
+      const current=viewport.getAttribute('content')||'';
+      if(!/width=device-width/.test(current)){
+        viewport.setAttribute('content','width=device-width, initial-scale=1.0, viewport-fit=cover');
+      }
+    }
+    root.style.setProperty('--sn-device-width',Math.max(320,Math.min(window.innerWidth||sw,900))+'px');
+  }
+  applySNDeviceLayout();
+  window.addEventListener('resize',applySNDeviceLayout,{passive:true});
+  window.addEventListener('orientationchange',function(){setTimeout(applySNDeviceLayout,180)},{passive:true});
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',applySNDeviceLayout,{passive:true});
+})();
+</script>
+
 </body>
 </html>
