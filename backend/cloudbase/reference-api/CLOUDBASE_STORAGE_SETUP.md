@@ -8,10 +8,9 @@
 
 同时进入「身份认证 → 登录方式」，开启「匿名登录」。SN 的浏览器上传只使用匿名登录，不需要商家输入账号密码，也不会把服务端 API Key 放进网页。
 
-在「安全配置 / 安全域名」中添加正式网页实际使用的域名：
-- `a674341702-sudo.github.io`
+正式网页来源为 `https://a674341702-sudo.github.io`。CloudBase HTTP 云函数的 `CORS_ALLOWED_ORIGINS` 已配置为该来源；这只控制 HTTP 云函数响应的 CORS，不代表 PG Storage 网关也已放行该来源。
 
-不要使用 `*.github.io` 这种宽泛通配域名。若在本地 Vite 开发时测试，再按实际地址添加当前 `localhost:端口`。
+CloudBase 控制台的安全域名入口目前尚未确认，HTTP 网关跨域付费功能不启用。先通过 SN 页面执行一次真实的私有桶上传验证；如果浏览器明确报 Storage 网关跨域错误，再单独核实 CloudBase 免费的 Web 安全域名配置，不要购买付费网关功能，也不要使用 `*.github.io` 通配域名。
 
 ## 如果环境是 PG / PostgreSQL 模式
 
