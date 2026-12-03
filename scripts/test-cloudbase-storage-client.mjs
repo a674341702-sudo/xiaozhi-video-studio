@@ -95,13 +95,15 @@ test('CloudBase upload rejects insecure signed URLs', async () => {
   ), /HTTPS/);
 });
 
-test('CloudBase browser upload fails clearly when Publishable Key is missing', async () => {
+test('CloudBase browser upload works without a Publishable Key', async () => {
   resetCloudBaseStorageClientForTests();
   const sdk = fakeSdk();
-  globalThis.window.XIAOZHI_CONFIG.cloudBasePublishableKey = '';
-  await assert.rejects(() => uploadImageToCloudBase(
-    { name: 'shop.jpg', type: 'image/jpeg', size: 100 }, { sdk }
-  ), /Publishable Key/);
-  assert.equal(sdk.calls.length, 0);
-  globalThis.window.XIAOZHI_CONFIG.cloudBasePublishableKey = 'test-publishable-key';
+  globalThis.window.XIAOZHI_CONFIG = {};
+  const result = await uploadImageToCloudBase(
+    { name: 'shop.jpg', type: 'image/jpeg', size: 100 },
+    { sdk, mode: 'pg', now: () => 456, randomId: () => 'no-key' }
+  );
+  assert.equal(result.ownerId, 'anonymous-user-1');
+  assert.ok(sdk.calls.some(call => call.init?.env === cloudBaseStorageConfig.envId));
+  assert.ok(sdk.calls.includes('signInAnonymously'));
 });
