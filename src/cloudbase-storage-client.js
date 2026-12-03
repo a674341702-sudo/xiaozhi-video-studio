@@ -220,6 +220,16 @@ async function ensureAnonymousSession(app) {
   return { uid };
 }
 
+export async function getCloudBaseAccessToken({ sdk, envId = DEFAULT_CLOUDBASE_ENV_ID } = {}) {
+  const app = await getCloudBaseApp({ sdk, envId });
+  await ensureAnonymousSession(app);
+  const result = await app.auth.getSession();
+  if (result?.error) throw new Error(result.error.message || '读取 CloudBase 登录令牌失败');
+  const token = String(result?.data?.session?.access_token || '').trim();
+  if (!token) throw new Error('CloudBase 登录会话中没有 access_token');
+  return token;
+}
+
 function createObjectName(uid, file, now, randomId) {
   return uid + '/' + now() + '-' + randomId() + '.' + getExtension(file);
 }
