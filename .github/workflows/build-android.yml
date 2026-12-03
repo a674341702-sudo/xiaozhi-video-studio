@@ -32,10 +32,6 @@ jobs:
         run: npm install
       - name: Build web application
         run: npm run build
-      - name: Add Android platform
-        run: npx cap add android
-      - name: Sync native Android project
-        run: npx cap sync android
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -43,6 +39,10 @@ jobs:
           java-version: '21'
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Sync native Android project
+        run: npx cap sync android
       - name: Build debug APK
         working-directory: android
         run: |
