@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'vite.config.js'
       - 'capacitor.config.json'
+      - 'capacitor.config.ts'
       - '.github/workflows/build-android.yml'
 
 permissions:
