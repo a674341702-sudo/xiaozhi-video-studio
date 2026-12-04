@@ -912,7 +912,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       console.log('[ffmpeg]', message);
       // Older ffmpeg.wasm builds may not emit progress events consistently.
       // Parse the encoder's frame counter as a fallback for Android WebViews.
-      const frameMatch = String(message).match(/\\bframe=\\s*(\\d+)/);
+      const frameMatch = String(message).match(/\bframe=\s*(\d+)/);
       if (frameMatch) reportEncodingProgress(Number(frameMatch[1]) / Math.max(1, totalFrames));
     };
     ffmpeg.on('log', logCb);
