@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm install --no-audit --no-fund
+      - run: ONNXRUNTIME_NODE_INSTALL=skip npm install --no-audit --no-fund
       - name: Run regression tests
         run: |
           set -e
