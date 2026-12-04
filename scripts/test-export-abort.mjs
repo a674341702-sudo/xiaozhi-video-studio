@@ -16,5 +16,5 @@ assert.match(workerSource, /runFFmpegFileOperation = async \(operation, label, t
 assert.match(workerSource, /连续 120 秒没有响应/);
 assert.match(workerSource, /abortHandler = \(\) => \{[\s\S]*?terminateExportWorker\(\);[\s\S]*?AbortError/);
 // Do not attempt virtual filesystem cleanup after the worker has been terminated.
-assert.match(workerSource, /if \(!exportWorkerTerminated\) await cleanupFiles\(inputFiles, exportFFmpeg\);/);
+assert.match(workerSource, /if \(!exportWorkerTerminated\) \{[\s\S]*?runFFmpegFileOperation\(cleanupFiles\(inputFiles, exportFFmpeg\), '清理导出临时文件'\)[\s\S]*?catch \(cleanupError\)/);
 console.log('MP4 readback cancellation and FFmpeg file-operation timeout guard tests passed.');
