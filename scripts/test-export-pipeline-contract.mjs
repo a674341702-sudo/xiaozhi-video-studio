@@ -75,7 +75,7 @@ assert.match(worker, /exportFFmpeg\.writeFile\(frameName, frameBuffer\)/,
   '逐帧 JPEG 写入必须通过受保护的文件操作包装器');
 assert.match(worker, /encoder\.readFile\('export\.mp4'\)/,
   '最终 MP4 读取必须通过受保护的文件操作包装器');
-assert.match(worker, /if \(!exportWorkerTerminated\) await cleanupFiles\(inputFiles, exportFFmpeg\)/,
+assert.match(worker, /if \(!exportWorkerTerminated\) \{[\s\S]*?cleanupFiles\(inputFiles, exportFFmpeg\)[\s\S]*?catch \(cleanupError\)/,
   'FFmpeg 工作线程被终止后必须跳过虚拟文件系统清理，避免清理阶段再次卡死');
 
 assert.match(worker, /timeoutMs = 120000/,
