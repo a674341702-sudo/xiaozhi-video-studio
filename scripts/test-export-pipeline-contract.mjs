@@ -67,6 +67,17 @@ assert.match(main, /signal\.aborted/,
 assert.match(main, /isExporting = false/,
   '导出成功或失败后都必须恢复导出按钮状态');
 
+assert.match(worker, /encodingIdleTimeout/,
+  'MP4 编码必须有无活动看门狗，避免 FFmpeg 工作线程卡死后无限等待');
+assert.match(worker, /setTimeout\(\(\) => \{[\s\S]*?terminateEncoder\(\);[\s\S]*?180000\)/,
+  '只有连续 180 秒没有日志或进度时才终止卡死的编码线程');
+assert.match(worker, /resetEncodingIdleTimer\(\);[\s\S]*?ffmpeg\.on\('log', logCb\);[\s\S]*?ffmpeg\.on\('progress', progressCb\)/,
+  '编码日志和进度事件都必须刷新无活动计时器');
+assert.match(worker, /Promise\.race\(\[encoder\.exec\(args\), encodingIdleTimeout\]\)/,
+  '编码等待必须能从卡死状态中恢复并向界面报告具体原因');
+assert.match(worker, /clearTimeout\(encodingIdleTimer\)/,
+  '编码结束或失败后必须清理无活动计时器');
+
 console.log('MP4端到端导出契约测试通过：混音、H.264/AAC、MP4 Blob、手机浏览器下载与取消流程均已核对。');
 
 // PR validation refresh: keep the source-audio exclusion contract covered by CI.
