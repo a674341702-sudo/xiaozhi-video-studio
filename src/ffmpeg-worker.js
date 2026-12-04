@@ -906,17 +906,37 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       const bounded = Math.max(0, Math.min(1, ratio));
       onProgress(82 + Math.round(bounded * 11), '正在编码 MP4（' + Math.round(bounded * 100) + '%）');
     };
-    const progressCb = ({ progress }) => reportEncodingProgress(progress);
+    // Do not impose a fixed total encoding limit: slow Android phones may
+    // legitimately need several minutes. Stop only after 180 seconds with no
+    // FFmpeg log or progress event, which indicates a stalled worker.
+    let encodingIdleTimer = null;
+    let rejectEncodingIdle = null;
+    const encodingIdleTimeout = new Promise((_, reject) => {
+      rejectEncodingIdle = reject;
+    });
+    const resetEncodingIdleTimer = () => {
+      clearTimeout(encodingIdleTimer);
+      encodingIdleTimer = setTimeout(() => {
+        terminateEncoder();
+        rejectEncodingIdle(new Error('MP4 编码连续 180 秒没有进度或日志更新，编码工作线程可能已卡死。请降低分辨率或帧率后重试。'));
+      }, 180000);
+    };
+    const progressCb = ({ progress }) => {
+      resetEncodingIdleTimer();
+      reportEncodingProgress(progress);
+    };
     const logCb = ({ message }) => {
+      resetEncodingIdleTimer();
       appendBoundedExportLog(logMessages, message);
       console.log('[ffmpeg]', message);
       // Older ffmpeg.wasm builds may not emit progress events consistently.
       // Parse the encoder's frame counter as a fallback for Android WebViews.
-      const frameMatch = String(message).match(/\bframe=\s*(\d+)/);
+      const frameMatch = String(message).match(/\\bframe=\\s*(\\d+)/);
       if (frameMatch) reportEncodingProgress(Number(frameMatch[1]) / Math.max(1, totalFrames));
     };
     ffmpeg.on('log', logCb);
     ffmpeg.on('progress', progressCb);
+    resetEncodingIdleTimer();
 
     const args = [
       '-framerate', String(fps),
@@ -962,9 +982,10 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     try {
       checkAborted();
-      ret = await encoder.exec(args);
+      ret = await Promise.race([encoder.exec(args), encodingIdleTimeout]);
       checkAborted();
     } finally {
+      clearTimeout(encodingIdleTimer);
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
       try { encoder.off('log', logCb); } catch (_) {}
       try { encoder.off('progress', progressCb); } catch (_) {}
