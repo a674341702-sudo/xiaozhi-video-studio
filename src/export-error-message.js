@@ -4,7 +4,7 @@
  */
 export function getExportErrorMessage(error) {
   const raw = String(error?.message || (typeof error === 'string' ? error : '导出处理失败'));
-  if (/ffmpeg.*(?:超过\\s*90\\s*秒|超时)|核心加载.*超时|加载.*timed?\\s*out/i.test(raw)) {
+  if (/ffmpeg.*(?:超过\s*90\s*秒|超时)|核心加载.*超时|加载.*timed?\s*out/i.test(raw)) {
     return '本地 MP4 编码组件加载超时，视频尚未开始编码。请保持网络稳定并刷新工作台后重试；如果反复出现，需要检查站点内 ffmpeg-core 两个文件是否成功部署。';
   }
   if (/等待视频画面定位超时/i.test(raw)) {
