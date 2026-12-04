@@ -4,6 +4,15 @@
  */
 export function getExportErrorMessage(error) {
   const raw = String(error?.message || (typeof error === 'string' ? error : '导出处理失败'));
+  if (/ffmpeg.*(?:超过\\s*90\\s*秒|超时)|核心加载.*超时|加载.*timed?\\s*out/i.test(raw)) {
+    return '本地 MP4 编码组件加载超时，视频尚未开始编码。请保持网络稳定并刷新工作台后重试；如果反复出现，需要检查站点内 ffmpeg-core 两个文件是否成功部署。';
+  }
+  if (/等待视频画面定位超时/i.test(raw)) {
+    return '视频素材在手机上无法及时定位到目标画面。请先单独播放该视频确认正常，必要时转成 MP4（H.264）后重新导入。原始诊断信息：' + raw;
+  }
+  if (/timeout|timed out|超时/i.test(raw)) {
+    return '视频导出某个处理阶段等待超时。请记录失败时的进度百分比和阶段提示；如果反复出现，先缩短视频或降低帧率，再检查具体卡住的阶段。详细信息：' + raw;
+  }
   if (/out of memory|memory access out of bounds|allocation failed|array buffer allocation|cannot enlarge memory|not enough memory/i.test(raw)) {
     return '手机可用内存不足，视频没有导出。请关闭其他应用后重试；素材控制在4–6个以内，单段视频尽量短，并选择“手机稳定优先”。';
   }
