@@ -1047,7 +1047,15 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
   } finally {
     // A terminated worker cannot service deleteFile requests; skipping virtual
     // filesystem cleanup avoids turning a handled timeout into another hang.
-    if (!exportWorkerTerminated) await cleanupFiles(inputFiles, exportFFmpeg);
+    if (!exportWorkerTerminated) {
+      try {
+        // Cleanup also calls into the FFmpeg worker; a stalled deleteFile must
+        // not keep the completed export promise pending forever.
+        await runFFmpegFileOperation(cleanupFiles(inputFiles, exportFFmpeg), '清理导出临时文件');
+      } catch (cleanupError) {
+        console.warn('[SN导出] 临时文件清理未能及时完成，已保护导出流程：', cleanupError);
+      }
+    }
     if (offscreenCanvas) {
       offscreenCanvas.width = 0;
       offscreenCanvas.height = 0;
