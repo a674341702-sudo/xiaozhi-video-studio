@@ -99,7 +99,7 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
       let loadTimer;
       try {
         const loadTimeout = new Promise((_, reject) => {
-          loadTimer = setTimeout(() => reject(new Error('FFmpeg 核心加载超过 90 秒。请检查手机网络或安装版缓存后重试。')), 90000);
+          loadTimer = setTimeout(() => reject(new Error('FFmpeg 核心加载超过 90 秒：本地资源未能及时就绪。请检查站点内 ffmpeg-core/ffmpeg-core.js 与 ffmpeg-core.wasm 是否可访问。')), 90000);
         });
         await Promise.race([instance.load({ coreURL, wasmURL }), loadTimeout]);
       } finally {
@@ -115,7 +115,10 @@ async function loadFFmpegInternal(onProgress, abortSignal) {
         throw new DOMException('Export aborted', 'AbortError');
       }
       console.error('本地 FFmpeg 核心文件加载失败；已禁用境外 CDN 备用下载。', err);
-      throw new Error('本地视频导出组件加载失败。请刷新页面后重试；如果仍失败，请联系小智检查站点资源部署。');
+      // Preserve the real failure (especially timeout and HTTP/network details)
+      // so the export UI can give actionable guidance instead of masking it.
+      const detail = err?.message || String(err) || '未知加载错误';
+      throw new Error('本地视频导出组件加载失败：' + detail, { cause: err });
     }
   } catch (err) {
     if (abortSignal?.aborted || err?.name === 'AbortError') {
