@@ -584,9 +584,15 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
   const duration = composition?.duration;
   const width = options.width || composition.width || 1920;
   const height = options.height || composition.height || 1080;
-  const fps = options.fps || 30;
+  const requestedFps = options.fps || 30;
+  const maxFrames = options.mobileSafe === false ? 1800 : 900;
+  const frameRatePlan = resolveMobileExportFrameRate(duration, requestedFps, maxFrames, 10);
+  const fps = frameRatePlan.fps;
   const quality = options.quality || 'high';
   validateExportSettings({ duration, width, height, fps });
+  if (frameRatePlan.adjusted && onProgress) {
+    onProgress(1, `为保留完整视频时长，手机已自动将帧率从 ${requestedFps} FPS 调整为 ${fps} FPS。`);
+  }
   validateCompositionMedia(composition);
   if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') return null;
   let videoCodec;
@@ -624,7 +630,6 @@ export async function exportWithMediabunny(composition, canvasPreview, onProgres
     return null;
   }
   if (abortSignal?.aborted) throw new DOMException('Export aborted', 'AbortError');
-  const maxFrames = options.mobileSafe === false ? 1800 : 900;
   const totalFrames = Math.ceil(duration * fps);
   if (totalFrames > maxFrames) throw new Error('手机安全导出最多支持约 ' + Math.floor(maxFrames / fps) + ' 秒，请缩短视频或降低帧率后重试。');
   if (width * height > 1920 * 1080) throw new Error('当前导出分辨率过高，手机端建议使用720p左右画幅后重试。');
