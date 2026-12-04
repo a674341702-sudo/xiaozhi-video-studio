@@ -901,11 +901,22 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (onProgress) onProgress(82, 'Encoding video');
 
     const logMessages = [];
+    const reportEncodingProgress = ratio => {
+      if (!Number.isFinite(ratio) || !onProgress) return;
+      const bounded = Math.max(0, Math.min(1, ratio));
+      onProgress(82 + Math.round(bounded * 11), '正在编码 MP4（' + Math.round(bounded * 100) + '%）');
+    };
+    const progressCb = ({ progress }) => reportEncodingProgress(progress);
     const logCb = ({ message }) => {
       appendBoundedExportLog(logMessages, message);
       console.log('[ffmpeg]', message);
+      // Older ffmpeg.wasm builds may not emit progress events consistently.
+      // Parse the encoder's frame counter as a fallback for Android WebViews.
+      const frameMatch = String(message).match(/\\bframe=\\s*(\\d+)/);
+      if (frameMatch) reportEncodingProgress(Number(frameMatch[1]) / Math.max(1, totalFrames));
     };
     ffmpeg.on('log', logCb);
+    ffmpeg.on('progress', progressCb);
 
     const args = [
       '-framerate', String(fps),
@@ -956,6 +967,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
       try { encoder.off('log', logCb); } catch (_) {}
+      try { encoder.off('progress', progressCb); } catch (_) {}
     }
 
     if (ret !== 0) {
