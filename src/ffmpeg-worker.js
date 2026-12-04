@@ -13,6 +13,7 @@ import { waitForSharedTask } from './wait-for-shared-task.js';
 import { getExportableVideoClips } from './export-video-clips.js';
 import { releaseRenderedAudioNodes } from './audio-node-cleanup.js';
 import { validateExportSettings } from './export-settings.js';
+import { resolveMobileExportFrameRate } from './export-frame-rate.js';
 import { cleanupFFmpegFiles } from './ffmpeg-file-cleanup.js';
 import { trackExportFile } from './export-file-tracker.js';
 import { assertFrameMemoryBudget } from './export-frame-budget.js';
@@ -714,9 +715,17 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
   const width = options.width || composition.width || 1920;
   const height = options.height || composition.height || 1080;
-  const fps = options.fps || 30;
+  const requestedFps = options.fps || 30;
   const quality = options.quality || 'high';
+  const maxFrames = options.mobileSafe === false ? 1800 : 900;
+  const frameRatePlan = options.audioOnlyDiagnostic === true
+    ? { fps: requestedFps, adjusted: false }
+    : resolveMobileExportFrameRate(duration, requestedFps, maxFrames, 10);
+  const fps = frameRatePlan.fps;
   const { totalFramesEstimate } = validateExportSettings({ duration, width, height, fps });
+  if (frameRatePlan.adjusted && onProgress) {
+    onProgress(1, `为保留完整视频时长，手机已自动将帧率从 ${requestedFps} FPS 调整为 ${fps} FPS。`);
+  }
 
   validateCompositionMedia(composition);
 
@@ -754,7 +763,6 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
   // FFmpeg.wasm keeps imported frames in its virtual filesystem until encoding.
   // Bound the workload on phones before allocating hundreds of large JPEG frames.
-  const maxFrames = options.mobileSafe === false ? 1800 : 900;
   const deviceMemory = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
   const maxFrameBytes = options.maxFrameBytes ?? getDefaultExportFrameBudget(deviceMemory, options.mobileSafe !== false);
   if (!Number.isSafeInteger(maxFrameBytes) || maxFrameBytes <= 0) {
