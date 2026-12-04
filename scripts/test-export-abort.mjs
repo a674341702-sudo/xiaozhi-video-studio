@@ -9,5 +9,12 @@ assert.doesNotThrow(() => rethrowExportAbort(null));
 console.log('Export cancellation propagation tests passed.');
 
 const workerSource = await (await import('node:fs/promises')).readFile(new URL('../src/ffmpeg-worker.js', import.meta.url), 'utf8');
-assert.match(workerSource, /abortSignal\.addEventListener\('abort', terminateEncoder, \{ once: true \}\);[\s\S]*?mp4Data = await encoder\.readFile\('export\.mp4'\);[\s\S]*?checkAborted\(\);/);
-console.log('MP4 readback cancellation guard tests passed.');
+// Cancellation remains active while the final MP4 is read from FFmpeg's virtual filesystem.
+assert.match(workerSource, /abortSignal\) abortSignal\.addEventListener\('abort', terminateEncoder, \{ once: true \}\);[\s\S]*?runFFmpegFileOperation\(encoder\.readFile\('export\.mp4'\), '读取最终 MP4 文件'\)[\s\S]*?checkAborted\(\);/);
+// FFmpeg filesystem operations must have a bounded wait and terminate the worker on timeout/cancel.
+assert.match(workerSource, /runFFmpegFileOperation = async \(operation, label, timeoutMs = 120000\)/);
+assert.match(workerSource, /连续 120 秒没有响应/);
+assert.match(workerSource, /abortHandler = \(\) => \{[\s\S]*?terminateExportWorker\(\);[\s\S]*?AbortError/);
+// Do not attempt virtual filesystem cleanup after the worker has been terminated.
+assert.match(workerSource, /if \(!exportWorkerTerminated\) await cleanupFiles\(inputFiles, exportFFmpeg\);/);
+console.log('MP4 readback cancellation and FFmpeg file-operation timeout guard tests passed.');
