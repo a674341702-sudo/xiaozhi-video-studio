@@ -779,6 +779,41 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
   let totalFrameBytes = 0;
   const exportFFmpeg = ffmpeg;
   let offscreenCanvas = null;
+  let exportWorkerTerminated = false;
+  const terminateExportWorker = () => {
+    if (exportWorkerTerminated) return;
+    exportWorkerTerminated = true;
+    try { exportFFmpeg.terminate(); } catch (_) {}
+    if (ffmpeg === exportFFmpeg) {
+      ffmpeg = null;
+      ffmpegLoaded = false;
+    }
+  };
+  const runFFmpegFileOperation = async (operation, label, timeoutMs = 120000) => {
+    let timer = null;
+    let abortHandler = null;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        terminateExportWorker();
+        reject(new Error(`${label}连续 120 秒没有响应，已停止 FFmpeg 工作线程。请降低导出分辨率或重试。`));
+      }, timeoutMs);
+    });
+    const abortPromise = new Promise((_, reject) => {
+      abortHandler = () => {
+        terminateExportWorker();
+        reject(new DOMException('Export aborted', 'AbortError'));
+      };
+      if (abortSignal?.aborted) abortHandler();
+      else abortSignal?.addEventListener('abort', abortHandler, { once: true });
+    });
+    try {
+      checkAborted();
+      return await Promise.race([operation, timeoutPromise, abortPromise]);
+    } finally {
+      clearTimeout(timer);
+      if (abortHandler) abortSignal?.removeEventListener('abort', abortHandler);
+    }
+  };
 
   try {
     if (onProgress) onProgress(5, 'Rendering mixed audio');
@@ -829,7 +864,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
       }
       totalFrameBytes = assertFrameMemoryBudget(totalFrameBytes, wavData.byteLength, maxFrameBytes);
       trackExportFile(inputFiles, 'audio.wav');
-      await ffmpeg.writeFile('audio.wav', wavData);
+      await runFFmpegFileOperation(exportFFmpeg.writeFile('audio.wav', wavData), '写入音频文件');
       wavData = null;
       wavBlob = null;
       audioBuffer = null;
@@ -887,7 +922,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
         // into FFmpeg's WASM filesystem to reduce the mobile peak-memory spike.
         frameBlob = null;
         trackExportFile(inputFiles, frameName);
-        await ffmpeg.writeFile(frameName, frameBuffer);
+        await runFFmpegFileOperation(exportFFmpeg.writeFile(frameName, frameBuffer), '写入视频画面帧');
       } finally {
         // Drop JS references immediately, including on write/abort failures.
         frameBlob = null;
@@ -968,17 +1003,8 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
 
     trackExportFile(inputFiles, 'export.mp4');
     let ret;
-    const encoder = ffmpeg;
-    const terminateEncoder = () => {
-      // FFmpeg.wasm cannot interrupt an active exec command through AbortSignal.
-      // Terminating its worker is the supported hard-cancel path; a later export
-      // will lazily create and load a fresh instance.
-      try { encoder.terminate(); } catch (_) {}
-      if (ffmpeg === encoder) {
-        ffmpeg = null;
-        ffmpegLoaded = false;
-      }
-    };
+    const encoder = exportFFmpeg;
+    const terminateEncoder = terminateExportWorker;
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     try {
       checkAborted();
@@ -1005,7 +1031,7 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (abortSignal) abortSignal.addEventListener('abort', terminateEncoder, { once: true });
     let mp4Data;
     try {
-      mp4Data = await encoder.readFile('export.mp4');
+      mp4Data = await runFFmpegFileOperation(encoder.readFile('export.mp4'), '读取最终 MP4 文件');
       checkAborted();
     } finally {
       if (abortSignal) abortSignal.removeEventListener('abort', terminateEncoder);
