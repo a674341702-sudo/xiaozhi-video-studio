@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { getExportErrorMessage } from '../src/export-error-message.js';
 
 assert.match(getExportErrorMessage(new Error('Out of memory')), /手机可用内存不足/);
+assert.match(getExportErrorMessage(new Error('FFmpeg load failed: 本地视频导出组件加载失败：FFmpeg 核心加载超过 90 秒')), /本地 MP4 编码组件加载超时/);
+assert.match(getExportErrorMessage(new Error('等待视频画面定位超时（readyState=1）')), /无法及时定位到目标画面/);
+assert.match(getExportErrorMessage(new Error('Encoding timed out')), /处理阶段等待超时/);
 assert.match(getExportErrorMessage(new Error('Unsupported codec')), /MP4（H.264）/);
 assert.match(getExportErrorMessage(new Error('Video decode failed')), /无法正常读取/);
 assert.match(getExportErrorMessage(new Error('SecurityError: canvas is tainted')), /浏览器安全限制/);
