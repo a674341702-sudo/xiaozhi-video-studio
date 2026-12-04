@@ -67,6 +67,19 @@ assert.match(main, /signal\.aborted/,
 assert.match(main, /isExporting = false/,
   '导出成功或失败后都必须恢复导出按钮状态');
 
+assert.match(worker, /runFFmpegFileOperation/,
+  'FFmpeg 虚拟文件系统的读写操作必须有独立的无响应保护');
+assert.match(worker, /exportFFmpeg\.writeFile\('audio\.wav', wavData\)/,
+  '混音文件写入必须通过受保护的文件操作包装器');
+assert.match(worker, /exportFFmpeg\.writeFile\(frameName, frameBuffer\)/,
+  '逐帧 JPEG 写入必须通过受保护的文件操作包装器');
+assert.match(worker, /encoder\.readFile\('export\.mp4'\)/,
+  '最终 MP4 读取必须通过受保护的文件操作包装器');
+assert.match(worker, /timeoutMs = 120000/,
+  '手机端 FFmpeg 文件读写必须具备 120 秒无响应保护');
+assert.match(worker, /abortSignal\?\.addEventListener\('abort', abortHandler/,
+  'FFmpeg 文件读写阶段也必须响应用户取消导出');
+
 assert.match(worker, /encodingIdleTimeout/,
   'MP4 编码必须有无活动看门狗，避免 FFmpeg 工作线程卡死后无限等待');
 assert.match(worker, /setTimeout\(\(\) => \{[\s\S]*?terminateEncoder\(\);[\s\S]*?180000\)/,
