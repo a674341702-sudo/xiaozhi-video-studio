@@ -1045,7 +1045,9 @@ export async function exportComposition(composition, canvasPreview, onProgress, 
     if (onProgress) onProgress(100, 'Export complete');
     return { blob: createMp4Blob(mp4Data), ext: 'mp4' };
   } finally {
-    await cleanupFiles(inputFiles, exportFFmpeg);
+    // A terminated worker cannot service deleteFile requests; skipping virtual
+    // filesystem cleanup avoids turning a handled timeout into another hang.
+    if (!exportWorkerTerminated) await cleanupFiles(inputFiles, exportFFmpeg);
     if (offscreenCanvas) {
       offscreenCanvas.width = 0;
       offscreenCanvas.height = 0;
