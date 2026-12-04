@@ -43,9 +43,9 @@ const fallbackExport = worker.slice(
   worker.indexOf('export async function exportWithMediabunny'),
   worker.indexOf('export async function exportComposition')
 );
-assert.match(fallbackExport, /resolveMobileExportFrameRate\\(duration, requestedFps, maxFrames, 10\\)/,
+assert.match(fallbackExport, /resolveMobileExportFrameRate\(duration, requestedFps, maxFrames, 10\)/,
   '备用硬件编码路径也必须自动降低帧率，不能再次用原始帧率拒绝长视频');
-assert.match(productionExport, /resolveMobileExportFrameRate\\(duration, requestedFps, maxFrames, 10\\)/,
+assert.match(productionExport, /resolveMobileExportFrameRate\(duration, requestedFps, maxFrames, 10\)/,
   '正式 FFmpeg 路径必须使用自动帧率规划');
 assert.match(worker, /renderMixedAudio\(composition/,
   '导出必须先混合时间线中的配音、音乐和允许保留的现场声');
