@@ -193,10 +193,10 @@ exports.main = async function main(event = {}) {
   }
 
   if (method === 'GET' && path.endsWith('/video/status')) {
-    const identity = await verifyCloudBaseUser(event);
-    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
     const taskId = queryValue(event, 'task_id');
     if (!taskId) return json(400, { success: false, code: 'MISSING_TASK_ID', message: '缺少 task_id' }, origin);
+    const identity = await verifyCloudBaseUser(event);
+    if (!identity) return json(401, { success: false, code: 'UNAUTHORIZED', message: '请先登录后查询视频任务' }, origin);
     try {
       const result = await getHappyHorseTask({ taskId });
       return json(200, result, origin);
