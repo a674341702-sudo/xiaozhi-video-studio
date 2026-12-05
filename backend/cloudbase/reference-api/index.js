@@ -129,7 +129,7 @@ const videoGenerationWindows = new Map();
 
 async function verifyCloudBaseUser(event) {
   const authorization = headerValue(event.headers, 'authorization');
-  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
   const token = String(match?.[1] || '').trim();
   if (!token || token.length > 8192) return null;
   const envId = String(process.env.CLOUDBASE_ENV_ID || 'soft-octopus-d2gtilapfb63a731c').trim();
